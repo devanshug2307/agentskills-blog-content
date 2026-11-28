@@ -1,0 +1,786 @@
+Coding agents write code from training data, and training data goes stale. A model that learned Next.js, the Vercel AI SDK or an Azure SDK a year ago will happily call a function that was renamed, removed or never existed. A docs MCP server fixes that by letting the agent look up current documentation at the moment it needs it, instead of guessing. The hard part is choosing one, because "docs MCP server" now covers a crowded range: a curated index of library documentation (Context7), a publisher's own docs endpoint (Microsoft Learn, AWS, Mintlify sites), a way to turn any GitHub repo into a docs source (GitMCP, DeepWiki), a self-hosted index you control, and web or code search tuned for agents (Exa, Grep).
+
+This post compares ten of them as of November 28, 2026. The short version: Context7 is the default for general library docs because of its breadth, its free tier and one-command setup; Microsoft Learn MCP and the AWS Documentation MCP server are the right answer when your stack is Azure or AWS; GitMCP and DeepWiki cover repos that no curated index carries; Grounded Docs (arabold) is the one to run when documentation must stay on your machine; and Exa or Grep fill the gap when the answer lives in real code or on the open web rather than in a docs site.
+
+{% youtube id="BJX6uJHIz5U" title="Claude Code + Context7 MCP Server Is a GAME CHANGER for AI Coding" /%}
+
+*Community walkthrough of Context7 inside Claude Code (All About AI). We confirmed the title and channel through YouTube's oEmbed endpoint; we did not confirm the upload date, so treat the UI shown in the video as possibly older than today's.*
+
+## Short answer: which docs MCP server should you install?
+
+- **Best overall for library and framework docs:** [Context7](https://context7.com). Broad curated index, `npx ctx7 setup` configures your agent, and the free plan includes 1,000 API calls per month.
+- **Best free, no key, no account:** Microsoft Learn MCP (for Microsoft and Azure topics), DeepWiki MCP and GitMCP (for public GitHub repos). All three are free and need no authentication.
+- **Best open source you can self-host:** Grounded Docs MCP Server by arabold (MIT). It indexes sites, GitHub repos, npm, PyPI and local folders into a local SQLite database.
+- **Best for token efficiency on a paid plan:** Ref, which tracks the search trajectory in a session so it does not return repeated results, and returns the most relevant roughly 5,000 tokens of a long page.
+- **Best for AWS shops:** the AWS Documentation MCP server from `awslabs/mcp`, which wraps the official AWS documentation search API.
+- **Best when you publish docs yourself:** Mintlify's auto-generated search MCP server, hosted at the `/mcp` path of your docs site.
+- **Best for "show me real code":** Grep MCP (Vercel's grep.app index of public GitHub repositories) and Exa's web and code search, which reaches beyond docs sites.
+
+Most developers do not need all ten. A sensible starting stack is Context7, one vendor server for your cloud, and one code or web search server. Each extra server adds tool descriptions to your agent's context.
+
+## How docs MCP servers differ
+
+Before the product sections, it helps to separate four designs, because the right one depends on what your agent is missing.
+
+1. **Curated library index.** A vendor crawls documentation for thousands of libraries, parses it into snippets and serves the best matches. Context7 and Ref work this way. You get breadth and one integration, but you depend on the vendor's index being current for your library.
+2. **First-party docs endpoint.** The documentation owner runs the MCP server for its own content. Microsoft Learn MCP, the AWS Documentation MCP server and Mintlify's per-site search MCP are in this group. Accuracy is high because the source is official, but each one covers a single publisher.
+3. **Repository-as-docs.** GitMCP and DeepWiki turn a GitHub repository into a queryable source. They cover long-tail and brand-new libraries that no curated index has parsed yet, at the cost of relying on whatever the repo contains.
+4. **Search-style tools.** Exa and Grep MCP search a large index of the web or of public code, then return snippets. They answer "how do other projects do this" and "what does this error mean" better than a docs index can.
+
+## Master comparison table
+
+| Product | Type | Pricing (as of Nov 28, 2026) | Free tier | Open source | Key limit | Standout |
+|---|---|---|---|---|---|---|
+| {% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/context7-and-best-docs-mcp-servers-2026/logos/context7.png" name="Context7" size=24 /%} Context7 | Curated library index | Free $0; Pro $10 per seat per month | 1,000 API calls per month | MCP server MIT; backend private | Free plan blocks after 1,000 calls (20 bonus calls per day) | One-command setup, version-aware docs, CLI plus MCP |
+| Ref | Curated index plus web and private docs | Free $0; Pro $50 per month; Max $200 per month | 200 one-time credits | Stdio server MIT; hosted service closed | Free credits do not renew | Session-aware, token-minimal search and page reads |
+| {% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/context7-and-best-docs-mcp-servers-2026/logos/deepwiki-mcp.png" name="DeepWiki MCP" size=24 /%} DeepWiki MCP | Repo wiki and Q&A | Free for public repos | Yes, no authentication | No (hosted service) | Public repositories only | Ask a question about any public repo |
+| {% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/context7-and-best-docs-mcp-servers-2026/logos/gitmcp.png" name="GitMCP" size=24 /%} GitMCP | Repo as docs source | Free | Yes, no signup | Yes, Apache-2.0 | Public repos; last push May 8, 2026 | Zero setup URL per repo |
+| {% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/context7-and-best-docs-mcp-servers-2026/logos/microsoft-learn-mcp.png" name="Microsoft Learn MCP" size=24 /%} Microsoft Learn MCP | First-party docs | Free | Yes, no key | Repo CC-BY-4.0 | Microsoft and Azure content only | Docs search, page fetch and code sample search |
+| {% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/context7-and-best-docs-mcp-servers-2026/logos/aws-documentation-mcp.png" name="AWS Documentation MCP" size=24 /%} AWS Documentation MCP | First-party docs | Free to run | Yes | Yes, Apache-2.0 | Local `uvx` or Docker only; AWS content only | Table search for quotas and pricing pages |
+| {% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/context7-and-best-docs-mcp-servers-2026/logos/mintlify-mcp.png" name="Mintlify MCP" size=24 /%} Mintlify MCP | Per-site search MCP for publishers | Free $0; Pro $450 per month billed annually | Yes (5 editors) | Not found | Only sites hosted on Mintlify | Generated automatically for every Mintlify docs site |
+| Docs MCP Server (arabold) | Self-hosted index | Free (you pay your embedding provider, if any) | Fully free | Yes, MIT | You run and refresh the index | Indexes sites, repos, npm, PyPI and local files |
+| Exa code search | Web and code search | Free credits; pay as you go from $4 per 1,000 requests | Keyless at a free rate limit | Server MIT; search index closed | Free rate limits (HTTP 429) | Web search plus page fetch for agents |
+| {% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/context7-and-best-docs-mcp-servers-2026/logos/grep-mcp.png" name="Grep MCP" size=24 /%} Grep MCP | Public code search | No pricing found | Endpoint needs no key per Vercel's setup | Not stated | Public GitHub repositories | Regex and path filters over a million repos |
+
+{% figure src="https://raw.githubusercontent.com/upstash/context7/master/public/cover.png" alt="Context7 repository cover image" caption="Context7's repository cover image. Source: upstash/context7 on GitHub" /%}
+
+## The ten docs MCP servers, reviewed
+
+### Context7
+
+{% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/context7-and-best-docs-mcp-servers-2026/logos/context7.png" name="Context7" size=40 /%}
+
+**What it is.** Context7 is an Upstash project that serves up-to-date, version-specific documentation and code examples to coding agents. You add "use context7" to a prompt (or install a rule or skill so the agent does it by itself) and the server resolves the library, then returns the most relevant snippets. As of November 28, 2026 the [upstash/context7 repository](https://github.com/upstash/context7) has 65,580 GitHub stars, an MIT license and a push dated the same day. The MCP server code is public, but the README says the API backend, parsing engine and crawling engine are private.
+
+**Who it is for.** Anyone whose agent works across many popular libraries and wants one integration that covers most of them.
+
+**Key features.**
+- Two modes: **CLI + Skills** (a skill that guides the agent to call `ctx7` commands, no MCP needed) or **MCP** (native tool calls).
+- Two MCP tools: `resolve-library-id` turns a library name into a Context7 ID, and `query-docs` fetches documentation for that ID with an optional `language` hint.
+- Version matching: mention a version in the prompt and Context7 matches it; or pass a library ID such as `/supabase/supabase` to skip the matching step.
+- `npx ctx7 setup` authenticates through OAuth, creates an API key and installs the right skill. Flags such as `--cursor`, `--claude` and `--opencode` target one agent. The CLI needs Node.js 22.13 or newer.
+- A Search API, announced September 22, 2026, that returns documentation snippets from a single GET request. Context7 positions it as a grounding API drawn from official docs only, scanned for prompt injection and malware.
+
+{% x id="2102508908095123767" /%}
+
+**Pros**
+- The most GitHub stars of the ten (65,580) and a client list of 30+ clients in its own docs.
+- One command configures Claude Code, Cursor or OpenCode, including the skill route.
+- Version-aware answers reduce the "wrong major version" class of hallucination.
+- The free plan covers light personal use; the README recommends a free API key for higher rate limits.
+
+**Cons**
+- The hosted index, crawler and parser are closed, so you cannot audit what was indexed or self-host the whole stack.
+- The README's own disclaimer says projects are community-contributed and Context7 cannot guarantee accuracy, completeness or security of all library documentation.
+- The free plan stops at 1,000 calls per month. Context7 says free users are blocked at the limit but get 20 bonus calls per day until the month resets.
+
+**Benefits for your use case.** For an agent writing against React, Next.js, Supabase or Cloudflare, Context7 is the lowest-effort way to stop API drift, with snippets scoped to the question.
+
+**Pricing (as of November 28, 2026, [context7.com/plans](https://context7.com/plans)).** Free at $0 with 1,000 API calls per month and public repositories. Pro at $10 per seat per month with 2,000 calls per seat, then $5 per 1,000 calls; private repositories are available on Pro, and parsing a private repo costs $5 per 1M tokens. Enterprise is custom and adds SOC-2, SSO and self-hosting. Search API calls count as regular API calls with no separate price.
+
+**Free tier and limits.** 1,000 calls per month, public repositories only, community support.
+
+**Standout use case.** Prompting "Configure a Cloudflare Worker script to cache JSON API responses for five minutes. use context7" and getting current Workers APIs instead of remembered ones (an example prompt from the README).
+
+**Skip it if** your stack is mostly one vendor with its own first-party server (for example, only Azure), or if your policy forbids sending queries to a third-party index.
+
+**Install (from the official docs).** The first command is the remote Claude Code form from context7.com/docs/resources/all-clients; the second lets the CLI do the setup.
+
+```bash
+claude mcp add --scope user --header "Authorization: Bearer YOUR_API_KEY" --transport http context7 https://mcp.context7.com/mcp
+npx ctx7 setup --claude
+```
+
+```json
+{
+  "mcpServers": {
+    "context7": {
+      "url": "https://mcp.context7.com/mcp",
+      "headers": { "Authorization": "Bearer YOUR_API_KEY" }
+    }
+  }
+}
+```
+
+The JSON is the Cursor `~/.cursor/mcp.json` shape from Context7's client page. We did not run any of these commands.
+
+### Ref
+
+
+**What it is.** Ref is a documentation search service for coding agents, delivered as a streamable HTTP MCP server at `https://api.ref.tools/mcp`. It searches public documentation and can also search private resources such as your repos and PDFs. The company's docs also describe a second product, Ref Plans (plan writing and agent orchestration), which shares the same credit pool. The open [ref-tools-mcp repository](https://github.com/ref-tools/ref-tools-mcp) (MIT, 1,187 stars as of November 28, 2026) holds the legacy stdio server; the README calls the streamable HTTP server the recommended option.
+
+**Who it is for.** Developers who care about context-window cost and who also need private docs searchable by an agent.
+
+**Key features.**
+- Two tools: `ref_search_documentation` (a full-sentence query) and `ref_read_url` (fetch a URL as markdown).
+- Session awareness: for repeated similar searches, Ref says it never returns repeated results, so an agent can page and refine in one step.
+- Page trimming: when reading a long page, Ref uses the session's search history to drop less relevant sections and return roughly the most relevant 5,000 tokens.
+- Three authentication paths: an `x-ref-api-key` header, an `?apiKey=` query parameter, or OAuth when neither is supplied.
+
+**Pros**
+- The design goal, minimal tokens per answer, is explicit and visible in the README's example call traces.
+- Handles private documentation, which most free servers here cannot.
+- OAuth means no key to paste for interactive clients.
+
+**Cons**
+- The free tier is 200 one-time credits that do not renew, so sustained use needs a paid plan.
+- The hosted service is closed; only the legacy stdio server is open source.
+- The efficiency claims in the README are the vendor's own and we found no independent benchmark.
+
+**Benefits for your use case.** If your agent makes many lookups per task, trimming each result cuts cost and what Ref's README calls context rot.
+
+**Pricing (as of November 28, 2026, [docs.ref.tools/usage/pricing](https://docs.ref.tools/usage/pricing)).** Free $0 with 200 one-time credits; Pro $50 per month with 6,000 credits per month; Max $200 per month with 30,000 credits per month; Enterprise custom. Pay-as-you-go on Pro and above is $10 per 1,000 additional credits. Credits are shared with Ref Plans. Legacy $9 per month Basic and Team subscriptions continue unchanged. Ref's pricing page says the Pro tier is "way more than you'll use in a month" for most individuals.
+
+**Free tier and limits.** 200 one-time credits that never expire, and 100 PDF pages.
+
+**Standout use case.** The README's n8n example, where an agent chains several searches and short reads (a few hundred to a few thousand tokens each) rather than pulling one 20,000-token page.
+
+**Skip it if** you want a no-cost, no-account server or you rarely look up docs.
+
+**Install (from the official README and docs).** The Claude Code command comes from Ref's Claude Code install page.
+
+```json
+{
+  "Ref": {
+    "type": "http",
+    "url": "https://api.ref.tools/mcp?apiKey=YOUR_API_KEY"
+  }
+}
+```
+
+```bash
+claude mcp add --transport http Ref https://api.ref.tools/mcp --header "x-ref-api-key: YOUR_API_KEY"
+```
+
+The JSON is the entry the README gives for Cursor (streamable HTTP). The Claude Code command is from Ref's Claude Code install page. We did not run either.
+
+### DeepWiki MCP
+
+{% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/context7-and-best-docs-mcp-servers-2026/logos/deepwiki-mcp.png" name="DeepWiki MCP" size=40 /%}
+
+**What it is.** DeepWiki is Cognition's auto-generated wiki for public GitHub repositories, and its MCP server at `https://mcp.deepwiki.com/` exposes that wiki to agents. According to Cognition's Devin docs it is a free, remote, no-authentication service for public repositories.
+
+**Who it is for.** Developers who need to understand an unfamiliar or fast-moving open source project, not just call its public API.
+
+**Key features.**
+- Three tools: `read_wiki_structure` (list topics), `read_wiki_contents` (read the documentation) and `ask_wiki_question` (a context-grounded answer; the older name `ask_question` is still accepted).
+- Two wire protocols: Streamable HTTP at `/mcp` (recommended) and SSE at `/sse` (described as legacy and being deprecated).
+- A private-repo path: Cognition's docs point to a Devin account and its Devin MCP server for private repositories. We did not check what that costs.
+
+**Pros**
+- Zero cost and zero setup for public repositories.
+- The question-answering tool suits architecture questions that raw docs search does not.
+- Covers repos with sparse or no hand-written documentation.
+
+**Cons**
+- Public repos only on the free server.
+- Content is auto-generated from the repository, so quality depends on the repo and generation, and we did not evaluate accuracy.
+- Not open source as a hosted service, and not designed as a versioned library index.
+
+**Benefits for your use case.** When Context7 has nothing for a small library, DeepWiki can still explain how it is put together.
+
+**Pricing (as of November 28, 2026).** Free for public repos per [Cognition's DeepWiki MCP page](https://docs.devin.ai/work-with-devin/deepwiki-mcp). Private-repo pricing not checked.
+
+**Free tier and limits.** The whole public-repo service is free; we found no published rate limit on that page.
+
+**Standout use case.** Asking "how does this repo handle authentication?" and getting an answer drawn from the repo's own wiki pages.
+
+**Skip it if** you need versioned API docs for mainstream libraries (use Context7 or Ref) or private-repo access without a Devin account.
+
+**Install (from the official docs).**
+
+```bash
+claude mcp add -s user -t http deepwiki https://mcp.deepwiki.com/mcp
+```
+
+```json
+{
+  "mcpServers": {
+    "deepwiki": { "url": "https://mcp.deepwiki.com/mcp" }
+  }
+}
+```
+
+The second block is the Cursor-style config from the same page. Devin Desktop uses `serverUrl` instead of `url`, and the page warns that using the wrong field name causes the server to be silently ignored.
+
+### GitMCP
+
+{% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/context7-and-best-docs-mcp-servers-2026/logos/gitmcp.png" name="GitMCP" size=40 /%}
+
+**What it is.** GitMCP is a free, open-source remote MCP server that turns any GitHub repository or GitHub Pages site into a documentation hub. You swap a URL pattern into your client config and the agent can fetch docs and search code for that project. The [idosal/git-mcp repository](https://github.com/idosal/git-mcp) is Apache-2.0 with 8,544 stars as of November 28, 2026.
+
+**Who it is for.** Developers working with a handful of specific libraries, especially new or niche ones.
+
+**Key features.**
+- URL patterns: `gitmcp.io/{owner}/{repo}` for a repo, `{owner}.gitmcp.io/{repo}` for GitHub Pages, and `gitmcp.io/docs` for a generic server that picks the repo per request.
+- Tools: `fetch_<repo-name>_documentation`, `search_<repo-name>_documentation`, `fetch_url_content` and `search_<repo-name>_code`. The generic endpoint renames them (`fetch_generic_documentation`, `search_generic_code`, `search_generic_documentation`) and needs the repo named.
+- Privacy statement: the README says it needs no authentication, stores no personal information and does not store queries, and that you can self-host.
+- Documentation source order: the README lists supported documents in priority order as `llms.txt`, then an AI-optimized version of the project's documentation, then the README or root files.
+
+**Pros**
+- Nothing to install, no signup, no key.
+- A per-repo URL limits the agent to the project you chose, which the README presents as a safety benefit.
+- Works for libraries too new for any curated index.
+
+**Cons**
+- The last push to the repository was May 8, 2026, which is more than six months before this post, and the GitHub API shows 88 open issues.
+- The hosted service still answered: on November 28, 2026 we sent an MCP `initialize` request to `https://gitmcp.io/docs` and got a valid response from a server named GitMCP, version 1.1.0. We did not run a search.
+- Quality depends entirely on what the repo's docs contain.
+
+**Benefits for your use case.** A one-line config per project gives your agent that project's real docs and code search for free.
+
+**Pricing (as of November 28, 2026).** Free, per the README and [gitmcp.io](https://gitmcp.io).
+
+**Free tier and limits.** Fully free for public repositories; no rate limit is documented in the README sections we read.
+
+**Standout use case.** Pointing at `gitmcp.io/{owner}/{repo}` for a library released last month so the agent reads its current README, docs and code.
+
+**Skip it if** you need a vendor-backed service level, or if the project's own docs are thin.
+
+**Install (from the official README).**
+
+```json
+{
+  "mcpServers": {
+    "gitmcp": {
+      "url": "https://gitmcp.io/{owner}/{repo}"
+    }
+  }
+}
+```
+
+That is the Cursor `~/.cursor/mcp.json` entry. For Claude Code, the standard `claude mcp add --transport http <name> <url>` form with the same URL should work; the README snippet we read covers Cursor, Claude Desktop (via `mcp-remote`), Windsurf and VS Code, and we did not find a Claude Code command there.
+### Microsoft Learn MCP
+
+{% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/context7-and-best-docs-mcp-servers-2026/logos/microsoft-learn-mcp.png" name="Microsoft Learn MCP" size=40 /%}
+
+**What it is.** The Microsoft Learn MCP Server is Microsoft's official, remote MCP endpoint for its own documentation, at `https://learn.microsoft.com/api/mcp`. The [MicrosoftDocs/mcp repository](https://github.com/MicrosoftDocs/mcp) (CC-BY-4.0, 2,018 stars, last push November 13, 2026, all as of November 28, 2026) holds the README, plugins and skills rather than the service itself. The README's own pitch is "Free. One-click install. No key needed."
+
+**Who it is for.** .NET, Azure, Microsoft 365 and Microsoft AI developers, whose APIs change often and whose names are easy for a model to confuse.
+
+**Key features.**
+- Three tools: `microsoft_docs_search` (semantic search over official documentation), `microsoft_docs_fetch` (a page converted to markdown) and `microsoft_code_sample_search` (official code snippets, with an optional language filter).
+- A `@microsoft/learn-cli` npm package (`npx @microsoft/learn-cli search "azure functions timeout"`) that exposes the same three capabilities without an MCP client. `mslearn setup --cli` can install a CLI-first skill for GitHub Copilot, Claude Code and Codex.
+- An experimental `maxTokenBudget` query parameter (for example `?maxTokenBudget=2000`) that truncates search results to a token budget, and an OpenAI-compatible endpoint for Deep Research models. Microsoft labels both experimental and subject to change.
+- Built-in support in Visual Studio 2022 and 2026, per the README's client table.
+
+**Pros**
+- First-party content, so the agent is reading what Microsoft published and not a scraped copy.
+- No account, no key, no stated price.
+- Plugins ship the server plus MCP-oriented skills for Copilot, Claude Code and Codex.
+
+**Cons**
+- Covers Microsoft documentation only. A mixed stack still needs a general server.
+- The README warns that even tool-friendly models sometimes do not call MCP tools by default; it suggests adding a Cursor rule or system prompt to nudge the model.
+- The endpoint is for MCP clients over Streamable HTTP and will return an error such as 405 in a browser.
+
+**Benefits for your use case.** Azure SDK method names and .NET minimal API patterns shift between releases. A first-party search plus a code-sample search gives the agent a verified source for exactly those cases.
+
+**Pricing (as of November 28, 2026).** Free, per the [repository README](https://github.com/MicrosoftDocs/mcp), which also says "High search capacity tailored for seamless, heavy coding sessions" without publishing a number.
+
+**Free tier and limits.** The whole service is free; no rate limit is documented in the README.
+
+**Standout use case.** Asking for "Azure CLI commands to create an Azure Container App with a managed identity" (an example prompt from the README) and getting commands from the current docs.
+
+**Skip it if** you do not use Microsoft technologies.
+
+**Install (from the official README).** The first line is the Claude Code plugin that bundles the MCP server and skills (run it inside Claude Code); the second is for Codex.
+
+```bash
+/plugin install microsoft-docs@claude-plugins-official
+codex mcp add "microsoft-learn" --url "https://learn.microsoft.com/api/mcp"
+```
+
+```json
+{
+  "servers": {
+    "microsoft-learn": {
+      "type": "http",
+      "url": "https://learn.microsoft.com/api/mcp"
+    }
+  }
+}
+```
+
+The JSON is the "standard config" the README says works in most clients (VS Code uses the `servers` key). For Cursor, the README links a one-click install badge; if you edit `~/.cursor/mcp.json` by hand, Cursor's `mcpServers` shape with `"url": "https://learn.microsoft.com/api/mcp"` is the equivalent.
+
+### AWS Documentation MCP
+
+{% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/context7-and-best-docs-mcp-servers-2026/logos/aws-documentation-mcp.png" name="AWS Documentation MCP" size=40 /%}
+
+**What it is.** One server in the open source `awslabs/mcp` collection (Apache-2.0, 9,963 stars, last push November 27, 2026, as of November 28, 2026). It reads AWS documentation pages, searches them with the official AWS documentation search API, and recommends related pages.
+
+**Who it is for.** Teams building on AWS who want accurate service quotas, API parameters and naming rules in the agent's context.
+
+**Key features.**
+- Tools: `read_documentation` (a page as markdown), `search_documentation` (official search API, global partition only), `read_sections` (selected sections of a page), `search_table` (filter rows of large tables such as service quotas or supported models) and `recommend` (related content).
+- A China-region mode: set `AWS_DOCUMENTATION_PARTITION` to `aws-cn` to query AWS China documentation, which adds a tool to list available services in China regions.
+- A `MCP_USER_AGENT` environment variable for corporate proxies that block certain user agents.
+- Runs locally through `uvx` (needs `uv` and Python 3.10 or newer) or in Docker.
+
+**Pros**
+- `search_table` is a practical idea: pull the three rows of a quota table you need instead of a 600-row page.
+- Official search API, so results track the real AWS docs.
+- Open source, with Kiro, Cursor and VS Code install badges in the README.
+
+**Cons**
+- Runs as a local process rather than a hosted endpoint, so each machine needs `uv` or Docker.
+- AWS content only.
+- Several tools are global-partition only.
+
+**Benefits for your use case.** Service limits and region availability change often, and model memory of them is poor. Table search gives the agent exact rows.
+
+**Pricing (as of November 28, 2026).** The README states no price. It is open source and runs on your machine; AWS documentation itself is public.
+
+**Free tier and limits.** Not applicable beyond your own network and any AWS documentation rate limiting, which the README does not quantify.
+
+**Standout use case.** "Look up documentation on S3 bucket naming rules. Cite your sources." (the README's own example prompt).
+
+**Skip it if** you do not use AWS, or if you cannot install `uv` or Docker on the developer machine.
+
+**Install (from the official README).**
+
+```json
+{
+  "mcpServers": {
+    "awslabs.aws-documentation-mcp-server": {
+      "command": "uvx",
+      "args": ["awslabs.aws-documentation-mcp-server@latest"],
+      "env": {
+        "FASTMCP_LOG_LEVEL": "ERROR",
+        "AWS_DOCUMENTATION_PARTITION": "aws"
+      },
+      "disabled": false,
+      "autoApprove": []
+    }
+  }
+}
+```
+
+That is the README's block with the optional `MCP_USER_AGENT` line removed for brevity. Cursor reads the same `mcpServers` shape from its MCP config file. The README does not give a `claude mcp add` command; one way to register it with Claude Code is `claude mcp add awslabs-docs -- uvx awslabs.aws-documentation-mcp-server@latest`, which we composed ourselves from Claude Code's stdio syntax and did not run.
+
+### Mintlify MCP
+
+{% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/context7-and-best-docs-mcp-servers-2026/logos/mintlify-mcp.png" name="Mintlify MCP" size=40 /%}
+
+**What it is.** Mintlify generates a search MCP server for every documentation site it hosts, at the `/mcp` path of that site, for example `https://mintlify.com/docs/mcp`. It is a publisher-side feature: if the libraries you use publish on Mintlify, your agent can connect straight to their docs. Ref's and DeepWiki's own documentation pages state they are built and hosted on Mintlify, which is a fair illustration of the footprint. Mintlify also offers a separate admin MCP server for editing your own docs.
+
+**Who it is for.** Two readers. Documentation owners get an MCP server for free with their site. Developers can connect to the `/mcp` endpoint of any Mintlify-hosted docs they depend on.
+
+**Key features.**
+- Three tools on the search MCP: **Search** (snippets with titles and links), **Query docs filesystem** (shell-style reads and navigation, including batch reads of several pages) and **Submit feedback** (report an incorrect or outdated page to the docs team).
+- Optional `version` and `language` filters on search for sites that have multiple versions or languages.
+- `skill.md` files are exposed as MCP resources, so an agent can discover a site's skills through the server.
+- Authenticated variants at `/authed/mcp` for gated content.
+- `mint agent setup --agent <claude-code|codex|cursor>` installs Mintlify skills and the admin MCP server for your own project.
+
+**Pros**
+- Zero extra work for sites that already run on Mintlify.
+- The server searches the site's own indexed content directly rather than the open web.
+- Feedback loop back to doc owners is built in.
+
+**Cons**
+- It only reaches sites that use Mintlify and publish an MCP endpoint. There is no cross-library lookup, and each site is a separate server entry in your config.
+- Not a general index, and we found no open source repository for it (the `mintlify/mcp` path returned a 404).
+- Quality and coverage vary by publisher.
+
+**Benefits for your use case.** For a library you use heavily whose docs are on Mintlify, connecting its own `/mcp` endpoint gives you first-party content with version filters.
+
+**Pricing (as of November 28, 2026, [mintlify.com/pricing](https://www.mintlify.com/pricing)).** Free at $0 per month for individuals and small teams (five editors, custom domain, web editor, authentication, MCP server, API playground). Pro at $450 per month billed annually or $540 per month billed monthly, with unlimited editors, an AI assistant, an agent and Autopilot; the page lists 10,000 credits per month with overages at $0.01 per credit. Enterprise is custom. New accounts get a 14-day Pro trial with no card required. These are prices for publishing docs, not for connecting to someone else's MCP endpoint.
+
+**Free tier and limits.** The MCP server is included on every plan, including Free.
+
+**Standout use case.** An internal tool or SDK team shipping docs that agents can search, with feedback on bad pages flowing back to the team.
+
+**Skip it if** you only consume docs and the libraries you use are not on Mintlify, or you want one server for many libraries.
+
+**Install (from Mintlify's docs).**
+
+```bash
+claude mcp add --transport http Mintlify https://mintlify.com/docs/mcp
+```
+
+For any other Mintlify-hosted site, swap in that site's own `/mcp` URL. Mintlify's docs also describe a `npx add-mcp` command for installation, which we did not use.
+
+{% figure src="https://www.mintlify.com/_next/static/media/og.28576e75.png" alt="Mintlify open graph image" caption="Mintlify's site share image (the og:image on mintlify.com). Source: Mintlify" /%}
+
+### Docs MCP Server (arabold)
+
+
+**What it is.** Grounded Docs MCP Server, published as `@arabold/docs-mcp-server`, builds a local documentation index that matches the library versions you use and serves it over MCP, a CLI and a web UI. The [arabold/docs-mcp-server repository](https://github.com/arabold/docs-mcp-server) is MIT licensed, has 1,923 stars and was last pushed on November 22, 2026 (as of November 28, 2026). Its README describes itself as an open-source alternative to Context7, Nia and Ref.Tools.
+
+**Who it is for.** Teams with private or internal docs, offline or regulated environments, or a need to pin docs to exact versions.
+
+**Key features.**
+- Indexes websites, GitHub repositories, npm and PyPI packages, local folders and archives (ZIP, TAR), and reads HTML, Markdown, PDF, Office, OpenDocument, EPUB and notebooks.
+- Stores each library version separately so a search targets the version your project uses.
+- Full-text search by default, with optional vector search through OpenAI, Ollama, Gemini, Vertex AI, AWS Bedrock, Azure OpenAI or any OpenAI-compatible server.
+- Before crawling a website it looks for an `llms.txt` file and uses the links there as extra starting points.
+- The database is local SQLite. Document text goes only to the embedding provider you configure; with a local one such as Ollama it stays on your machine.
+- A `skills/` directory with Agent Skills that teach coding agents the CLI commands.
+
+**Pros**
+- You control what is indexed, how often it refreshes and where it runs.
+- Works with private docs and local files, which hosted free servers cannot.
+- Open source under MIT.
+
+**Cons**
+- You operate it: start the server, add each library, and refresh when docs change.
+- The README says usage telemetry is on by default and points to its Telemetry page for what is sent; check that page against your policy.
+- Embeddings must be configured before you add documentation, or you must re-scrape with `--replace` to get vectors.
+- Needs Node.js 22.14 or newer, or Docker.
+
+**Benefits for your use case.** If a hosted index cannot see your internal framework, or you cannot send queries to a third party, this is the route that keeps both under your control.
+
+**Pricing (as of November 28, 2026).** Free software. Your costs are compute and, if you enable vector search, your embedding provider's fees.
+
+**Free tier and limits.** Everything is free to run; limits come from your machine and embedding provider.
+
+**Standout use case.** Indexing your company's internal handbook plus the exact versions of three open source libraries into one local server that every developer's agent can query.
+
+**Skip it if** you want to install and forget, or you do not want to maintain an index.
+
+**Install (README steps; the Claude Code line is our own composition).** Start the server first (Node.js 22.14+ or Docker), open http://localhost:6280 and choose "Add library", then connect your client.
+
+```bash
+npx @arabold/docs-mcp-server@latest
+claude mcp add --transport http docs-mcp-server http://localhost:6280/mcp
+```
+
+```json
+{
+  "mcpServers": {
+    "docs-mcp-server": { "url": "http://localhost:6280/mcp" }
+  }
+}
+```
+
+The JSON is the generic client entry from the README; Cursor accepts the same `url` shape. The `claude mcp add` line is composed from Claude Code's standard HTTP syntax and the README's endpoint, because the README does not give a Claude Code command. We did not run it.
+
+{% figure src="https://raw.githubusercontent.com/arabold/docs-mcp-server/main/docs/docs-mcp-server.png" alt="Docs MCP Server web interface screenshot" caption="The Docs MCP Server web interface, from the project README. Source: arabold/docs-mcp-server" /%}
+
+### Exa code search
+
+
+**What it is.** Exa is a search API for AI agents, and its hosted MCP server at `https://mcp.exa.ai/mcp` gives any MCP client web search and page fetching. Exa described its exa-code approach to code context in a blog post dated September 25, 2025. The [exa-labs/exa-mcp-server repository](https://github.com/exa-labs/exa-mcp-server) is MIT licensed with 5,275 stars (as of November 28, 2026). The search index itself is closed.
+
+**Who it is for.** Agents that work beyond a fixed set of libraries: new SDKs, obscure errors, migration guides and "how do other projects do this" questions.
+
+**Key features.**
+- Default tools `web_search_exa` and `web_fetch_exa`; optional `web_search_advanced_exa` and `agent_run` (multi-step research, which needs OAuth or an API key). Choosing tools with the `tools` URL parameter replaces the defaults, so list every tool you want.
+- Three auth modes: keyless at a free rate limit, OAuth (`?login`), or an API key in the `x-api-key` header.
+- Exa's exa-code post says its hybrid search covers over 1B webpages, extracts code examples from them and reranks the examples for relevance (vendor-reported).
+
+**Pros**
+- Reaches material a curated docs index may not hold, such as blog posts and examples on the open web.
+- Keyless trial with no signup.
+- Official plugin for Claude Code and an install path for Codex.
+
+**Cons**
+- Open-web results mix official and unofficial sources, which is the trade-off Context7 argues against in its Search API post.
+- The free path is rate limited (the troubleshooting page documents HTTP 429), and keyless access needs a direct IPv4 connection (403 otherwise).
+- Higher-quality use needs a paid or credit-based account.
+
+**Benefits for your use case.** When the failing line is a cryptic error from a library released last week, a web and code search is more likely to find the answer than a docs index.
+
+**Pricing (as of November 28, 2026, [exa.ai/pricing](https://exa.ai/pricing)).** Starter (free): $10 of credits per month plus a $10 bonus, no payment method required, about 2,500 Lite searches per month at the stated rate. Developer (pay as you go): search from $4 per 1,000 requests. Growth: $1,000 per month, billed annually and paid upfront as prepaid credits. Enterprise: custom.
+
+**Free tier and limits.** Keyless MCP at a free rate limit for search and fetch, plus the monthly free credits on a Starter account. 10 search queries per second on Starter.
+
+**Standout use case.** An agent hitting a cryptic error from a library released last week: it searches the error text, then fetches the best result in full with `web_fetch_exa`.
+
+**Skip it if** your answers live in a known set of libraries and you want first-party, version-scoped snippets only.
+
+**Install (from the official README).** The first line is the Claude Code plugin; the second is for Codex.
+
+```bash
+claude plugin install exa@claude-plugins-official
+codex mcp add exa --url https://mcp.exa.ai/mcp
+```
+
+```json
+{
+  "mcpServers": {
+    "exa": { "url": "https://mcp.exa.ai/mcp?tools=web_search_exa,web_fetch_exa" }
+  }
+}
+```
+
+The JSON uses the standard `mcpServers` shape the README describes, with the `tools` parameter set explicitly to the two default tools. The documented hosted URL without the parameter also works.
+
+### Grep MCP
+
+{% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/context7-and-best-docs-mcp-servers-2026/logos/grep-mcp.png" name="Grep MCP" size=40 /%}
+
+**What it is.** Grep is Vercel's search over public GitHub repositories (grep.app). Vercel announced an MCP server for it on July 17, 2025, exposing a code index of "a million public GitHub repositories" over HTTP at `https://mcp.grep.app`. It answers a different question from a docs server: not "what do the docs say" but "how does real code do this".
+
+**Who it is for.** Developers and agents who need real usage examples, patterns and edge cases, such as how projects handle an error case in an MCP server.
+
+**Key features.**
+- Regex-capable code search with filters for language, repository and file path, per Vercel's announcement. Its example query uses `useRegexp` and a `language` list.
+- Results come back as snippets with repository, path and URL, per the example output in Vercel's announcement.
+- Backed by the same infrastructure as grep.app, with results "typically" returning in a fraction of a second, according to Vercel.
+
+**Pros**
+- Real code beats prose for questions like "what is the idiomatic error handling here".
+- No key in Vercel's setup instructions.
+- Complements, rather than overlaps with, a docs index.
+
+**Cons**
+- Public GitHub repositories only.
+- Snippets come from any repo, so quality and currency vary and there is no version awareness.
+- We found no published pricing, rate limits or open source repository for the MCP server.
+
+**Benefits for your use case.** After a docs server tells the agent what an API is, Grep shows how popular projects use it.
+
+**Pricing (as of November 28, 2026).** No pricing found. [Vercel's announcement](https://vercel.com/blog/grep-a-million-github-repositories-via-mcp) gives no price for the MCP endpoint.
+
+**Free tier and limits.** Vercel's setup steps do not mention a key. We sent an MCP `initialize` request to `https://mcp.grep.app` with no credentials on November 28, 2026 and got a valid response naming the server "mcp-typescript server on vercel" version 0.1.0. We did not run a search.
+
+**Standout use case.** The announcement's own example: finding how other projects return `isError: true` from an MCP tool handler.
+
+**Skip it if** you need official, versioned documentation or private-repo search.
+
+**Install (from Vercel's announcement).**
+
+```bash
+claude mcp add --transport http grep https://mcp.grep.app
+```
+
+```json
+{
+  "mcpServers": {
+    "grep": { "url": "https://mcp.grep.app" }
+  }
+}
+```
+
+The second block is the Cursor configuration from the same announcement.
+
+## Pricing at a glance
+
+All prices below were read from vendor pages on November 28, 2026. Plans change, so confirm before buying.
+
+| Product | Free | Paid | Pricing source |
+|---|---|---|---|
+| Context7 | $0, 1,000 API calls per month, public repos | Pro $10 per seat per month, 2,000 calls per seat, then $5 per 1,000 calls; private repo parsing $5 per 1M tokens; Enterprise custom | context7.com/plans |
+| Ref | $0, 200 one-time credits | Pro $50 per month (6,000 credits); Max $200 per month (30,000 credits); $10 per 1,000 extra credits; Enterprise custom | docs.ref.tools/usage/pricing |
+| DeepWiki MCP | Free for public repos | Private repos via a Devin account (price not checked) | docs.devin.ai |
+| GitMCP | Free | None | github.com/idosal/git-mcp |
+| Microsoft Learn MCP | Free | None stated | github.com/MicrosoftDocs/mcp |
+| AWS Documentation MCP | Free open source | None stated | github.com/awslabs/mcp |
+| Mintlify MCP | Included on Free ($0) | Pro $450 per month annual or $540 monthly; Enterprise custom | mintlify.com/pricing |
+| Docs MCP Server (arabold) | Free open source | Your own embedding provider costs | github.com/arabold/docs-mcp-server |
+| Exa code search | Keyless free rate limit; Starter $10 credits per month plus $10 bonus | Pay as you go from $4 per 1,000 requests; Growth $1,000 per month annual; Enterprise custom | exa.ai/pricing |
+| Grep MCP | No pricing found | No pricing found | vercel.com/blog |
+
+## Feature matrix
+
+"Partial" means the capability exists with a clear limit that the cell notes below the table explain. "No" means we found nothing in the sources we read, not that it is impossible.
+
+| Capability | Context7 | Ref | DeepWiki | GitMCP | MS Learn | AWS Docs | Mintlify | arabold | Exa | Grep |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Hosted, no install | Yes | Yes | Yes | Yes | Yes | No | Yes | No | Yes | Yes |
+| Works with no account or key | Partial | No | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes |
+| Free plan | Yes | Partial | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Unknown |
+| Open source server | Partial | Partial | No | Yes | Partial | Yes | No | Yes | Partial | No |
+| Version-specific docs | Yes | Partial | No | No | No | No | Yes | Yes | No | No |
+| Private or internal docs | Yes (Pro) | Yes | Partial | No | No | No | Partial | Yes | No | No |
+| Self-hostable | Partial | No | No | Yes | No | Yes | No | Yes | No | No |
+| Searches code, not only docs | Partial | Partial | Yes | Yes | Yes | No | No | Partial | Yes | Yes |
+| Official first-party content | Yes | Partial | No | Partial | Yes | Yes | Yes | Partial | No | No |
+| Skill or CLI path | Yes | No | No | No | Yes | No | Yes | Yes | No | No |
+
+Notes on the "Partial" cells: Context7 can be used without a key for demos but its README recommends a free key; its MCP server code is MIT but the backend is private. Ref's legacy stdio server is open source, the hosted service is not; the free credits are one-time. Microsoft's repository is CC-BY-4.0 but the service itself is hosted by Microsoft. Mintlify's private-docs support is the authenticated `/authed/mcp` path for sites that enable it. Exa's MCP server is MIT but its search index is not. Context7's "searches code" reflects code snippets in docs, not repository search. Ref's README does not describe per-version selection, so we leave version-specific docs at Partial.
+
+## Head-to-head: the closest pairs
+
+### Context7 vs Ref: which to pick
+
+Both are curated documentation search for coding agents delivered over hosted MCP, and both have an explicit paid tier. The difference is where each tries to save you money. Context7 leads with reach (the most GitHub stars of the ten, 30+ client setups, a CLI-plus-skill mode) and a cheap per-seat plan at $10. Ref leads with context efficiency (session-aware de-duplication, trimmed page reads) and charges more ($50 per month for Pro), with credits shared with its planning product.
+
+- Pick **Context7** if you want one integration for many popular libraries, a free plan that works for personal use, and a setup command per agent.
+- Pick **Ref** if your agent burns many tokens on documentation lookups, you need to search private docs and PDFs, and a $50 plan is worth fewer wasted tokens.
+- We found no independent benchmark for either, so test on your own stack.
+
+### GitMCP vs DeepWiki MCP: which to pick
+
+Both turn a public GitHub repository into something an agent can query for free with no key. GitMCP gives the agent the repo's own documentation and code search at a per-repo URL, so the agent reads what the maintainers wrote. DeepWiki gives an auto-generated wiki plus a question-answering tool, which suits architecture questions on repos with thin docs.
+
+- Pick **GitMCP** if the project has decent docs or an `llms.txt` and you want the agent pinned to that one repo. Remember that the repository's last push is May 8, 2026.
+- Pick **DeepWiki** if you want an explanation of how a codebase fits together. The answers are generated, so verify anything load-bearing.
+
+### Context7 vs Exa: which to pick
+
+Context7's September 2026 Search API post says "Think of it as Exa for code" and promises results from official docs only. The two solve overlapping problems in opposite ways: Context7 narrows to first-party documentation it has indexed and scanned; Exa searches the open web.
+
+- Pick **Context7** for stable, mainstream libraries where official docs are the right authority.
+- Pick **Exa** when the question is an error message, a migration, or a library Context7 does not carry.
+- If you must pick one, pick the one that matches the questions your agent actually gets stuck on.
+
+### Context7 vs Docs MCP Server (arabold): which to pick
+
+Pick the hosted service when convenience matters and the libraries are public. Pick arabold's server when documents must stay on your machine, when the docs are private, or when you want to pin to exact versions you chose. The price of control is operating an index.
+
+## Context7 and agent skills: the "context7 skill" angle
+
+Context7's README describes two modes: MCP, where the agent calls `resolve-library-id` and `query-docs` as tools, and CLI plus Skills, where `npx ctx7 setup` installs a skill that guides the agent to run `ctx7 library <name> <query>` and `ctx7 docs <libraryId> <query>`. The README says the skill route needs no MCP. This is the practical meaning of "context7 skill": a SKILL.md that tells the agent when and how to reach Context7, rather than a server that is always listed in its tool menu.
+
+Why that matters: an MCP server's tool descriptions sit in the agent's context on every turn, while a skill loads on demand. Whether that trade pays off depends on your client, so test both modes with your agent before standardising. Microsoft's Learn CLI and arabold's `skills/` directory follow the same pattern.
+
+Context7's own announcements show where it is heading beyond lookup. On September 3, 2026 it announced Docs7, a product for serving agent-readable documentation.
+
+{% x id="2095586624868409756" /%}
+
+On October 22, 2026 it announced Docs7 Agents that open pull requests to keep docs fresh.
+
+{% x id="2113333730257617050" /%}
+
+And on October 8, 2026 it made pull request previews free on Docs7. These are vendor announcements, not performance evidence.
+
+{% x id="2108236047641391596" /%}
+
+A note on GitHub: the [upstash/context7 repository](https://github.com/upstash/context7) is where the MIT-licensed MCP server, CLI and SDK packages live. The README says the crawling and parsing engines are private. If you search for "context7 github" you are looking at the client side only.
+
+### Using it from Claude Code and Cursor
+
+For Claude Code, Context7's client page gives both a local and a remote form. The remote form is the one shown earlier in the Context7 section; the local form runs the package through `npx`:
+
+```bash
+claude mcp add --scope user context7 -- npx -y @upstash/context7-mcp --api-key YOUR_API_KEY
+```
+
+For Cursor, paste the JSON from the Context7 section into `~/.cursor/mcp.json` (or `.cursor/mcp.json` for one project). Whichever client you use, the README suggests adding a rule so the agent reaches for Context7 without being asked: "Always use Context7 when I need library/API documentation, code generation, setup or configuration steps without me having to explicitly ask." Put it in `CLAUDE.md` for Claude Code or in Cursor's rules.
+
+## Skills and MCP servers that work with these tools
+
+These are real entries in the agentskills.codes catalog (each page returned HTTP 200 on November 28, 2026). Descriptions are paraphrased from catalog listings; we did not read each skill's full source.
+
+- [context7-auto-research](https://agentskills.codes/skills/context7-auto-research) by davila7: fetches latest library and framework documentation for Claude Code through the Context7 API. The simplest skill-based entry point to the product in this post.
+- [context7-usage](https://agentskills.codes/skills/context7-usage) by su-record: a Context7 plugin skill that auto-activates when a prompt mentions docs, versions or API references.
+- [context7-docs-ops](https://agentskills.codes/skills/context7-docs-ops) by Ilenburg1993: for tasks that need external library or framework documentation and API signatures.
+- [context7-efficient](https://agentskills.codes/skills/context7-efficient) by diegosouzapw: a token-efficient Context7 fetcher. Its catalog description claims 86.8% token savings; that figure is the skill's own claim and we did not reproduce it.
+- [external-docs](https://agentskills.codes/skills/external-docs) by bcgov: guidance for researching external documentation with Microsoft Learn MCP and Upstash Context7, with explicit approval steps. It pairs two servers covered above.
+- [docs-seeker](https://agentskills.codes/skills/docs-seeker) by mrgoonie: searches technical documentation using the `llms.txt` standard and GitHub repositories via Repomix, a non-MCP complement to the servers above.
+- [openai-docs](https://agentskills.codes/skills/openai-docs) by openai: for questions about building with OpenAI products and APIs that need up-to-date official documentation with citations.
+- [researching-with-deepwiki](https://agentskills.codes/skills/researching-with-deepwiki) by mjunaidca: a DeepWiki research workflow. The catalog description field is empty, so we rely on its name and have not reviewed its contents.
+
+To browse the rest, use the catalog search: `https://agentskills.codes/api/v1/skills?q=context7` returned 15 results on November 28, 2026. For broader reading, see our guides to [the best MCP servers for developers](https://agentskills.codes/blog/best-mcp-servers-for-developers-2026) and [the best memory MCP servers for Claude Code](https://agentskills.codes/blog/best-memory-mcp-servers-for-claude-code-2026), and the [best Claude Code skills for developers](https://agentskills.codes/blog/best-claude-code-skills-for-developers-2026).
+
+## Best for X: decision table
+
+| If you need | Pick | Why |
+|---|---|---|
+| General library docs for popular frameworks | Context7 | Broad index, one-command setup, free plan |
+| Lowest token use on heavy doc lookups, private docs | Ref | Session-aware search, trimmed reads, private resources |
+| A Microsoft, Azure or .NET stack | Microsoft Learn MCP | First-party, free, no key, code sample search |
+| An AWS stack, quotas and limits | AWS Documentation MCP | Official search API and table search |
+| A brand-new or niche open source library | GitMCP, then DeepWiki | Read the repo's own docs, then ask questions |
+| Understanding an unfamiliar codebase | DeepWiki MCP | Wiki structure and question answering |
+| Docs that must stay on your machine, or private docs | Docs MCP Server (arabold) | Local SQLite index, MIT |
+| Real-world code patterns | Grep MCP | Regex search over public GitHub code |
+| Errors, migrations, newer libraries, changelogs | Exa code search | Searches the open web and fetches full pages |
+| Your own docs should be agent-readable | Mintlify MCP | Search MCP is generated for every Mintlify site |
+
+## Common mistakes
+
+- **Installing all ten.** Every server adds tool descriptions to the agent's context. Start with one general server, one vendor server for your cloud, and one search server, then add only if you can name the gap.
+- **Not telling the agent to use the server.** Both Context7 and Microsoft's README suggest a rule or system prompt, because models do not always call MCP tools unprompted. Add the rule.
+- **Trusting any single index blindly.** Context7 disclaims accuracy for community projects, DeepWiki content is generated, and open-web search mixes sources. Check security, billing and deletion code against official docs.
+- **Ignoring the version.** If a library has changed majors, mention the version in the prompt or pass a library ID so Context7 can match it.
+- **Committing API keys.** Context7, Ref and Exa take keys in a header or URL. Keep them in user-scope config, not in a repo.
+- **Assuming a quiet repo means a dead service.** GitMCP's repo has been idle since May 2026, but its endpoint answered an MCP initialize request on November 28, 2026.
+
+## Setup checklist
+
+1. List the libraries and clouds your agent touches most. That decides general versus vendor servers.
+2. Install one general server (Context7 is the default) and run `npx ctx7 setup`, or add the remote server by hand.
+3. Add a rule to `CLAUDE.md` or your Cursor rules so the agent uses it unprompted.
+4. Add a vendor server if you work on Azure (Microsoft Learn) or AWS (AWS Documentation MCP).
+5. Add a search server (Exa or Grep) for errors and real code examples.
+6. Ask each server a question whose answer you already know and check it against the official docs.
+7. Watch call counts: Context7's free plan is 1,000 calls per month and Ref's free credits are one-time.
+
+## How we evaluated
+
+This is a desk comparison from vendor documentation, repositories and pricing pages, not a hands-on benchmark. We did not install any of the ten servers into an agent and we did not measure answer quality or token savings.
+
+What we did run on November 28, 2026: we fetched GitHub repository metadata (stars, license, last push) for the repositories named above through the GitHub API; we fetched the vendor pricing and documentation pages cited in each section; we requested every link in this post and every catalog page over HTTP (MCP endpoints answer a plain GET with 405 or 401, as expected); we verified the YouTube video through YouTube's oEmbed endpoint and the four X posts through the syndication endpoint; and we sent one MCP `initialize` request without credentials each to `https://mcp.grep.app` and `https://gitmcp.io/docs`, and both returned a valid server response.
+
+Not tested: search quality, latency, rate limits in practice, private-repo features, the Docs7 products, or any install command we did not copy from official documentation. Where we composed a command ourselves, the section says so. Star counts and prices are snapshots and will drift.
+
+There is also no neutral benchmark across these servers that we could find, so we left vendor-published benchmark numbers out.
+
+## FAQ
+
+### What is Context7 MCP?
+
+Context7 is an Upstash project that serves up-to-date, version-specific library documentation and code examples to coding agents. As an MCP server it exposes two tools, `resolve-library-id` and `query-docs`. You can also use it through a CLI (`ctx7`) and an installable skill without MCP.
+
+### How do I install Context7 in Claude Code?
+
+Run `npx ctx7 setup` (it supports a `--claude` flag), or add the remote server with `claude mcp add --scope user --header "Authorization: Bearer YOUR_API_KEY" --transport http context7 https://mcp.context7.com/mcp`. Context7's client page also gives a local `npx` form. A free API key is recommended for higher rate limits.
+
+### Is Context7 free?
+
+Yes, with limits. As of November 28, 2026, the Free plan is $0 with 1,000 API calls per month and public repositories. When free users hit the limit they are blocked, but Context7 grants 20 bonus calls per day until the month resets. Pro is $10 per seat per month.
+
+### Is there a Context7 skill?
+
+Yes, in two senses. Context7's own `npx ctx7 setup` can install a skill that guides the agent to use the `ctx7` CLI instead of MCP. The agentskills.codes catalog also lists community skills such as context7-auto-research and context7-usage, linked above.
+
+### Where is the Context7 GitHub repository?
+
+At github.com/upstash/context7, MIT licensed, with 65,580 stars as of November 28, 2026. It contains the MCP server, CLI and SDK packages. The README says the API backend, parsing engine and crawling engine are private.
+
+### What is the best free docs MCP server?
+
+It depends on the source. For Microsoft and Azure docs, Microsoft Learn MCP is free with no key. For any public GitHub repo, GitMCP and DeepWiki MCP are free with no key. For general libraries, Context7's free plan is the usual choice. For full control, Docs MCP Server (arabold) is free open source.
+
+### Context7 vs Ref: which is better?
+
+They have different strengths. Context7 offers breadth, a free plan and a $10 per seat Pro plan. Ref focuses on minimizing tokens per lookup and can search private documentation, with a $50 per month Pro plan. We found no neutral benchmark, so test both on your own libraries.
+
+### Do I need a docs MCP server if my agent has web search?
+
+Not always. Web search returns whatever is indexed, which may be outdated or for a different version. A docs server returns scoped snippets from known sources. Context7 argues that point in its Search API post, which is a vendor position.
+
+### Can I self-host a docs MCP server?
+
+Yes. Grounded Docs MCP Server by arabold (MIT) runs on your machine with a local SQLite index and optional vector search. GitMCP says you can self-host it. Context7's enterprise plan lists a self-hosted option, but its backend is private.
+
+### Do these servers work with Cursor and Codex, not only Claude Code?
+
+Yes. Every server here uses standard MCP, and the sections show `mcpServers` JSON for Cursor. Microsoft's README also gives a Codex command, and Exa's gives one too. Config keys differ by client (`url`, `serverUrl`, `httpUrl`, `type`), and a wrong key can cause a server to be silently ignored.
+
+### Is GitMCP still maintained?
+
+The repository's last push was May 8, 2026 and the GitHub API shows 88 open issues. The hosted endpoint answered an MCP initialize request on November 28, 2026, but we did not run a search. Treat it as useful but watch for breakage.
+
+### Are the results from docs MCP servers safe to trust?
+
+Treat them as input to verify. Context7 disclaims accuracy for community-contributed libraries and says it scans snippets for malware and prompt injection. DeepWiki generates its wiki automatically. First-party servers from Microsoft and AWS are the most reliable for their own platforms. Always check anything critical against the official docs.
+
+### How many servers should I install?
+
+Two or three. One general docs server, one vendor server for your main cloud, and optionally one search server. Each additional server adds tool descriptions to your agent's context and more places for the agent to choose the wrong tool.
+
+## Sources
+
+All pages fetched on November 28, 2026 unless noted.
+
+- Context7 README, github.com/upstash/context7 (stars, license, install, tools). [Link](https://github.com/upstash/context7)
+- Context7 client setup page. [Link](https://context7.com/docs/clients/claude-code)
+- Context7 plans and pricing. [Link](https://context7.com/plans)
+- Upstash blog, "Context7 Search: A Grounding API for Coding Agents," September 22, 2026. [Link](https://upstash.com/blog/context7-search)
+- Context7 posts on X: [Search](https://x.com/Context7AI/status/2102508908095123767), [Docs7](https://x.com/Context7AI/status/2095586624868409756), [Docs7 Agents](https://x.com/Context7AI/status/2113333730257617050), [PR previews](https://x.com/Context7AI/status/2108236047641391596)
+- Ref pricing docs. [Link](https://docs.ref.tools/usage/pricing) | Ref install docs. [Link](https://docs.ref.tools/context/install) | Ref repository. [Link](https://github.com/ref-tools/ref-tools-mcp)
+- DeepWiki MCP, Cognition docs. [Link](https://docs.devin.ai/work-with-devin/deepwiki-mcp)
+- GitMCP site and repository. [Link](https://gitmcp.io) | [Link](https://github.com/idosal/git-mcp)
+- Microsoft Learn MCP repository and README. [Link](https://github.com/MicrosoftDocs/mcp)
+- AWS Documentation MCP Server docs. [Link](https://awslabs.github.io/mcp/servers/aws-documentation-mcp-server) | awslabs/mcp repository. [Link](https://github.com/awslabs/mcp)
+- Mintlify MCP docs. [Link](https://www.mintlify.com/docs/ai/model-context-protocol) | Mintlify pricing. [Link](https://www.mintlify.com/pricing)
+- Grounded Docs MCP Server repository. [Link](https://github.com/arabold/docs-mcp-server)
+- Exa MCP docs. [Link](https://exa.ai/docs/get-started/exa-mcp) | Exa pricing. [Link](https://exa.ai/pricing) | exa-code blog, September 25, 2025. [Link](https://exa.ai/blog/exa-code) | Exa MCP repository. [Link](https://github.com/exa-labs/exa-mcp-server)
+- Vercel, "Grep a million GitHub repositories via MCP," July 17, 2025. [Link](https://vercel.com/blog/grep-a-million-github-repositories-via-mcp)
+- agentskills.codes catalog API. [Link](https://agentskills.codes/api/v1/skills?q=context7)
