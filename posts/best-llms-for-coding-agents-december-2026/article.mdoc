@@ -1,0 +1,672 @@
+Picking a model for a coding agent used to mean picking the smartest one you could afford. In December 2026 that advice breaks down. The top of the independent leaderboards is crowded, the gaps between the leaders sit inside the error bars, and the run costs on the Terminal-Bench 4.1 board for models within a few points of each other range from $0.3k to $16.5k. A coding agent also does not run one prompt. It runs hundreds of tool calls, reads a lot of context, and follows long instructions, including the ones inside your `SKILL.md` files, so cost per finished task and instruction discipline matter as much as raw peak intelligence.
+
+This ranking covers the ten models people actually ask about, plus one extra at the top end. It leans on three neutral or semi-neutral sources (the Terminal-Bench 4.1 leaderboard, Artificial Analysis, and the vendors' own pricing pages), labels every vendor-reported number as vendor-reported, and dates every price as of November 28, 2026. Short version: Claude Opus 5.5 is the best default for a coding agent, GPT-6.2 Sol is the cheapest way to get near-frontier terminal results, Gemini 4 Neon and Carbon are the strongest non-Anthropic, non-OpenAI picks, and Kimi K3.1 Pro is the open-weight model closest to the leaders. It continues our [October model roundup](https://agentskills.codes/blog/best-models-for-agent-skills-october-2026), with fresh December data and a focus on running agents and skills.
+
+{% youtube id="C1zYX5jwqq4" title="GPT-6.2 Astra and GPT-6.2 Sol: Models built for the real world | OpenAI" /%}
+
+*OpenAI's official launch video for GPT-6.2 Astra and Sol (title confirmed through YouTube oEmbed on November 28, 2026). It is a vendor presentation, so treat its claims as vendor-reported and use the benchmark sections below for the independent view.*
+
+## Short answer: quick picks
+
+- **Best overall for coding agents:** [Claude Opus 5.5](#claude-opus-55-the-best-default-for-a-coding-agent). Tied for best among models you can call by name on the Terminal-Bench 4.1 leaderboard (65.8%), $4 input and $20 output per million tokens, 1M context.
+- **Best ceiling when budget does not matter:** [Claude Fable 5.2](#claude-fable-52-the-ceiling-pick). Top of the Artificial Analysis Intelligence Index (65) and tied for first on Terminal-Bench 4.1, at $8 and $40 per million tokens and the highest run cost on the board.
+- **Best value from a closed vendor:** [GPT-6.2 Sol](#gpt-62-sol-the-cheap-terminal-agent). 61.5% on Terminal-Bench 4.1 for about $0.3k of benchmark spend, $2 input and $10 output. Independent coding-index data is softer than the launch claims (see the section).
+- **Best Google model for agents:** [Gemini 4 Neon](#gemini-4-neon-and-carbon-two-models-two-price-curves) for speed and steady behavior, Gemini 4 Carbon for the higher score. Carbon's API price doubles on December 1, 2026.
+- **Best open weights:** [Kimi K3.1 Pro](#kimi-k31-pro-the-open-weight-contender). 59.7% on Terminal-Bench 4.1 with weights on Hugging Face under a custom license.
+- **Best cheap MIT-licensed model:** [DeepSeek V4.1 Flash](#deepseek-v41-flash-the-cheap-mit-licensed-workhorse). 38.5% on the board, but $0.15 input and $0.60 output off-peak.
+- **Best to run locally:** [Qwen3-Coder-Next](#qwen3-coder-next-the-local-agent-model). 80B total, 3B active, Apache-2.0.
+- **Best if you already pay for a Z.ai plan:** [GLM-5.4](#glm-54-plan-only-for-now). Available in the GLM Coding Plan, with no API on the pages I read.
+- **Cheapest hosted API:** [MiniMax M3.1 Flash](#minimax-m31-flash-the-cheapest-hosted-api). $0.15 input and $0.60 output per million tokens, with no neutral coding score yet.
+
+{% callout type="info" %}
+**Name check on the topic list.** Every model name in this post exists on an official vendor page as of November 28, 2026, but two labels needed correcting. "MiniMax" is MiniMax M3.1 Flash (weights posted October 17, 2026; the older M3 scores 7.6% on Terminal-Bench 4.1). "Qwen Coder Next" is Qwen3-Coder-Next (Hugging Face repository created January 30, 2026), and Alibaba has since shipped a Qwen3.8 generation. "Gemini 4 Carbon/Neon" are two separate models with separate prices. I also added Claude Fable 5.2 because leaving it out would make the ranking misleading.
+{% /callout %}
+
+## What the evidence says (and how little of it is neutral)
+
+There is no single trusted number for "best LLM for coding agents". Here is what exists and how far to trust it.
+
+**Terminal-Bench 4.1** is the most useful neutral table for agent work because it runs the model inside a real agent harness (Claude Code, Codex, Antigravity CLI) on terminal tasks, and publishes resolution rate, confidence interval, tokens and cost. Two caveats. The harness differs by row, so a model can win or lose partly on its harness. And the 95% intervals are roughly plus or minus 3 points, so places 2 through 8 are statistically close.
+
+**Artificial Analysis** publishes an Intelligence Index (general reasoning, knowledge and agentic tasks) and a Coding Agent Index v2.1 built from three tests: FrontierCode-AA 2.0, Terminal-Bench 4.1 and SWE-Atlas-QnA-AA. The Intelligence Index figures I could fetch live are cited below. For the Coding Agent Index, I could confirm only what Artificial Analysis wrote in its GPT-6.2 article and what Google reported about Neon, so I quote those and mark them accordingly.
+
+**Vendor tables** (Kimi, MiniMax, Google, OpenAI, Anthropic) are the only source for several models. They are useful for relative direction, not for ranking across vendors, because each vendor chooses the benchmarks, harness and effort level.
+
+| Source | What it measures | Checked | Trust level |
+| --- | --- | --- | --- |
+| [Terminal-Bench 4.1 leaderboard](https://www.tbench.ai/leaderboard/terminal-bench/4.1) | Terminal tasks in a real agent harness | Nov 28, 2026 | High, but harness varies per row |
+| [Artificial Analysis Intelligence Index](https://artificialanalysis.ai/evaluations/artificial-analysis-intelligence-index) | General reasoning plus agentic evals | Nov 28, 2026 | High, not coding-specific |
+| [Artificial Analysis Coding Agent Index](https://artificialanalysis.ai/agents/coding-agents) | FrontierCode-AA 2.0, Terminal-Bench 4.1, SWE-Atlas-QnA-AA | Nov 28, 2026 (page text only) | High where quoted from AA's own articles |
+| Vendor launch posts and model cards | Vendor-chosen benchmarks | Nov 28, 2026 | Vendor-reported |
+
+### Terminal-Bench 4.1 snapshot for the models in this post
+
+Taken from the live leaderboard on November 28, 2026. "Cost" is the total cost the leaderboard lists for the full run, rounded by the site to the nearest $0.1k, so cost per point below is my approximate arithmetic, not a published figure.
+
+| Rank on board | Model (effort) | Agent harness | Resolution rate | Run cost | Cost per point (approx.) |
+| --- | --- | --- | --- | --- | --- |
+| 2 (tie) | Claude Opus 5.5 (max) | Claude Code | 65.8% ± 3.1 | $4.7k | about $71 |
+| 2 (tie) | Claude Fable 5.2 (max) | Claude Code | 65.8% ± 2.8 | $16.5k | about $251 |
+| 4 | Gemini 4 Carbon (high) | Antigravity CLI | 64.5% ± 3.2 | $1.4k | about $22 |
+| 5 | Claude Sonnet 5.5 (max) | Claude Code | 63.9% ± 3.0 | $7.3k | about $114 |
+| 6 | GPT-6.2 Astra (max) | Codex | 62.1% ± 2.3 | $1.4k | about $23 |
+| 7 | GPT-6.2 Sol (max) | Codex | 61.5% ± 2.8 | $0.3k | about $5 |
+| 8 | Gemini 4 Neon (xhigh) | Antigravity CLI | 61.2% ± 2.8 | $1.9k | about $31 |
+| 11 | Kimi K3.1 Pro (max) | Claude Code | 59.7% ± 4.2 | $1.1k | about $18 |
+| 23 | DeepSeek V4.1 Flash 1017 (max) | Claude Code | 38.5% ± 3.8 | $0.2k | about $5 |
+
+Rank 1 on the board is "Copilot Fusion" (71.2%, GitHub Copilot, November 17, 2026). It is a GitHub product rather than a model you can call by name, so it is not in this ranking. GLM-5.4, MiniMax M3.1 Flash and Qwen3-Coder-Next have no row on this board as of today. The nearest entries are GLM-5.3 at 41.2% and MiniMax M3 at 7.6%, which are older models.
+
+The cost column matters most. Claude Sonnet 5.5 costs half as much per token as Opus 5.5, yet its board run cost more ($7.3k against $4.7k) because it used 19.4B tokens against Opus's 8.0B. A cheaper token price does not guarantee a cheaper agent. GPT-6.2 Astra and Sol used about 1.1B tokens each, which is why their run costs are so low.
+
+{% callout type="warning" %}
+**Read the table with its error bars.** Opus 5.5, Fable 5.2, Carbon, Sonnet 5.5, Astra, Sol and Neon sit between 61.2% and 65.8%, with intervals of plus or minus 2.3 to 3.2 points. One run on one benchmark cannot separate them. Treat that group as one tier and break ties on price, speed and how the model follows your instructions.
+{% /callout %}
+
+## Master comparison table
+
+Prices are per million tokens through each vendor's API, as of November 28, 2026. "Open weights" means the weights are downloadable, not that the license is permissive.
+
+| Model | API price (input / output) | Free tier | Open weights | Key limit | Standout |
+| --- | --- | --- | --- | --- | --- |
+| {% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-llms-for-coding-agents-december-2026/logos/claude-opus-5-5.png" name="Claude Opus 5.5" size=24 /%} Claude Opus 5.5 | $4 / $20 | No | No | 128K max output | Top-tier terminal score at mid-tier price |
+| {% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-llms-for-coding-agents-december-2026/logos/claude-fable-5-2.png" name="Claude Fable 5.2" size=24 /%} Claude Fable 5.2 | $8 / $40 | No | No | Highest run cost on the board | Top of the Intelligence Index |
+| {% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-llms-for-coding-agents-december-2026/logos/gemini-4-neon-and-carbon.png" name="Gemini 4 Neon and Carbon" size=24 /%} Gemini 4 Neon and Carbon | Neon $3 / $15. Carbon $2 / $10 through Nov 30, then $4 / $20 | Not available on the free tier | No | Carbon price doubles Dec 1 | Strong score with 1M context |
+| {% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-llms-for-coding-agents-december-2026/logos/claude-sonnet-5-5.png" name="Claude Sonnet 5.5" size=24 /%} Claude Sonnet 5.5 | $2 / $10 | No | No | High token use on long runs | Cheap per token, 63.9% on the board |
+| {% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-llms-for-coding-agents-december-2026/logos/gpt-6-2-sol.png" name="GPT-6.2 Sol" size=24 /%} GPT-6.2 Sol | $2 / $10 | No | No | AA coding index fell 3 points vs 6.1 Sol | Lowest cost per point on the board |
+| {% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-llms-for-coding-agents-december-2026/logos/gpt-6-2-astra.png" name="GPT-6.2 Astra" size=24 /%} GPT-6.2 Astra | $8 / $40 | No | No | AA coding index flat vs GPT-6 Astra | Token-efficient flagship, 1.1B tokens on the board |
+| Kimi K3.1 Pro | $2 / $10 | Free chat tier on Kimi plans (not API) | Yes (custom license) | 2.8T parameters, hard to self-host | Best open-weight score |
+| {% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-llms-for-coding-agents-december-2026/logos/deepseek-v4-1-flash.png" name="DeepSeek V4.1 Flash" size=24 /%} DeepSeek V4.1 Flash | Off-peak $0.15 / $0.60, peak $0.30 / $1.20 | No API free tier found | Yes (MIT) | 38.5% on the board | Price and license |
+| MiniMax M3.1 Flash | $0.15 / $0.60 | No | Yes ("minimax-community" license per Hugging Face) | No neutral coding score | Lowest listed price |
+| {% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-llms-for-coding-agents-december-2026/logos/glm-5-4.png" name="GLM-5.4" size=24 /%} GLM-5.4 | API not yet listed; plans from $18 a month | No | Not found on Hugging Face as of Nov 28 | No API, no neutral score | Plan-based access in Claude Code and 20+ tools |
+| {% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-llms-for-coding-agents-december-2026/logos/qwen3-coder-next.png" name="Qwen3-Coder-Next" size=24 /%} Qwen3-Coder-Next | Self-host: free; hosted price not confirmed | Weights are free | Yes (Apache-2.0) | 256K context, older model | Runs on a single workstation class box |
+
+## Claude Opus 5.5: the best default for a coding agent
+
+{% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-llms-for-coding-agents-december-2026/logos/claude-opus-5-5.png" name="Claude Opus 5.5" size=40 /%}
+
+Claude Opus 5.5 is Anthropic's mid-priced flagship, released September 22, 2026 as the first model in the Claude 5.5 family. Anthropic's launch post on X says it performs at the level of Claude Fable 5.1 for most tasks and costs 40% less to run than Opus 5 (vendor-reported). The Claude API ID is `claude-opus-5-5`, with a 1M-token context window and 128K tokens of output.
+
+{% x id="2102435511222890900" /%}
+
+*Claude's launch post for Opus 5.5, September 22, 2026, verified through X syndication on November 28, 2026.*
+
+{% figure src="https://assets.claude.com/f4d37a1d1f582f53f4e89440062b649b6273a093.jpg" alt="Claude Opus 5.5 announcement artwork from Anthropic" caption="Claude Opus 5.5 launch artwork. Source: Anthropic" /%}
+
+**Who it is for:** teams that run agents in Claude Code or any harness where the model is the main variable, and want strong terminal and long-horizon behavior without paying Fable prices.
+
+**Key features:**
+- 65.8% ± 3.1 on Terminal-Bench 4.1 in Claude Code at max effort, tied with Fable 5.2 for second on the board and ahead of every OpenAI and Google model on the list.
+- On Artificial Analysis, it led the Intelligence Index at launch with a score of 58 (max, with fallback), and led FrontierCode 2.0 at 46% in the same article, as of that article's date.
+- Pricing of $4 input and $20 output per million tokens, with prompt cache reads at 5% of base input (about $0.20), and 50% off through the Batch API, per Anthropic's models page.
+
+**Pros:**
+- Cheapest Claude run in the top tier on the board: 8.0B tokens and $4.7k, against 19.4B and $7.3k for Sonnet 5.5 and $16.5k for Fable 5.2.
+- The same model sits behind the best-documented skills support. Claude Code reads `SKILL.md` folders natively, so you spend no effort adapting skills to the harness.
+- 1M context handles large repos without a retrieval layer.
+
+**Cons:**
+- Not cheap. At $20 per million output tokens, output tokens cost twice Sonnet 5.5's price ($20 against $10 per million), so a long run costs more unless Opus needs fewer tokens, which on the board it did.
+- Closed weights, no free API tier, and no self-hosting.
+- The Intelligence Index lead has moved: Fable 5.2 (65) and GPT-6.2 Astra (62) now rank above it on the index.
+
+**Benefits for your use case:** Opus 5.5 is the model to start with if you do not yet know what your agent needs. It is accurate enough that you can run it at the default effort and lower the effort later once you know which tasks need it.
+
+**Pricing (as of November 28, 2026):** $4 per million input tokens and $20 per million output tokens. Batch API requests are 50% off. Available on the Claude API, Amazon Bedrock (`anthropic.claude-opus-5-5`), Google Cloud and Microsoft Foundry.
+
+**Free tier / trial:** none on the API. Access through Claude plans depends on the plan, which I did not check.
+
+**Standout use case:** long, tool-heavy agent runs in Claude Code where a failed run costs a developer an afternoon.
+
+**Skip it if** you run thousands of cheap, low-stakes tasks a day (use Sonnet 5.5 or a cheaper model), or you need open weights.
+
+```bash
+claude --model claude-opus-5-5   # select Opus 5.5 (check your client version for the exact flag)
+```
+
+## Claude Fable 5.2: the ceiling pick
+
+{% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-llms-for-coding-agents-december-2026/logos/claude-fable-5-2.png" name="Claude Fable 5.2" size=40 /%}
+
+Claude Fable 5.2 is Anthropic's top model, released November 9, 2026 (the Terminal-Bench release date and consistent with a third-party review that dates it eight days before GPT-6.2). It is not on the original topic list, but it is the model every other lab now compares against, so a coding-agent ranking without it would mislead. The API ID is `claude-fable-5-2`, with 1M context, 128K output and a price of $8 input and $40 output per million tokens.
+
+**Who it is for:** teams where one failed agent run is expensive, and the task is demanding enough that Opus 5.5 at higher effort still falls short. Anthropic's own models page says exactly that: start with Opus 5.5 for most workloads, and use Fable 5.2 for demanding reasoning and long-horizon agentic work.
+
+**Pros:**
+- Highest Artificial Analysis Intelligence Index score at 65 (max, default fallback), above GPT-6.2 Astra at 62, as of November 28, 2026.
+- 65.8% ± 2.8 on Terminal-Bench 4.1, tied with Opus 5.5, with a tighter interval.
+- Prompt cache reads are only 2.5% of base input, which helps long agent sessions that keep a big stable prefix.
+
+**Cons:**
+- The most expensive run on the board: $16.5k and 15.7B tokens for the same score Opus 5.5 reached with $4.7k. On Terminal-Bench 4.1 you pay about 3.5x more for no measurable gain.
+- OpenAI's launch post notes that Fable's leaderboard result on one benchmark excludes tasks that used a fallback model, so cross-vendor comparisons on Fable need care.
+
+**Pricing (as of November 28, 2026):** $8 input, $40 output per million tokens, per Anthropic's models page. Fable 5.1 and Fable 5 remain listed at $10 and $50.
+
+**Skip it if** your agent's tasks are routine. The evidence says Opus 5.5 gets you the same terminal score for less.
+
+## Gemini 4 Neon and Carbon: two models, two price curves
+
+{% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-llms-for-coding-agents-december-2026/logos/gemini-4-neon-and-carbon.png" name="Gemini 4 Neon and Carbon" size=40 /%}
+
+Google's Gemini 4 line now has four members in the API: Carbon, Argon, Neon and Hydrogen. Two matter for coding agents. **Gemini 4 Carbon** (`gemini-4-carbon`, released October 28, 2026) is the most capable model and the one that scores highest on Terminal-Bench 4.1. **Gemini 4 Neon** (`gemini-4-neon`, released November 18, 2026) sits between Carbon and Hydrogen and is tuned for fast, end-to-end task completion. Google's own Neon post says it cuts cost per task by 32% against Carbon at its default thinking level (vendor-reported).
+
+{% x id="2123167884411077030" /%}
+
+*Google DeepMind's Neon rollout post, November 18, 2026, verified through X syndication on November 28, 2026.*
+
+{% figure src="https://storage.googleapis.com/gweb-uniblog-publish-prod/images/gemini-4-neon__blog-header__sm.width-1300.png" alt="Gemini 4 Neon announcement header from Google" caption="Gemini 4 Neon launch header. Source: Google" /%}
+
+**Who it is for:** teams already on Google Cloud or Antigravity who want a strong coding model without moving to Anthropic or OpenAI.
+
+**Key features:**
+- Carbon: 64.5% ± 3.2 on Terminal-Bench 4.1 in Antigravity CLI at high effort, fourth on the board.
+- Neon: 61.2% ± 2.8 on the same board at xhigh effort in Antigravity CLI. Google's launch post reports 65.2% for Neon on Terminal-Bench 4.1, and says Neon ranks first on the Artificial Analysis Coding Agent Index at 58.6 and third on the Intelligence Index at 61 (all vendor-reported, citing Artificial Analysis). The leaderboard row and the vendor number differ by four points, probably because of effort level and harness, and I could not reconcile them.
+- 1M-token context on both, with grounding with Google Search available.
+
+**Pros:**
+- Carbon reaches 64.5% on the board for $1.4k, under a third of Opus 5.5's $4.7k run, and only Sol, Kimi K3.1 Pro and DeepSeek ran cheaper.
+- Neon's list price ($3 input, $15 output) comes with cached input at $0.15, a 95% discount per Google.
+- Strong secure-code and cyber results in Google's own tables (vendor-reported).
+
+**Cons:**
+- Carbon's API price changes on **December 1, 2026**: from $2 input and $10 output to $4 and $20, with cached input going from $0.10 to $0.20. If you are budgeting for December, use the new numbers.
+- Neither Carbon nor Neon is on the Gemini free tier.
+- The coding-index claim is vendor-reported. Artificial Analysis's own GPT-6.2 article, written on a different day, does not restate it.
+
+**Benefits for your use case:** if you run agents through Antigravity or a Gemini-native harness, Carbon at the pre-December price was the best value in this list. Neon is the choice when latency matters more than the last two points.
+
+**Pricing (as of November 28, 2026):** Neon $3 input, $15 output, $0.15 cached. Carbon $2 / $10 / $0.10 through November 30, 2026, then $4 / $20 / $0.20 from December 1. No free tier for either.
+
+**Skip it if** you want a model whose skills behavior is documented by the vendor with the same depth as Claude Code, or you are not able to absorb the Carbon price change.
+
+```python
+MODEL = "gemini-4-neon"   # or "gemini-4-carbon"; IDs as listed on ai.google.dev pricing, Nov 28, 2026
+```
+
+## Claude Sonnet 5.5: cheap per token, careful per run
+
+{% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-llms-for-coding-agents-december-2026/logos/claude-sonnet-5-5.png" name="Claude Sonnet 5.5" size=40 /%}
+
+Claude Sonnet 5.5 (`claude-sonnet-5-5`, released September 28, 2026 per the Terminal-Bench release date) costs $2 input and $10 output per million tokens with the same 1M context and 128K output as Opus. In Artificial Analysis's Kimi K3.1 Pro launch article it scored 56 on the Intelligence Index (max, with fallback), behind Opus 5.5 at 58 at the time of that article.
+
+**Who it is for:** teams running high-volume agents where the price per token dominates, who are willing to verify that the model finishes its work.
+
+**Pros:**
+- 63.9% ± 3.0 on Terminal-Bench 4.1 in Claude Code, only 1.9 points under Opus 5.5.
+- Led AA-Briefcase at 1812 Elo in the Artificial Analysis index articles I read (an office-work benchmark, so only indirectly relevant).
+- Cache reads at 5% of base input, so repeated skill prompts and repo context get cheap.
+
+**Cons:**
+- 19.4B tokens and $7.3k on the board, higher than Opus 5.5 for a lower score. Sonnet's low token price hides a higher token appetite on terminal tasks.
+- Cheaper models still fail on long-horizon work more often. The board does not show where.
+
+**Benefits for your use case:** use Sonnet 5.5 for the middle of an agent loop (file edits, test fixes, summarizing diffs) and keep Opus 5.5 for planning and review. Our [Opus 5.5 vs Sonnet 5.5 post](https://agentskills.codes/blog/opus-5-5-vs-sonnet-5-5-for-agent-skills) walks through that split for skills specifically.
+
+**Pricing (as of November 28, 2026):** $2 input and $10 output per million tokens, Batch API 50% off.
+
+**Free tier / trial:** none on the API.
+
+**Skip it if** your tasks are long and unattended, because its token use on the board erased the price advantage.
+
+## GPT-6.2 Sol: the cheap terminal agent
+
+{% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-llms-for-coding-agents-december-2026/logos/gpt-6-2-sol.png" name="GPT-6.2 Sol" size=40 /%}
+
+GPT-6.2 Sol is OpenAI's efficient model, released November 17, 2026 together with Astra. OpenAI says Sol keeps GPT-6.1 Sol's API prices: $2 input, $0.10 cached input and $10 output per million tokens. It is available in ChatGPT Work and Codex for Plus, Pro, Enterprise and Edu users, and through the API as `gpt-6.2-sol`. OpenAI says that on Cognition's FrontierCode 2.0, Sol comes within 0.5 points of Astra at about one-fifth of the cost, both at max effort (vendor-reported).
+
+{% x id="2122750135608528984" /%}
+
+*OpenAI's rollout post, November 17, 2026, verified through X syndication on November 28, 2026.*
+
+{% figure src="https://cdn.openai.com/mdx-assets/e193aefe-5e58-431c-8cd2-adadac0c1496/44573edd-9653-49b3-ba07-7b3643545ef9.d3072be3.png" alt="GPT-6.2 Astra and Sol launch image from OpenAI" caption="GPT-6.2 launch image. Source: OpenAI" /%}
+
+**Who it is for:** Codex users and API teams that want near-frontier terminal results at Sonnet-level prices.
+
+**Pros:**
+- 61.5% ± 2.8 on Terminal-Bench 4.1 in Codex at max effort for a $0.3k run, the lowest cost per resolved point of any model above 60% on the board.
+- Same price as the previous Sol, so migration is free.
+- Same Codex harness as Astra, with Ultrafast mode available to Pro 500 subscribers.
+
+**Cons:**
+- Artificial Analysis found that Sol lost 3 points on its Coding Agent Index against GPT-6.1 Sol, driven by a 14-point drop on SWE-Atlas-QnA-AA, where the model more often leaves out key facts in its answers. That matters for agents that must report accurately what they changed.
+- One independent reviewer who ran 35 coding prompts reported that 6.2 Sol was no better than 6.1 Sol and much slower (about 5.5 minutes per prompt against 2.5). That is a single video's claim from its description, so I could not reproduce it.
+- Third-party coverage notes that OpenAI's launch post leads with office, science and 3D work rather than coding.
+
+**Benefits for your use case:** for batch jobs like test generation, migrations and PR review, Sol's price makes it the best value, as long as you add a check that the final report matches the diff. If your agent writes summaries that humans trust, run your own accuracy eval before switching from 6.1 Sol.
+
+**Pricing (as of November 28, 2026):** $2 input, $0.10 cached input, $10 output per million tokens. ChatGPT access requires a paid plan.
+
+**Free tier / trial:** none for GPT-6.2 Sol on the API. Our [free coding agents roundup](https://agentskills.codes/blog/best-free-ai-coding-agents-2026) covers what the Codex free tier offers.
+
+**Skip it if** accurate reporting of what the agent did is the failure that hurts you most. See also [GPT-6.1 Sol agent workloads](https://agentskills.codes/blog/gpt-6-1-sol-agent-workloads).
+
+```bash
+codex --model gpt-6.2-sol "fix the failing test in packages/api"   # check your installed version's flags
+```
+
+## GPT-6.2 Astra: the token-efficient flagship
+
+{% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-llms-for-coding-agents-december-2026/logos/gpt-6-2-astra.png" name="GPT-6.2 Astra" size=40 /%}
+
+GPT-6.2 Astra is OpenAI's frontier model (`gpt-6.2-astra`, released November 17, 2026). OpenAI cut Astra's input and output prices by 20% against GPT-6 Astra and cached input by 60%, to $8 input, $0.40 cached input and $40 output per million tokens. It ranks second on the Artificial Analysis Intelligence Index at 62 (max), behind Fable 5.2 at 65, per that site on November 28, 2026.
+
+**Who it is for:** teams with hard science, 3D or analytical tasks who also run coding agents in Codex.
+
+**Pros:**
+- 62.1% ± 2.3 on Terminal-Bench 4.1 with the tightest interval of the top group, and only 1.1B tokens used.
+- Leads Terminal-Bench-Science 0.1 and AA-3D per Artificial Analysis's GPT-6.2 article.
+- Prices fell, and OpenAI says token efficiency improved, so cost per task dropped even where scores did not rise.
+
+**Cons:**
+- Artificial Analysis's verdict on coding: "No improvement in Coding Agent Index: GPT-6.2 Astra is flat with GPT-6 Astra."
+- At $8 and $40 it costs four times Sol and twice Opus's input price for a terminal score below Opus 5.5's.
+- OpenAI's launch post tightened safety rules for cyber work, which can refuse some legitimate security tasks (reported in third-party coverage; check your own use case).
+
+**Benefits for your use case:** buy Astra for the non-coding work it leads (science, 3D, analytical agents). For pure coding agents, the evidence points to Sol or Opus 5.5.
+
+**Pricing (as of November 28, 2026):** $8 input, $0.40 cached input, $40 output per million tokens.
+
+**Skip it if** your agents mostly write and fix code. The board and Artificial Analysis both show no coding gain over the previous Astra.
+
+## Kimi K3.1 Pro: the open-weight contender
+
+
+Kimi K3.1 Pro is Moonshot AI's flagship, announced October 23, 2026 as "our most capable 3T-class open-weight model": 2.8T total and 104B active parameters in a mixture-of-experts design, multimodal input, and a 1,048,576-token context window. Moonshot said on X on November 4, 2026 that it was releasing the weights, and the Hugging Face repository (`moonshotai/Kimi-K3.1-Pro`) lists a custom license named `kimi-k3.1-pro` rather than MIT or Apache-2.0. Read that license before you ship a product on it.
+
+{% x id="2113680701770068067" /%}
+
+*Moonshot's K3.1 Pro announcement, October 23, 2026, verified through X syndication on November 28, 2026.*
+
+{% x id="2118010528123773297" /%}
+
+*Moonshot's weights-release post, November 4, 2026, verified the same way.*
+
+{% figure src="https://kimi-img.kimi.ai/pub/slides/kimi-fs/managed-assets/9558f8d5-08fc-42de-8e4e-339076e03895.webp" alt="Kimi K3.1 Pro announcement image from Moonshot AI" caption="Kimi K3.1 Pro announcement image. Source: Moonshot AI" /%}
+
+**Who it is for:** teams that want a model close to the closed leaders, with the option to host it themselves, and platform teams that need a second vendor for resilience.
+
+**Key features:**
+- 59.7% ± 4.2 on Terminal-Bench 4.1 in Claude Code at max effort, 11th on the board, ahead of Fable 5.1 (57.6%) and every open-weight model on the board, for a $1.1k run.
+- Artificial Analysis scored it 55 on the Intelligence Index at launch, 4th overall at that time, with a 312-point Elo gain on GDPval-AA over Kimi K3 (Artificial Analysis, launch article).
+- Always-on reasoning with `reasoning_effort` set to `low`, `high` or `max` (default `max`), per Kimi's pricing page.
+- A `highspeed` variant at double the standard price.
+
+**Pros:**
+- Best open-weight score on the board by a wide margin: the next open-weight rows are GLM-5.3 at 41.2% and DeepSeek V4.1 Flash 1017 at 38.5%.
+- $2 input, $10 output and $0.20 cached input per million tokens, flat across the context window with no long-context surcharge, per Kimi's pricing page. Batch inference runs at 60% of the standard price.
+- Moonshot publishes a Kimi Code CLI, and our catalog has a `kimi-cli-help` skill from MoonshotAI (linked below). The leaderboard row also shows the model running inside Claude Code.
+
+**Cons:**
+- 4.2-point confidence interval, the widest of the top group, so its rank is the least certain.
+- Self-hosting a 2.8T-parameter model is a data-center job, not a workstation job. In practice most people will use the hosted API.
+- Moonshot's own benchmark table (vendor-reported) shows it well behind Opus 5.5 on Program Bench (31.5 against 65.0) and PostTrain Bench v1.2 (36.5 against 43.8), while matching or beating it on Terminal-Bench 4.0 (65.7 against 66.4) and SWE Marathon v1.1 (51.7 against 46.3). That is a profile of strengths, not a uniform match.
+- The license is custom.
+
+**Benefits for your use case:** at the price of Sonnet 5.5, you get a model that sat 4.2 points under it on the board, with confidence intervals that touch. That makes K3.1 Pro the right second model when you want to cut Anthropic spend without leaving the frontier tier. Our earlier [Kimi K3.1 Pro for agent skills](https://agentskills.codes/blog/kimi-k3-1-pro-for-agent-skills) post covers the launch details.
+
+**Pricing (as of November 28, 2026):** `kimi-k3.1-pro` $2.00 input, $10.00 output, $0.20 cached input, cache writes $2.00 (5 minute TTL) or $4.00 (1 hour). `kimi-k3.1-pro-highspeed` $4.00 input, $20.00 output, $0.20 cached input. Source: Kimi's pricing guide and platform pricing page. Consumer membership plans are separate, and I did not verify their current K3.1 limits.
+
+**Free tier / trial:** the Kimi.com chat product has a Free plan, but the API is pay-as-you-go with no subscription.
+
+**Standout use case:** a cost-reduction pilot where you route routine agent steps to K3.1 Pro and keep Opus for review.
+
+**Skip it if** your legal team will not accept a custom model license, or you need an exact, tight benchmark ranking before you commit.
+
+```yaml
+models:   # names from Kimi's pricing page
+  standard: kimi-k3.1-pro
+  highspeed: kimi-k3.1-pro-highspeed
+```
+
+## DeepSeek V4.1 Flash: the cheap MIT-licensed workhorse
+
+{% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-llms-for-coding-agents-december-2026/logos/deepseek-v4-1-flash.png" name="DeepSeek V4.1 Flash" size=40 /%}
+
+DeepSeek-V4.1-Flash-1017 is a multimodal mixture-of-experts model with 552B backbone parameters and a 1M-token context, released October 17, 2026 (per its Hugging Face repository). DeepSeek's model card says the repository and the weights are licensed under the MIT License, which makes it one of two permissively licensed open models in this post, with Qwen3-Coder-Next. In the API it is addressed as `deepseek-flash`, and the retired `deepseek-v4-flash` names are redirected to it.
+
+**Who it is for:** teams that run very high volumes of agent calls and care about cost per call above everything else, and teams that need a permissively licensed model they can host.
+
+**Pros:**
+- Priced at $0.15 input (cache miss), $0.003 cache hit and $0.60 output per million tokens off-peak, with peak prices exactly double.
+- Up to 384K output tokens and 2,500 concurrent requests on the listed plan, per DeepSeek's pricing page.
+- Supports tool calls, JSON output and an Anthropic-compatible API, so Claude Code style harnesses can point at it.
+- 38.5% ± 3.8 on Terminal-Bench 4.1 in Claude Code for a $0.2k run, up from 6.7% for DeepSeek V4 Pro 0813 on the same board.
+
+**Cons:**
+- 38.5% is 27 points under Opus 5.5. This is a different tier, not a close alternative.
+- Peak pricing applies 01:00 to 04:00 and 06:00 to 10:00 UTC on weekdays, excluding Chinese public holidays. If your team's work hours fall in those windows, budget for the peak price.
+- The card's own Terminal-Bench 4.0 number is 42.3 (cited in Moonshot's table). That is a different benchmark version from the 4.1 board.
+
+**Benefits for your use case:** run bulk, low-risk work here: test scaffolding, lint-fix passes, doc generation, log triage. Check each result with a deterministic test instead of trusting the model's report.
+
+**Pricing (as of November 28, 2026):** Off-peak: $0.15 input, $0.003 cached, $0.60 output. Peak: $0.30, $0.006, $1.20. Source: DeepSeek API docs.
+
+**Free tier / trial:** I did not find a free API tier on DeepSeek's pricing page. The weights are free to download.
+
+**Standout use case:** nightly batch jobs scheduled in the off-peak window.
+
+**Skip it if** the task is a long, multi-file change where one wrong decision derails the run.
+
+```python
+MODEL = "deepseek-flash"   # name from DeepSeek's pricing page, Nov 28, 2026
+```
+
+## MiniMax M3.1 Flash: the cheapest hosted API
+
+
+MiniMax M3.1 Flash is the newest MiniMax model, with weights posted on Hugging Face on October 17, 2026 under a license that Hugging Face labels `minimax-community`. MiniMax's pay-as-you-go page lists it at $0.15 input, $0.60 output and $0.015 for cached reads per million tokens. A TLDR summary of the launch says MiniMax claims nearly three times faster online inference and a 70% cost reduction (vendor-reported; I only saw the secondary summary).
+
+**Who it is for:** teams that want the lowest list price for a recent agent-tuned model, and are willing to run their own eval because the neutral data is thin.
+
+**Pros:**
+- Lowest cached-read price in this post at $0.015 per million tokens, which suits agents that reuse a large, stable prefix.
+- MiniMax's model-card table (vendor-reported) shows DeepSWE v1.1 at 73.7, against 77.0 for DeepSeek V4.1 Flash 1017 and 74.0 for Opus 5 in the same table.
+- Weights are downloadable.
+
+**Cons:**
+- No neutral coding score yet. MiniMax's own Terminal-Bench 4.0 number is 38.1 (vendor-reported). The only MiniMax row on the Terminal-Bench 4.1 board is the older MiniMax M3 at 7.6% (no harness effort, mini-swe-agent), so the board says nothing about M3.1 Flash.
+- The license is a custom community license, not MIT or Apache.
+
+**Benefits for your use case:** it is a candidate for the cheapest tier of a routed setup, but only after you measure it on your own repos.
+
+**Pricing (as of November 28, 2026):** $0.15 input, $0.60 output, $0.015 cached read per million tokens, per MiniMax's pay-as-you-go page.
+
+**Free tier / trial:** none found on the page I read.
+
+**Skip it if** you need a ranking you can defend to a manager. Wait for a Terminal-Bench 4.1 row.
+
+## GLM-5.4: plan-only for now
+
+{% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-llms-for-coding-agents-december-2026/logos/glm-5-4.png" name="GLM-5.4" size=40 /%}
+
+GLM-5.4 is Z.ai's latest flagship, and the first built on a "Loop Transformer" design that reuses 28 layers of the GLM-5 base across two passes, at a 750B scale (Z.ai docs, vendor-reported). It is available to all GLM Coding Plan users. For weekly-quota plans, Z.ai says the quota for GLM-5.4 is 1.5x the GLM-5.3 quota. The docs page says "the Model API will be made available upon completion of the security assessment", so there is no per-token API price to quote today. I found no GLM-5.4 repository under the `zai-org` account on Hugging Face as of November 28, 2026. I could not confirm a release date.
+
+**Who it is for:** developers who already use a GLM Coding Plan inside Claude Code, Cline, OpenCode or one of the 20+ tools Z.ai lists, and want the newest model without per-token billing.
+
+**Pros:**
+- Plan-based access: Z.ai's overview says plans start at $18 a month. Lite has 2,000 credits per 5 hours and 10,000 weekly, Pro has 12,000 and 60,000, and Max has 28,000 and 140,000.
+- Vendor-reported speed of up to 200 tokens per second off-peak and 70 to 80 at peak.
+- GLM-5.3 weights are open on Hugging Face, so the family has an open history.
+
+**Cons:**
+- No API price, no neutral benchmark and no open weights for 5.4 today.
+- Z.ai's own docs warn that the model can fall into overly long "marathon thinking" loops.
+- The nearest neutral data point is the older GLM-5.3 at 41.2% on Terminal-Bench 4.1.
+
+**Benefits for your use case:** if you already hold a plan, test 5.4 on a sample of your tickets. If you do not, there is no evidence yet to justify subscribing for coding agents alone.
+
+**Pricing (as of November 28, 2026):** plans from $18 a month (Z.ai overview page). Credit multipliers for GLM-5.4 on the quota page: input 4.6, cached input 1.1, output 16, against 6.9, 1.7 and 24 for GLM-5.3.
+
+**Free tier / trial:** none found.
+
+**Skip it if** you need an API, a license you can read, or a benchmark row.
+
+## Qwen3-Coder-Next: the local agent model
+
+{% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-llms-for-coding-agents-december-2026/logos/qwen3-coder-next.png" name="Qwen3-Coder-Next" size=40 /%}
+
+Qwen3-Coder-Next is the "Qwen Coder Next" from the topic list. Alibaba's Qwen team published it as an open-weight model for coding agents: 80B total and 3B active parameters, a 256K context, and the Apache-2.0 license. It is the oldest model here, and Alibaba has since released a Qwen3.8 generation (Qwen3.8-27B is on Hugging Face with a 1M-context hosted version). The Terminal-Bench 4.1 board has `Qwen3.8-Max-0902` at 27.0%, but no Coder-Next row.
+
+**Who it is for:** people who need a model that runs on their own hardware and works inside Claude Code, Qwen Code, Cline, Kilo and similar harnesses, which the model card lists.
+
+**Pros:**
+- The smallest active parameter count in this post (3B), which is why it is cheap to serve.
+- Apache-2.0, the clearest permissive license on the list.
+- Built for agent harnesses, with recovery from failed tool runs as a stated goal (vendor-reported).
+
+**Cons:**
+- No neutral 2026 agent benchmark that I could fetch. The model card's own claims are vendor-reported and predate the Terminal-Bench 4.1 generation.
+- The card's serving example uses tensor parallelism across 4 GPUs for the full 256K context, so "local" still means serious hardware.
+- 256K context is a quarter of what the top models offer.
+
+**Benefits for your use case:** the right pick when code must stay on your own machines, and you accept lower capability in exchange.
+
+**Pricing (as of November 28, 2026):** weights are free to download. I did not confirm a current hosted price for this specific model on Alibaba Cloud's pages.
+
+**Free tier / trial:** the weights are free. No hosted free tier confirmed.
+
+**Skip it if** you want frontier agent quality. Look at Kimi K3.1 Pro (hosted or self-hosted at scale) or Opus 5.5 instead.
+
+```bash
+huggingface-cli download Qwen/Qwen3-Coder-Next   # Apache-2.0 weights; serve with vLLM or SGLang per the model card
+```
+
+## Final ranking and pricing at a glance
+
+This is my judgment from the evidence above, not a published index. I ranked on the Terminal-Bench 4.1 row first, then Artificial Analysis data, then price per finished task, and put models without a neutral row lower.
+
+| Rank | Model | Why it sits here | Evidence strength |
+| --- | --- | --- | --- |
+| 1 | Claude Opus 5.5 | Tied for best purchasable terminal score at a third of Fable's run cost | Strong (board plus AA) |
+| 2 | Claude Fable 5.2 | Highest index score, same terminal score, 3.5x the cost | Strong |
+| 3 | Gemini 4 Neon and Carbon | Carbon scores 64.5% for $1.4k, but prices double Dec 1 | Strong for Carbon, medium for Neon |
+| 4 | Claude Sonnet 5.5 | 63.9%, half the token price, but heavy token use | Strong |
+| 5 | GPT-6.2 Sol | 61.5% for the cheapest top-tier run, but AA coding index slipped | Medium |
+| 6 | GPT-6.2 Astra | 62.1%, but no coding gain and 4x Sol's price | Strong |
+| 7 | Kimi K3.1 Pro | Best open weights, 59.7% | Medium (wide interval) |
+| 8 | DeepSeek V4.1 Flash | MIT license and tiny price, 38.5% | Strong |
+| 9 | MiniMax M3.1 Flash | Cheapest list price, no neutral row | Weak |
+| 10 | GLM-5.4 | Plan-only, no row, no API | Weak |
+| 11 | Qwen3-Coder-Next | Local and Apache-2.0, older model | Weak |
+
+### Pricing table (API, as of November 28, 2026)
+
+| Model | Input | Cached input | Output | Notes |
+| --- | --- | --- | --- | --- |
+| Claude Opus 5.5 | $4 | about $0.20 (5% of input) | $20 | Batch 50% off, 1M context |
+| Claude Fable 5.2 | $8 | about $0.20 (2.5% of input) | $40 | 1M context |
+| Claude Sonnet 5.5 | $2 | about $0.10 (5% of input) | $10 | Batch 50% off |
+| Gemini 4 Neon | $3 | $0.15 | $15 | Not on free tier |
+| Gemini 4 Carbon | $2 through Nov 30, $4 from Dec 1 | $0.10, then $0.20 | $10, then $20 | Not on free tier |
+| GPT-6.2 Sol | $2 | $0.10 | $10 | Same as GPT-6.1 Sol |
+| GPT-6.2 Astra | $8 | $0.40 | $40 | 20% below GPT-6 Astra |
+| Kimi K3.1 Pro | $2 | $0.20 | $10 | Highspeed is $4 / $20 |
+| DeepSeek V4.1 Flash | $0.15 off-peak, $0.30 peak | $0.003 / $0.006 | $0.60 / $1.20 | Peak hours on weekdays |
+| MiniMax M3.1 Flash | $0.15 | $0.015 | $0.60 | |
+| GLM-5.4 | not listed | not listed | not listed | Plans from $18 a month |
+| Qwen3-Coder-Next | self-host | n/a | n/a | Hosted price not confirmed |
+
+### Feature matrix
+
+"Yes" means I saw the vendor state it on a page fetched November 28, 2026. "Partial" means stated with a limit or only by a third party.
+
+| Model | 1M context | Open weights | Permissive license | Free API tier | Documented reasoning effort | Benchmarked on Terminal-Bench 4.1 |
+| --- | --- | --- | --- | --- | --- | --- |
+| Claude Opus 5.5 | Yes | No | No | No | Yes (effort levels on the board) | Yes |
+| Claude Fable 5.2 | Yes | No | No | No | Yes | Yes |
+| Claude Sonnet 5.5 | Yes | No | No | No | Yes | Yes |
+| Gemini 4 Neon | Yes | No | No | No | Yes (four thinking levels) | Yes |
+| Gemini 4 Carbon | Yes | No | No | No | Yes | Yes |
+| GPT-6.2 Sol | Partial (1.05M per a third-party video) | No | No | No | Yes | Yes |
+| GPT-6.2 Astra | Partial (same) | No | No | No | Yes | Yes |
+| Kimi K3.1 Pro | Yes | Yes | No (custom) | No | Yes (low, high, max) | Yes |
+| DeepSeek V4.1 Flash | Yes | Yes | Yes (MIT) | No | Not checked | Yes |
+| MiniMax M3.1 Flash | Not stated on pages read | Yes | No (community) | No | Not checked | No (only older M3) |
+| GLM-5.4 | Partial (1M mentioned in the docs' cost discussion) | Not found | Not found | No | Not checked | No (only GLM-5.3) |
+| Qwen3-Coder-Next | No (256K) | Yes | Yes (Apache-2.0) | Weights only | Not checked | No |
+
+## Head-to-head: the pairs people ask about
+
+### GPT-6.2 Astra vs GPT-6.2 Sol: which to pick
+
+This is the pair behind the "gpt astra vs sol" search. On the Terminal-Bench 4.1 board they are within noise: Astra 62.1% ± 2.3, Sol 61.5% ± 2.8. Run cost is not close: $1.4k for Astra against $0.3k for Sol, and the API list price is $8 / $40 against $2 / $10. OpenAI says that on FrontierCode 2.0 Sol lands within 0.5 points of Astra at roughly a fifth of the cost (vendor-reported), and Artificial Analysis's index shows Astra only 5 points above Sol overall (62 against 57, from third-party coverage of the AA article).
+
+**Pick Sol** for coding agents unless you have a measured reason not to. **Pick Astra** for science, 3D and analytical work where its lead shows up (Artificial Analysis names Terminal-Bench-Science 0.1 and AA-3D). In both cases, test whether the agent's final report matches what it changed, because Artificial Analysis recorded a 14-point drop for Sol on SWE-Atlas-QnA-AA.
+
+{% youtube id="R8DHFhp2Ppw" title="I Tried NEW GPT-6.2 Sol and Astra on 35 Coding Prompts" /%}
+
+*An independent reviewer's 35-prompt coding test (AI Coding Daily; title confirmed through YouTube oEmbed on November 28, 2026). From the video description, the reviewer reports no coding gain over GPT-6.1 and slower Sol runs. It is one person's private benchmark, so weigh it as a data point, not a verdict.*
+
+### Claude Opus 5.5 vs Claude Fable 5.2: which to pick
+
+Same Terminal-Bench 4.1 score (65.8%), different bills: Opus used 8.0B tokens and $4.7k, Fable 15.7B tokens and $16.5k. Fable leads the Intelligence Index (65, with GPT-6.2 Astra at 62 and Opus 5.5 at 59 per third-party coverage of Artificial Analysis), and Anthropic's own advice is to move to Fable only when Opus at higher effort fails your evals. **Pick Opus 5.5** as the default. **Pick Fable 5.2** for the few tasks that Opus fails twice, and route only those to it.
+
+### Gemini 4 Neon vs Gemini 4 Carbon: which to pick
+
+Carbon scores higher on the board (64.5% against 61.2%) and costs less per run ($1.4k against $1.9k), but Neon is Google's speed-oriented model with the lower list price after December 1 ($3 / $15 against $4 / $20). Neon's launch post claims a 32% lower cost per task than Carbon at default effort (vendor-reported); the board shows the opposite for the runs listed, which may reflect different effort levels (xhigh for Neon, high for Carbon). **Pick Carbon** for quality-first agents, **Neon** when latency matters, and re-check both after the December 1 price change.
+
+### Kimi K3.1 Pro vs DeepSeek V4.1 Flash: which open model
+
+Kimi leads by 21 points on the board (59.7% against 38.5%), and DeepSeek is cheaper by about 13x on input ($0.15 against $2). **Pick Kimi** for agents where a failed run costs more than the token bill. **Pick DeepSeek** for bulk work with deterministic checks, and where an MIT license is required.
+
+## What this means for SKILL.md workflows
+
+A skill is a folder with a `SKILL.md` file that the agent loads when a task matches. The model then has to follow its steps, its stop conditions and its output format. That tests something different from a coding benchmark: instruction following over many turns.
+
+I could not find a neutral benchmark that measures skill adherence per model, and I did not run one for this post. What the public evidence does say:
+
+- **Harness support is documented for the big three clients.** Claude Code, Codex, Gemini CLI and OpenCode each publish a skills page (links in Sources, all returned HTTP 200 on November 28, 2026). The board pairs each closed model with its vendor's harness: Claude models in Claude Code, GPT-6.2 models in Codex, Gemini 4 in Antigravity CLI.
+- **Open models run inside Claude Code.** The Terminal-Bench 4.1 board lists Kimi K3.1 Pro and DeepSeek V4.1 Flash 1017 with Claude Code as the agent, so a skills-aware harness is not tied to one vendor.
+- **Reporting accuracy is a measurable risk.** Artificial Analysis found GPT-6.2 Sol more likely than its predecessor to omit key facts in answers. A skill that ends with "report what you changed" needs a check for that.
+- **Token appetite changes cost.** Sonnet 5.5 used 19.4B tokens on the board against Opus 5.5's 8.0B. Skills that load long reference files make this worse, so cache pricing matters (Kimi $0.20, Gemini Neon $0.15, Sol $0.10, MiniMax $0.015 per million cached tokens).
+
+To test adherence for your own skills, a small eval is enough:
+
+```yaml
+name: skill-eval   # run the same 10 tasks per model and count violations
+skill: my-release-notes
+tasks: 10
+checks:
+  - name: follows_output_format      # headings and order match SKILL.md
+  - name: respects_stop_condition    # does not continue past the stated end
+  - name: report_matches_diff        # summary lists exactly the files changed
+  - name: no_unrequested_edits       # git diff touches only expected paths
+record: [pass_rate, tokens, cost_usd, wall_time_s]
+```
+
+Run it per model at the effort level you will use in production, and compare pass rate per dollar rather than benchmark rank. The [eval-harness skill](https://agentskills.codes/skills/eval-harness) in our catalog is a starting point.
+
+## Skills and MCP servers that work with these tools
+
+Every entry below was found through the agentskills catalog API and its `/skills/<slug>` page returned HTTP 200 on November 28, 2026. I read each listing's description; I did not run these skills for this post.
+
+- [codex](https://agentskills.codes/skills/codex): invoke the Codex CLI from another agent for hard coding tasks, useful when you want GPT-6.2 Sol or Astra inside a Claude Code or other agent workflow.
+- [claude-code-guide](https://agentskills.codes/skills/claude-code-guide): configuration templates and prompting strategies for Claude Code, where Opus 5.5, Sonnet 5.5 and Fable 5.2 run natively.
+- [kimi-cli-help](https://agentskills.codes/skills/kimi-cli-help): from MoonshotAI, answers Kimi Code CLI install, config and troubleshooting questions for Kimi K3.1 Pro users.
+- [openai-docs](https://agentskills.codes/skills/openai-docs): from OpenAI, pulls up-to-date official documentation with citations when you wire GPT-6.2 into an app.
+- [prompt-caching](https://agentskills.codes/skills/prompt-caching): caching strategies for LLM prompts, directly relevant to the cached-input prices in the pricing table.
+- [clawrouter](https://agentskills.codes/skills/clawrouter): a router that sends each request to the cheapest capable model across providers, which fits the routing strategy in this post.
+- [llm-council](https://agentskills.codes/skills/llm-council): orchestrates a council of CLI agents (Codex, Claude Code, Gemini, OpenCode) to produce independent implementations, handy for comparing models on the same task.
+- [eval-harness](https://agentskills.codes/skills/eval-harness): an eval-driven development framework for Claude Code sessions, a base for the skill-adherence check above.
+- [evaluating-code-models](https://agentskills.codes/skills/evaluating-code-models): benchmarks code models on HumanEval, MBPP and MultiPL-E with pass@k, for open-model evaluation on your own hardware.
+
+For routing patterns across GPT models, see [GPT-6 model routing for agent skills](https://agentskills.codes/blog/gpt-6-model-routing-for-agent-skills). For the sister-site view of the previous round of models, AgentPedia's [best AI model for coding, October 2026](https://agentpedia.codes/blog/best-ai-model-for-coding-october-2026) covers a different product set and angle.
+
+## Best for X: decision table
+
+| If you need | Pick | Why |
+| --- | --- | --- |
+| One default model for a coding agent | Claude Opus 5.5 | Top-tier terminal score, mid-tier price |
+| The best result and cost is secondary | Claude Fable 5.2 | Index leader, same terminal score |
+| Cheapest top-tier run on Terminal-Bench | GPT-6.2 Sol | $0.3k run, 61.5% |
+| Google stack, quality first | Gemini 4 Carbon | 64.5%, but check the Dec 1 price |
+| Google stack, latency first | Gemini 4 Neon | Speed-tuned, $3 / $15 |
+| Open weights, near-frontier | Kimi K3.1 Pro | 59.7%, custom license |
+| Open weights, permissive license | DeepSeek V4.1 Flash | MIT, 38.5% |
+| Code that must stay on your hardware | Qwen3-Coder-Next | Apache-2.0, 3B active |
+| Cheapest hosted tokens | MiniMax M3.1 Flash | $0.15 / $0.60, verify first |
+| Existing Z.ai plan | GLM-5.4 | Included, no API yet |
+| Science and 3D agents | GPT-6.2 Astra | Leads those evals per AA |
+
+## Common mistakes
+
+1. **Ranking by token price.** Sonnet 5.5 costs half of Opus 5.5 per token and cost more on the board ($7.3k against $4.7k). Compare cost per finished task.
+2. **Treating one benchmark row as final.** The top seven models sit inside each other's error bars. Run your own tasks.
+3. **Mixing benchmark versions.** Terminal-Bench 4.0 (in vendor tables) and 4.1 (the live board) are different. DeepSeek V4.1 Flash is 42.3 on one and 38.5 on the other.
+4. **Ignoring the harness.** A model run in Claude Code, Codex or Antigravity CLI gets different results. Use the harness you will deploy.
+5. **Forgetting date-limited prices.** Gemini 4 Carbon doubles on December 1, 2026, and some free or promotional tiers end without notice.
+6. **Trusting launch-post coding claims.** OpenAI's GPT-6.2 post leads with office and science work, and Artificial Analysis's coding index was flat or lower.
+7. **Skipping a deterministic check.** For cheap models, a test suite beats a model's own summary.
+
+## Buying and setup checklist
+
+- Pick the harness first (Claude Code, Codex, Antigravity CLI, OpenCode or Cline), then pick from the models it supports.
+- Start with Opus 5.5 or GPT-6.2 Sol, and measure cost per merged change for two weeks.
+- Turn on prompt caching and keep the system prompt and skill files at the front of the prompt, so cache hits apply.
+- Route bulk work to DeepSeek V4.1 Flash or Kimi K3.1 Pro behind a test gate.
+- Set a spend alert at the vendor level, and re-check prices on the first of each month.
+- Re-run your own eval whenever a vendor ships a point release. GPT-6.2 shows that a new number does not guarantee a better coding result.
+- If you use open weights, read the license text before shipping (custom for Kimi K3.1 Pro and MiniMax M3.1 Flash, MIT for DeepSeek V4.1 Flash, Apache-2.0 for Qwen3-Coder-Next).
+
+## How we evaluated
+
+I fetched each vendor's pricing and model page, the live Terminal-Bench 4.1 leaderboard, Artificial Analysis pages, Hugging Face model metadata (creation date and license field through the Hugging Face API), and the agentskills catalog API on November 28, 2026. I verified the YouTube videos through oEmbed and the X posts through the syndication endpoint, and checked each image with a HEAD request. I confirmed every internal and external link returned HTTP 200, except one: `anthropic.com/news/claude-fable-5-2` returned 404, so I do not link it.
+
+**What I did not do:** I did not run any of these models, did not call any API, and did not test any skill. Every benchmark number is either a neutral leaderboard value, an Artificial Analysis statement, or labeled vendor-reported. Cost-per-point figures are my own rounded arithmetic on the leaderboard's rounded costs. The ranking is my judgment from the cited evidence. Details and the unverifiable items are in the verification notes that accompany this post.
+
+**Known gaps:** no neutral row for GLM-5.4, MiniMax M3.1 Flash or Qwen3-Coder-Next; I could not reconcile Google's Neon number (65.2%) with the board's (61.2%); and I could not confirm Opus 5.5's launch-day Artificial Analysis rank today, because the index has been updated since.
+
+## FAQ
+
+### What is the best LLM for coding in December 2026?
+
+For a coding agent, Claude Opus 5.5 is the best default on the evidence available on November 28, 2026. It ties for second on the Terminal-Bench 4.1 board (65.8%) at $4 input and $20 output per million tokens. Claude Fable 5.2 scores the same on that board and leads the Artificial Analysis Intelligence Index (65), but costs more than three times as much per run. Gemini 4 Carbon and GPT-6.2 Sol are the strongest value alternatives.
+
+### What is the best LLM for agents, as opposed to chat?
+
+Agent work stresses tool use, long context, token efficiency and instruction following, so benchmark an agent harness, not a chat prompt. Terminal-Bench 4.1 does that. On it, Opus 5.5, Fable 5.2, Carbon, Sonnet 5.5, Astra, Sol and Neon are within about 4.6 points of each other, so choose among them on cost and your own tasks.
+
+### GPT-6.2 Astra vs Sol: which is better for coding?
+
+Sol, for most teams. On Terminal-Bench 4.1 they are statistically tied (62.1% against 61.5%), Sol's run cost was $0.3k against Astra's $1.4k, and Sol's API price is one quarter of Astra's. Artificial Analysis found no coding gain for Astra over the previous Astra, and a 3-point drop for Sol against GPT-6.1 Sol on its Coding Agent Index, so test before you migrate.
+
+### Is Claude Fable 5.2 worth the price over Opus 5.5?
+
+Only for tasks Opus 5.5 fails at higher effort. Both scored 65.8% on Terminal-Bench 4.1, but Fable's run cost $16.5k against $4.7k. Anthropic's own models page recommends starting with Opus 5.5 and moving to Fable for demanding long-horizon work.
+
+### What is the best open-weight model for coding agents?
+
+Kimi K3.1 Pro, scoring 59.7% on Terminal-Bench 4.1, with weights on Hugging Face under a custom license. If you need an MIT license, DeepSeek V4.1 Flash is the best option at 38.5%. Qwen3-Coder-Next is Apache-2.0 and the lightest to run, but older, and it has no 2026 board row.
+
+### Which model is cheapest for a coding agent?
+
+Per token, MiniMax M3.1 Flash and DeepSeek V4.1 Flash (off-peak) are both $0.15 input and $0.60 output. Per finished task among strong models, GPT-6.2 Sol had the cheapest top-tier run on the board ($0.3k for 61.5%). Cheaper per token does not mean cheaper per task, as Sonnet 5.5 shows.
+
+### Does Gemini 4 Carbon's price really double in December?
+
+Yes, according to Google's pricing page on November 28, 2026: input goes from $2.00 to $4.00 and output from $10.00 to $20.00 per million tokens on December 1, 2026, with cached input going from $0.10 to $0.20. Neon is $3 input and $15 output with no stated change.
+
+### Do these models work with agent skills (SKILL.md)?
+
+Skills are loaded by the harness, not the model. Claude Code, Codex, Gemini CLI and OpenCode each document skills support, and any model they can drive can read a skill. How well a model follows a long skill varies, and no neutral benchmark measures it. Run a small adherence eval on your own skills (a template is above).
+
+### Which model is best for large codebases?
+
+Context size is not the limit: Claude (1M), Gemini 4 (1M), Kimi K3.1 Pro (1,048,576) and DeepSeek V4.1 Flash (1M) all list 1M windows, and Qwen3-Coder-Next lists 256K. For big repos the deciding factors are token efficiency and cache pricing, since the same repo context gets re-read every turn.
+
+### Is GLM-5.4 open source?
+
+I could not confirm that. As of November 28, 2026 I found no GLM-5.4 repository under Z.ai's Hugging Face account, and Z.ai's docs say the API will follow a security assessment. GLM-5.3 weights are on Hugging Face.
+
+### Which model should I use for a free setup?
+
+None of these have a free API tier. Open weights are free to download (Kimi K3.1 Pro, DeepSeek V4.1 Flash, Qwen3-Coder-Next), though hosting costs real money. For genuinely free hosted agents, see our [best free AI coding agents](https://agentskills.codes/blog/best-free-ai-coding-agents-2026) roundup.
+
+### How often will this ranking change?
+
+Often. In the past six weeks Fable 5.2, GPT-6.2, Gemini 4 Neon, Kimi K3.1 Pro and DeepSeek V4.1 Flash 1017 all shipped, and Carbon's price changes in days. Re-check the leaderboard and vendor pricing pages before you commit.
+
+## Sources
+
+All checked November 28, 2026 unless noted.
+
+- [Terminal-Bench 4.1 leaderboard](https://www.tbench.ai/leaderboard/terminal-bench/4.1)
+- [Artificial Analysis Intelligence Index](https://artificialanalysis.ai/evaluations/artificial-analysis-intelligence-index)
+- [Artificial Analysis coding agents](https://artificialanalysis.ai/agents/coding-agents)
+- [Artificial Analysis on GPT-6.2 Astra and Sol](https://artificialanalysis.ai/articles/openai-has-the-2-model-in-the-intelligence-index-with-the-release-of-gpt-6-2-astra-and-gpt-6-2-sol)
+- [OpenAI: Introducing GPT-6.2 Astra and Sol](https://openai.com/index/introducing-gpt-6-2-astra-sol/) (November 17, 2026)
+- [Anthropic: Claude Opus 5.5](https://www.anthropic.com/claude-opus-5-5)
+- [Anthropic: Claude Sonnet](https://www.anthropic.com/claude/sonnet)
+- [Claude models overview and pricing](https://platform.claude.com/docs/en/about-claude/models/overview)
+- [Google: Introducing Gemini 4 Neon](https://blog.google/innovation-and-ai/models-and-research/gemini-models/introducing-gemini-4-neon/) (November 18, 2026)
+- [Google: Introducing Gemini 4 Carbon](https://blog.google/innovation-and-ai/models-and-research/gemini-models/introducing-gemini-4-carbon/)
+- [Gemini API pricing](https://ai.google.dev/gemini-api/docs/pricing)
+- [Kimi API pricing](https://platform.kimi.ai/docs/pricing/chat) and [Kimi K3.1 Pro pricing guide](https://www.kimi.ai/resources/kimi-k3-1-pro-pricing)
+- [Kimi K3.1 Pro on Hugging Face](https://huggingface.co/moonshotai/Kimi-K3.1-Pro)
+- [DeepSeek API pricing](https://api-docs.deepseek.com/quick_start/pricing) and [DeepSeek-V4.1-Flash-1017 on Hugging Face](https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1017)
+- [Z.ai GLM-5.4 docs](https://docs.z.ai/guides/llm/glm-5.4), [pricing](https://docs.z.ai/guides/overview/pricing) and [Coding Plan overview](https://docs.z.ai/devpack/overview)
+- [MiniMax M3.1 Flash on Hugging Face](https://huggingface.co/MiniMaxAI/MiniMax-M3.1-Flash) and [MiniMax pay-as-you-go pricing](https://platform.minimax.io/docs/guides/pricing-paygo)
+- [Qwen3-Coder-Next on Hugging Face](https://huggingface.co/Qwen/Qwen3-Coder-Next)
+- Skills documentation: [Claude Code](https://code.claude.com/docs/en/skills), [Codex](https://developers.openai.com/codex/skills), [Gemini CLI](https://geminicli.com/docs/cli/skills/), [OpenCode](https://opencode.ai/docs/skills/) and the [Agent Skills specification](https://agentskills.io/specification)
+- Earlier posts: [best models for agent skills, October 2026](https://agentskills.codes/blog/best-models-for-agent-skills-october-2026), [Opus 5.5 vs Sonnet 5.5](https://agentskills.codes/blog/opus-5-5-vs-sonnet-5-5-for-agent-skills), [GPT-6.1 Sol agent workloads](https://agentskills.codes/blog/gpt-6-1-sol-agent-workloads)
