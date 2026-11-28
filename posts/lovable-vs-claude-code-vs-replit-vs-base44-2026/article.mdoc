@@ -1,0 +1,588 @@
+If you are picking between Lovable, Claude Code, Replit and Base44 in late 2026, you are really choosing between two kinds of tool. Lovable, Replit and Base44 are hosted app builders: you describe an app, they generate it, host it and (mostly) wire up a database and login for you. Claude Code is a coding agent that works inside your own repository and terminal. It builds anything a developer could build, but it does not hand you a hosted backend with a domain attached. Most of the confusion in "lovable vs claude code" searches comes from treating those two kinds as the same product.
+
+Short version: Lovable is the best default for a non-technical founder who wants a polished web app with a built-in backend. Claude Code wins when you or a teammate can read code and want full control. Replit is the most flexible hosted environment and the one whose pricing changed the most this year. Base44 is the cheapest way to get a complete app with auth, database and hosting in one place. Every price below was read from the vendor's own pricing page on November 28, 2026.
+
+{% youtube id="VlyezflO9ic" title="Lovable vs Claude Code: What's the Difference and Which One Is Better for You? (Julian Weber)" /%}
+
+*A third-party video that walks through the Lovable vs Claude Code question. We checked that the video exists and its title via YouTube oEmbed on November 28, 2026; we did not verify its claims, so treat it as one reviewer's view.*
+
+## Short answer: quick picks
+
+- **Best overall for non-coders:** Lovable. Free plan with a daily build allowance, $25 per month Pro, a built-in backend and an import path from other builders.
+- **Best for developers:** Claude Code. It runs in your terminal, IDE, desktop app and browser, and it is included with Claude Pro at $17 per month on annual billing ($20 monthly).
+- **Best free ai app builder (permanent free tier):** Lovable (5 daily build credits, up to 30 a month) or Base44 (25 message credits a month, up to 5 apps). Bolt.new also has a real free tier with daily token limits.
+- **Best value for a complete app with auth and database:** Base44, from $16 per month (Starter), with a 30% first-year sale running until December 1, 2026.
+- **Best for agents that run long jobs:** Replit, where Agent Modes (Free, Power, Max) and the new Missions feature are aimed at work that runs unattended.
+- **Best open source option:** Bolt's community fork bolt.diy (MIT license, 20,148 GitHub stars as of November 28, 2026). None of the four main tools is fully open source.
+- **Avoid starting on:** Firebase Studio. Google says it sunsets on March 22, 2027 and new signups are already disabled.
+
+{% callout type="warning" %}
+Pricing in this category moves monthly. Every figure in this post is dated November 28, 2026 and comes from the vendor's own page. Before you pay, open the pricing page linked in each section and check it again.
+{% /callout %}
+
+## Master comparison table
+
+Prices are from each vendor's pricing page, read on November 28, 2026. "Open source" means the product itself, not the code it generates for you.
+
+| Tool | Starting price (paid) | Free tier | Open source | Key limit | Standout |
+| --- | --- | --- | --- | --- | --- |
+| {% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/lovable-vs-claude-code-vs-replit-vs-base44-2026/logos/lovable.png" name="Lovable" size=24 /%} Lovable | $25/mo Pro (100 credits) | Yes: 5 daily build credits (up to 30/mo) plus 20 Cloud credits/mo | No | Credit-based; cost per message varies | Built-in backend, import from Replit, Bolt, Base44, v0 |
+| {% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/lovable-vs-claude-code-vs-replit-vs-base44-2026/logos/claude-code.png" name="Claude Code" size=24 /%} Claude Code | $17/mo Pro (annual) or $20 monthly | No (Claude Free plan does not include Claude Code) | No | Usage limits per 5 hours and per week | Works in your own repo, terminal, IDE, desktop and web |
+| {% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/lovable-vs-claude-code-vs-replit-vs-base44-2026/logos/replit.png" name="Replit" size=24 /%} Replit | $18/mo Core (annual) or $20 monthly | No new Starter plan; 3-day Core trial if eligible | No | Credits for Power and Max modes plus cloud usage | Hosted environment, Agent Modes, Missions |
+| {% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/lovable-vs-claude-code-vs-replit-vs-base44-2026/logos/base44.png" name="Base44" size=24 /%} Base44 | $16/mo Starter | Yes: 25 message credits/mo, up to 5 apps | No | Code editing needs a paid plan | Cheapest full-stack path (auth, database, hosting) |
+| {% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/lovable-vs-claude-code-vs-replit-vs-base44-2026/logos/bolt-new.png" name="Bolt.new" size=24 /%} Bolt.new | $25/mo Pro | Yes: 300K tokens daily, 1M monthly | Fork only (bolt.diy, MIT) | Token-based | Real free tier, open source fork |
+| {% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/lovable-vs-claude-code-vs-replit-vs-base44-2026/logos/v0.png" name="v0" size=24 /%} v0 | $30/user/mo Plus | Yes: $5 one-time credits, 7 messages a day | No | Message and credit limits | Vercel deploys, Design Mode |
+| {% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/lovable-vs-claude-code-vs-replit-vs-base44-2026/logos/emergent.png" name="Emergent" size=24 /%} Emergent | $20/mo Standard ($17 annual) | Yes: 10 monthly credits | No | 100 credits on Standard | Web and mobile apps, custom agents on Pro |
+| Rocket | $25/mo Pro | Yes: 20 one-time credits | No | Credits | No per-seat fees, unlimited team members |
+| {% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/lovable-vs-claude-code-vs-replit-vs-base44-2026/logos/firebase-studio.png" name="Firebase Studio" size=24 /%} Firebase Studio | Free during preview | Closed to new users | No | Sunsets March 22, 2027 | Migration path to Google AI Studio or Antigravity |
+
+## How to think about this choice
+
+Four points frame the sections that follow.
+
+**The loops differ.** In Lovable and Base44 the loop is prompt, preview, publish, with the platform running the database, auth and hosting. In Replit the loop is similar, but you are inside a full cloud development environment and the bill includes compute. In Claude Code the loop is: you own a repository, the agent edits files and runs commands, and you choose where to host. Neither loop is better; they suit different people.
+
+**Who runs the backend is the main fork.** If you want to say "add login and a database" and have it exist without opening a cloud console, you want a hosted builder. If you already have a backend, a monorepo or a team with code review, a coding agent fits better. Lovable's docs describe a built-in backend with database, authentication, storage, edge functions and AI. Base44's pricing page lists an integrated backend and database system on every plan. Claude Code's docs describe a tool that "reads your codebase, edits files, runs commands, and integrates with your development tools."
+
+**Credits are not comparable across tools.** Lovable meters in credits that vary with task complexity. Base44 gives message credits and separate integration credits. Replit mixes a subscription, monthly credits and effort-based pricing. Claude Code is limited by usage windows (every 5 hours and every week) on Claude plans. When a tool says "100 credits", you cannot compare that to another tool's "100 credits". We use plan prices and documented limits, and we say where a number is not comparable.
+
+**Lock-in differs.** Lovable's pricing FAQ says you own the code, the apps and the customer data. Base44's FAQ says you own your code, data and users and that two-way GitHub sync exports the full source (the docs say you need a Builder plan or higher to connect GitHub). Claude Code has no lock-in on your code at all, because it edits your own files.
+
+## Lovable
+
+{% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/lovable-vs-claude-code-vs-replit-vs-base44-2026/logos/lovable.png" name="Lovable" size=40 /%}
+
+**What it is.** Lovable describes itself as an AI software engineer that lets anyone build web apps by chatting. Its docs call it "a full-stack AI development platform for building, iterating on, and deploying web applications using natural language, with real code, security, and enterprise governance."
+
+**Who it is for.** Founders, designers, operators and product managers who want a working, hosted web app without learning a toolchain. It also suits developers who want a fast first draft to hand off.
+
+**Key features (from Lovable's docs and pricing page, read November 28, 2026):**
+
+- Chat mode (discuss without changing code) and Plan mode (investigates your project and writes a plan you approve before code is written).
+- A built-in backend ("Cloud") with database, authentication, storage, edge functions and AI features, with no infrastructure setup.
+- Skills: reusable markdown playbooks, available on all plans, invoked with a `/` command or applied automatically.
+- A Lovable MCP server at `https://mcp.lovable.dev` so Claude, ChatGPT, Cursor, VS Code and others can create and publish Lovable projects.
+- Project import from Replit, Manus, Bolt, Base44, v0, or any ZIP up to 250 MB. Lovable migrates the code and moves the database and users to its backend; passwords do not transfer, so users reset on next sign-in.
+- Built-in security checks, API key protection, database access checks and dependency audits (Lovable's security docs).
+
+{% figure src="https://lovable-f9060f1e.mintlify.site/assets/logo/opengraph-image.png" alt="Lovable documentation social card" caption="Lovable documentation. Source: Lovable docs (docs.lovable.dev)" /%}
+
+**Pricing (Lovable pricing page, November 28, 2026):**
+
+| Plan | Price | What the page lists |
+| --- | --- | --- |
+| Free | $0, no card | Unlimited collaborators, 5 lovable.app domains, invite-only publishing (up to 10 invitees per project), Cloud, community support |
+| Pro | $25 per month | 100 Pro credits, credit rollover, on-demand top-ups, custom domains, user roles, remove the Lovable badge, email support, design systems |
+| Business | $50 per month | 100 Business credits, team workspace, SSO, security center, design templates, priority support |
+| Enterprise | Custom (platform fee, volume pricing) | SCIM, audit logs, EU inference, GitHub Enterprise, custom SLA and more |
+
+Students can get up to 50% off Pro after verification. Lovable does not charge per seat: workspaces support unlimited members on all plans and share one credit pool, and owners can set per-member credit limits.
+
+**How credits work.** The free plan gets a daily grant of 5 build credits (up to 30 a month) plus 20 Cloud credits a month. Pro and Business also include that daily grant. Plan mode costs 1 credit per message, and Default mode varies by complexity. Lovable's own examples: "Make the button gray" 0.50 credits, "Remove the footer" 0.90, "Add authentication with sign up and login" 1.20, "Build me a landing page, use images" 1.70. If unused, monthly plan credits expire two months after issue; top-up credits last twelve months; daily grants expire at the end of the day. Credits are not refundable.
+
+**Free tier.** Real and useful for a prototype. One thing to read carefully: the free plan lists invite-only publishing, so confirm in the product whether you can publish a public site before you plan a launch on it.
+
+**Pros**
+
+- The most complete "prompt to hosted app" experience of the four, including a built-in backend.
+- No seat fees; unlimited collaborators even on Free.
+- An import path from competing builders, which lowers switching cost.
+- Plan mode gives you a review step before code is written.
+- You own your code, per the pricing FAQ.
+
+**Cons**
+
+- Credit cost per message is not fixed, so budgeting is by feel at first.
+- The free plan's daily credits do not roll over.
+- Business is double the price of Pro for the same 100 credits; you are paying for governance features.
+- Your data and users live in Lovable's backend (Cloud) once you build on it. Git sync keeps the code in your own repository, but moving the database elsewhere is a separate migration.
+
+**Benefits for you.** For a customer-facing web app in a weekend, Lovable has the fewest steps: auth, a database and publishing come without picking vendors.
+
+**Standout use case.** A founder validating a SaaS idea: sign-up, a database table and a dashboard, shared with a few invited testers on the free plan before paying for custom domains.
+
+**Skip it if** you already run your own backend and CI, you want to stay in a terminal, or you need an agent that works across a large existing codebase.
+
+**Setup.** There is nothing to install. To drive Lovable from Claude Code instead, run the command from Lovable's MCP docs:
+
+```bash
+claude mcp add --transport http lovable "https://mcp.lovable.dev"
+```
+
+Lovable's docs warn that a connected client acts as you across all your workspaces and projects and can spend credits, change projects and publish apps. Connect it only to clients you trust.
+
+## Claude Code
+
+{% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/lovable-vs-claude-code-vs-replit-vs-base44-2026/logos/claude-code.png" name="Claude Code" size=40 /%}
+
+**What it is.** Anthropic's agentic coding tool. Its docs say it "reads your codebase, edits files, runs commands, and integrates with your development tools," and that it is available in the terminal, IDEs, a desktop app and the browser.
+
+**Who it is for.** Developers and technical founders who already have, or are willing to create, a repository. It is also what you reach for when a Lovable or Base44 prototype needs real engineering.
+
+**Key features (Claude Code docs and Claude pricing page, November 28, 2026):**
+
+- Terminal CLI with native installers for macOS, Linux, WSL and Windows, plus Homebrew, WinGet, apt, dnf and apk.
+- IDE extensions (VS Code and JetBrains also support third-party providers, per the docs), a desktop app and a web surface.
+- Persistent instructions through `CLAUDE.md` files and auto memory.
+- Plugins, and since October 1, 2026, "mods" that change how Claude Code behaves or looks (announced by the ClaudeDevs account, below).
+- Automation: GitHub Actions, GitLab CI/CD, GitHub code review, scheduled tasks, an Agent SDK, and Chrome integration for debugging live web apps.
+- Skills, which is also how the agentskills.codes catalog connects: see the skills section later in this post.
+
+{% x id="2105721434807083061" /%}
+
+{% x id="2105756563302723721" /%}
+
+{% figure src="https://assets.claude.com/f66071070c4701ea2c37fc01b3c0f83623cf29d3.jpg?w=2400&h=1260&fit=crop" alt="Claude Code product page social image from Anthropic" caption="Claude Code. Source: Anthropic (claude.com/product/claude-code)" /%}
+
+**Pricing (claude.com/pricing, November 28, 2026):**
+
+| Plan | Price | Claude Code | Usage |
+| --- | --- | --- | --- |
+| Free | $0 | No | Limited chat only |
+| Pro | $17/mo billed annually ($200 up front), or $20 monthly | Yes | More than Free, per 5 hours and per week |
+| Max | $100/mo | Yes | 5x Pro per 5 hours and per week, $100 monthly API credits, priority access |
+| Ultra | $200/mo | Yes | No 5-hour limit for verified accounts, 10x Pro weekly, $200 monthly API credits |
+| Team, Enterprise | See pricing page | Yes | Admin controls, SSO and more on Enterprise |
+
+Claude Code also accepts an Anthropic Console account, where usage is billed against the API. We did not price that path because token rates change by model and the page we read lists plan prices only.
+
+**Free tier.** None. Anthropic's pricing table shows Claude Code as "No" on the Free plan. The cheapest route is Pro. If you already have an API key, the docs say Claude Code can use it.
+
+**Pros**
+
+- Works on your real codebase, with your tests, your CI and your cloud.
+- Included in a $17 to $20 per month plan, which is a low entry price for a full coding agent (Base44 Starter is $16, but it is an app builder, not a repo agent).
+- Extensible: plugins, mods, skills, MCP servers, an SDK.
+- No lock-in. Your code is your repo.
+- 157,386 GitHub stars on the public `anthropics/claude-code` repo as of November 28, 2026 (GitHub API; the repo reports no license identifier, so do not read the stars as "open source").
+
+**Cons**
+
+- You supply the backend, hosting, database and domain.
+- Usage limits are per 5 hours and per week, and heavy agentic sessions can hit them on Pro.
+- Terminal-first. The desktop and web surfaces help, but this is not a no-code product.
+- Not a design tool. You get a UI only as good as your prompt, your component library and your review.
+
+**Benefits for you.** Pair it with a hosting platform you already trust and you keep every decision. It is the right pick when "the prototype works, now make it correct" is the job.
+
+**Standout use case.** Taking a Lovable or Base44 export (GitHub sync) and hardening it: tests, migrations, auth review, performance.
+
+**Skip it if** you have never opened a terminal and do not want to, or you need a database and a public URL in the next ten minutes.
+
+**Setup.**
+
+```bash
+curl -fsSL https://claude.ai/install.sh | bash
+cd your-project
+claude
+```
+
+That is the macOS, Linux and WSL install command from Anthropic's docs. Sign in with a Claude Pro or higher account on first run, or approve an `ANTHROPIC_API_KEY`.
+
+
+## Replit
+
+{% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/lovable-vs-claude-code-vs-replit-vs-base44-2026/logos/replit.png" name="Replit" size=40 /%}
+
+**What it is.** Replit is a hosted development environment with an AI agent built in. Its pricing page describes it as "the AI platform that helps you turn your ideas into real outcomes": describe what you want in natural language, then create, launch and grow apps, sites and tools in one place. Unlike Lovable and Base44, you are inside a full cloud workspace with a code editor, a shell, databases and deployments, so it sits between a no-code builder and a coding agent.
+
+**Who it is for.** Hobbyists who want to learn while they build, technical founders who want a hosted dev box, and teams that want an agent to run long tasks without a local setup.
+
+**Key features (Replit docs, read November 28, 2026):**
+
+- **Agent Modes.** Free Mode (intelligent model routing, for exploring and everyday work), Power Mode ("a smart balance of speed and capability for most work") and Max Mode (the most capable, for larger codebases and harder problems). Power and Max use monthly credits; Replit says it tells you before a request moves from Free Mode to a mode that costs money. The docs note that Economy Mode is gone and Power Mode replaces it at the same price.
+- **Missions.** Announced November 17, 2026 by Replit as an "agent swarm harness" that turns ambitious objectives into outcomes, working autonomously. The docs describe `/mission` as a way to set success criteria, a budget and boundaries. We did not test it, and Replit's performance numbers for it are vendor-reported.
+- **Design Canvas and Visual Editor**, plus all artifact types on paid plans (web apps, mobile apps, data visualizations, slide decks, animated videos).
+- **Publishing**: unlimited published apps on Core and Pro, a purchase-a-domain flow, and a path to submit iOS apps to the App Store.
+- **Connectors** (Google, Stripe and others) and built-in Replit AI Integrations billed at the provider's public API rate.
+
+{% x id="2122754933367955951" /%}
+
+{% figure src="https://replit.com/public/images/opengraph_rebrand.jpg" alt="Replit social card from replit.com" caption="Replit. Source: Replit (replit.com)" /%}
+
+**Pricing (replit.com/pricing and docs.replit.com, November 28, 2026):**
+
+| Plan | Price | What the page lists |
+| --- | --- | --- |
+| Core | $20 per month, shown as $18 per month billed annually | Up to 30 hours of chat on Free Mode, up to 60 projects on Free Mode, $20 towards more powerful models, unlimited workspaces, AI integrations |
+| Pro | $100 per month, shown as $90 per month billed annually | Everything in Core, $100 towards the most powerful models, database rollback up to 28 days, SSO, SCIM, audit logs, advanced privacy controls |
+| Starter | Closed to new builders as of November 2026 | Existing Starter users keep a limited Free Mode allowance and one 30-day published app |
+| Enterprise | Contact sales | Single-tenant and private networking options |
+
+Replit's docs list Core with 5 collaboration seats and 1 active background task, and Pro with 15 seats and 10 background tasks. Pro has tiered monthly credits that roll over for two months.
+
+**What else you pay for.** Replit's AI billing is "effort-based": simple requests cost less than complex builds, and one checkpoint is created per request. Cloud services bill separately from your monthly credits. Replit's "Cloud Aug 2026 Pricing Updates" page says prices dropped on August 1, 2026, for example Autoscale compute from $3.20 to $0.60 per million compute units, outbound data transfer from $0.10 to $0.05 per GiB, and database storage from $1.50 to $0.35 per GiB per month. Database compute stayed at $0.16 per compute hour. That page lists "current" and "new" prices, so it describes a change that is already in effect for most accounts today.
+
+**Free tier.** This is the part that changed. Replit's Starter plan page says that as of November 2026 it is no longer available to new builders, and that eligible users can try Replit with a 3-day free trial of Core after signup. Free Mode is a real allowance on Core and Pro, not a free plan. If you are searching for a free ai app builder, Replit is no longer the first place to look for a permanent free tier.
+
+**Pros**
+
+- The widest environment of the four: editor, shell, databases, deployments and a mobile publishing path in one place.
+- Free Mode means routine edits do not burn credits on paid plans, within an allowance that refreshes every five hours (Replit's agent-modes page).
+- Spend controls: usage alerts, hard budget limits and a per-request cost view.
+- Missions and background tasks are aimed at work that continues while you are away.
+
+**Cons**
+
+- Three overlapping meters (subscription, credits, cloud usage) make the bill harder to predict than a flat plan.
+- No new permanent free plan, and only a 3-day Core trial.
+- The most capable modes cost extra credits on top of the plan.
+- Behavior is probabilistic, as Replit's own pricing page says: the agent "may occasionally make mistakes."
+
+**Benefits for you.** If you want a hosted workspace where you can drop into code and let an agent run longer jobs, Replit is the closest of the four to a coding agent in a browser with a database attached.
+
+**Standout use case.** An internal tool or data app that needs a real database and a scheduled job, built and deployed from one browser tab.
+
+**Skip it if** you want a hard monthly cap with no usage-based extras, or you want the cheapest entry price (Base44 and Lovable start lower on a permanent free plan).
+
+**Setup.** Nothing to install. Sign in at replit.com, create an app from a prompt, then set a budget before you let Power or Max mode loose: open Settings, then Billing, and add usage alerts and a spending limit (documented on Replit's "Managing Your Spend" page).
+
+## Base44
+
+{% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/lovable-vs-claude-code-vs-replit-vs-base44-2026/logos/base44.png" name="Base44" size=40 /%}
+
+**What it is.** Base44 is an AI app builder whose docs describe it as one where you "describe your idea and the AI builds it, including design, databases, user management, and hosting." Its pricing page says apps run on production infrastructure rather than a sandbox, and that every plan includes AI-powered app building, an integrated backend and database, a responsive visual editor, an analytics dashboard, multi-user editing, cloud storage, authentication and user management, marketing tools and debugging tools.
+
+**Who it is for.** Solo operators, small businesses and internal-tool builders who want an app live quickly, with integrations such as Gmail, Slack, Notion, Google Drive, HubSpot and Salesforce.
+
+**Key features (Base44 docs and pricing page, November 28, 2026):**
+
+- **Code access.** You can view your app's code on every plan, but the developer-tools docs say editing code needs a paid plan. You can edit and redeploy backend functions from the Code view.
+- **GitHub.** Two-way sync to your own repository. The docs say you need a Builder plan or higher.
+- **Superagents.** A "personal AI agent" you chat with in Base44 or in WhatsApp, Slack and Telegram, which can also edit, publish and manage your Base44 apps from chat.
+- **Base Code.** Announced September 28, 2026 as an early preview. The docs describe connecting an existing GitHub repository, making a first AI change on its own branch and opening a pull request for review. This is Base44 moving toward the coding-agent side of the market.
+- **Workflows and security scans.** Multi-step backend workflows on a schedule or on events, and a security scan with one-click fixes.
+
+{% x id="2104581317094519077" /%}
+
+{% figure src="https://media.base44.com/images/public/marketing-site-assets/social-share-og-en.jpg?v=20260817" alt="Base44 social card from base44.com" caption="Base44. Source: Base44 (base44.com)" /%}
+
+**Pricing (base44.com/pricing, November 28, 2026):**
+
+| Plan | Price | Message credits per month | Integration credits per month |
+| --- | --- | --- | --- |
+| Free | $0 | 25 | 100 |
+| Starter | $16 per month | 100 | 2,000 |
+| Builder | $40 per month, billed annually | 250 | 10,000 |
+| Pro | $80 per month, billed annually | 500 | 20,000 |
+| Elite | $160 per month, billed annually | 1,200 | 50,000 |
+| Enterprise | Custom | Custom | Custom |
+
+The pricing page says annual billing saves 20% on every paid plan, and it labels Builder, Pro and Elite as "billed annually" while listing Starter without that label. We could not tell from the page whether the $16 Starter price is the monthly or the annual-equivalent rate, so confirm it at checkout. Builder is tagged "Popular". The Free plan allows up to 5 apps with authentication, database functionality and analytics.
+
+**Sale running now.** Base44's docs say a Black Friday and Cyber Monday sale gives 30% off the first year of a yearly Builder, Pro or Elite plan from November 26 at 8 AM until December 1, 2026 at 10 AM Eastern Time. The Starter plan, shared workspaces on the website and monthly plans are excluded. The discount covers only the first yearly billing cycle; the plan then renews at the regular yearly price.
+
+**Free tier.** The most generous in this group on app count and on included backend features: 25 message credits and 100 integration credits a month, up to 5 apps, with auth and a database. The catch is that you cannot edit code on the free plan.
+
+**Pros**
+
+- Auth, database, hosting and analytics are included at every tier.
+- Lowest entry price among the four paid plans we compared.
+- Strong integration list for business tools.
+- A real exit: you own the code, data and users per its FAQ, and GitHub sync is available from Builder.
+- Now has agent products on both ends (Superagents for work automation, Base Code for repositories).
+
+**Cons**
+
+- Code editing and GitHub sync are paywalled.
+- Two kinds of credits (message and integration) to track.
+- The Starter price label is ambiguous on the pricing page.
+- Base Code is described as an early preview, so do not plan production work around it yet.
+
+**Benefits for you.** If your project is a business tool for a team (forms, approvals, dashboards, customer portals), Base44 gives you the whole stack for the least money.
+
+**Standout use case.** A small business customer portal with logins, a database and Stripe or Gmail integrations, launched from a prompt.
+
+**Skip it if** you need to edit code on a free plan, you want a terminal-based workflow, or you want a large community of open-source tooling around the platform.
+
+**Setup.** Sign up at base44.com, start from a prompt, then connect GitHub from the More actions menu once you are on Builder or higher. To bring an app to another tool later, Lovable's import dialog can pull a Base44 export directly.
+
+## Other alternatives worth considering
+
+These get shorter sections. The master table above has their pricing; details here are from each vendor's pricing page, read November 28, 2026.
+
+### Bolt.new
+
+{% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/lovable-vs-claude-code-vs-replit-vs-base44-2026/logos/bolt-new.png" name="Bolt.new" size=40 /%}
+
+Bolt (by StackBlitz) is a browser-based builder with a real free plan: 300K tokens a day and 1M a month, up to 3 collaborators, public and private projects, website hosting and unlimited databases, with Bolt branding on sites. Pro is $25 per month: no daily token limit, tokens start at 10M a month, custom domains, no branding and a 100MB file upload limit. Teams is $30 per member per month billed monthly. Unused paid-plan tokens roll over for up to two months. For open source, the community fork `stackblitz-labs/bolt.diy` has 20,148 GitHub stars and an MIT license as of November 28, 2026, and was last pushed November 21, 2026. The original `stackblitz/bolt.new` repo (16,610 stars, MIT) was last pushed December 17, 2024, so treat it as an archive rather than the active product.
+
+**Pros:** real free tier, token rollover, open-source fork. **Cons:** token metering is hard to translate to cost; the fork is community-run. **Skip it if** you want a built-in backend as integrated as Lovable's or Base44's.
+
+{% figure src="https://bolt.new/static/social_preview_index-v2.png" alt="Bolt.new social preview image" caption="Bolt.new. Source: StackBlitz (bolt.new)" /%}
+
+### v0
+
+{% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/lovable-vs-claude-code-vs-replit-vs-base44-2026/logos/v0.png" name="v0" size=40 /%}
+
+v0 is Vercel's builder, strongest on front-end and React work. Its pricing page lists Free at $0 ($5 in one-time credits, deploy to Vercel, Design Mode, GitHub sync, a 7 message per day limit), Plus at $30 per user per month (all models, $30 of included monthly credits per user, $2 of free daily credits on login) and Business at $100 per user per month (training opt-out by default). The page shows model token rates, for example v0 Pro at $2 per million input tokens and $10 per million output tokens. **Pros:** Vercel deployment, per-token transparency. **Cons:** per-seat pricing, tight free messages. **Skip it if** you want a one-seat budget plan or a backend generated for you.
+
+### Firebase Studio
+
+{% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/lovable-vs-claude-code-vs-replit-vs-base44-2026/logos/firebase-studio.png" name="Firebase Studio" size=40 /%}
+
+Do not start here. Firebase's documentation shows "Firebase Studio is sunsetting on March 22, 2027. As of June 22, 2026, new workspace creation and user signup are disabled," and points existing users to migrate to Google AI Studio or Google Antigravity. Apps already deployed to Firebase keep running and core Firebase products are not affected. The product page still describes a free preview with 3 workspaces. We include it because it still ranks in searches for "free ai app builder" and the cost of choosing it is a migration.
+
+### Same
+
+Same (same.new) returned an HTTP 429 and a Vercel security checkpoint to our automated fetch on November 28, 2026, so we could not read its pricing or docs. We are not listing a price or feature set for it. Check the vendor site directly.
+
+### Emergent
+
+{% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/lovable-vs-claude-code-vs-replit-vs-base44-2026/logos/emergent.png" name="Emergent" size=40 /%}
+
+Emergent's pricing page shows Free ($0, 10 monthly credits), Standard ($20 per month or $17 per month annual, 100 credits a month, web and mobile apps, private project hosting) and Pro ($200 per month or $167 annual, 750 monthly credits, 1M context window, custom AI agents, system prompt editing), plus Enterprise tiers with SSO, audit logs and VPC deploys. **Pros:** mobile apps in the same product, a free tier. **Cons:** the $200 tier is a large jump from $20. **Skip it if** you only need a web app and want the lowest price.
+
+### Rocket
+
+
+Rocket lists Free ($0, 20 one-time credits that never expire), Pro ($25 per month, 100 monthly credits), Rocket ($50 per month, 250 credits) and Booster ($250 per month, 1,500 credits), with unlimited team members on every plan and a 20% saving on yearly billing. Rocket also sells research and business-intelligence modes beside its builder. **Pros:** no seat fees, credits roll over while subscribed. **Cons:** a one-time free allowance rather than a recurring one; the product is broader than an app builder. **Skip it if** you want a builder-only product.
+
+{% figure src="https://www.rocket.new/opengraph-image.png" alt="Rocket social preview image" caption="Rocket. Source: Rocket (rocket.new)" /%}
+
+## Pricing table (as of November 28, 2026)
+
+| Tool | Free | Entry paid plan | Mid plan | Top self-serve plan |
+| --- | --- | --- | --- | --- |
+| Lovable | 5 daily build credits (up to 30 a month), 20 Cloud credits | Pro $25/mo, 100 credits | Business $50/mo, 100 credits | Enterprise (custom) |
+| Claude Code | None (Claude Free has no Claude Code) | Pro $17/mo annual, $20 monthly | Max $100/mo | Ultra $200/mo |
+| Replit | No new Starter plan; 3-day Core trial if eligible | Core $18/mo annual, $20 monthly | Pro $90/mo annual, $100 monthly | Enterprise (contact sales) |
+| Base44 | 25 message credits, up to 5 apps | Starter $16/mo | Builder $40/mo (annual) | Elite $160/mo (annual) |
+| Bolt.new | 300K tokens/day, 1M/mo | Pro $25/mo | Teams $30/member/mo | Enterprise (custom) |
+| v0 | $5 one-time credits, 7 messages/day | Plus $30/user/mo | Business $100/user/mo | Enterprise (custom) |
+| Emergent | 10 monthly credits | Standard $20/mo ($17 annual) | Pro $200/mo ($167 annual) | Enterprise (custom) |
+| Rocket | 20 one-time credits | Pro $25/mo | Rocket $50/mo | Booster $250/mo |
+| Firebase Studio | Closed to new users | n/a | n/a | n/a |
+
+## Free tier comparison
+
+If your search is "free ai app builder", read this table before you sign up. "Recurring" means the allowance refreshes on its own.
+
+| Tool | Recurring free allowance | Can you publish? | Can you edit code? | Catch |
+| --- | --- | --- | --- | --- |
+| Lovable | Yes: 5 daily build credits, up to 30 a month, plus 20 Cloud credits a month | Invite-only publishing on Free (up to 10 invitees per project) | Not stated on the pricing page | Custom domains and badge removal need Pro |
+| Base44 | Yes: 25 message credits, 100 integration credits | Not stated for Free on the pricing page | View only; editing needs a paid plan | 5 apps maximum |
+| Bolt.new | Yes: 300K tokens a day, 1M a month | Website hosting is included | Not stated on the pricing page | Bolt branding on sites; 10MB upload limit |
+| v0 | $5 one-time credits | Deploys to Vercel | Not stated on the pricing page | 7 messages a day |
+| Emergent | Yes: 10 credits a month | Not stated on the page | Not stated | Small credit pool |
+| Rocket | One-time 20 credits | Not stated | Not stated | Not recurring |
+| Replit | No (Core trial of 3 days if eligible) | n/a | n/a | No permanent free plan for new users |
+| Claude Code | No | n/a | n/a | Needs Pro at minimum (or an API account) |
+
+## Feature matrix
+
+"Yes", "No" and "Partial" are based on each vendor's own documentation read on November 28, 2026. "Partial" means the feature exists with a limit that changes the answer. "No" means we found no mention in the pages we read, not that the feature is impossible.
+
+| Feature | Lovable | Claude Code | Replit | Base44 |
+| --- | --- | --- | --- | --- |
+| Hosted app with a public URL included | Yes | No | Yes | Yes |
+| Built-in database and auth | Yes (Cloud) | No | Yes | Yes |
+| Works on an existing repo | Partial (GitHub sync, import) | Yes | Yes | Partial (Base Code preview) |
+| Terminal and shell access | No | Yes | Yes | No |
+| Edit generated code | Yes | Yes | Yes | Partial (paid plan only) |
+| Two-way GitHub sync | Yes (also GitLab, Bitbucket) | Yes (it is your repo) | Yes (GitHub or GitLab) | Partial (Builder and up) |
+| Plan or review step before changes | Yes (Plan mode) | Not checked this session | Yes (planning, per billing docs) | No evidence found |
+| Skills or reusable playbooks | Yes (all plans) | Yes | Yes (Agent Skills) | Partial (skills for agents and Base Code) |
+| MCP support | Yes (server and connectors) | Yes | Yes (connect via MCP) | Yes (MCP connections) |
+| Agent that runs unattended | Partial | Yes (scheduled tasks, CI) | Yes (Missions, background tasks) | Yes (Superagents, workflows) |
+| Free recurring plan | Yes | No | No (new users) | Yes |
+| Per-seat pricing | No | Partial (Team plan, not priced here) | Partial (Core 5 seats, Pro 15) | No evidence found |
+| Mobile app output | No evidence found | Partial (you build it yourself) | Yes (iOS publishing path) | No evidence found |
+
+{% callout type="info" %}
+We marked a few cells "No evidence found" instead of "No" where the vendor's pages did not say. Treat those as questions to ask, not as limitations.
+{% /callout %}
+
+## Head-to-head: Lovable vs Claude Code
+
+This is the pair people search for most, and the one where the products are least alike.
+
+| | Lovable | Claude Code |
+| --- | --- | --- |
+| You describe | An app | A change to a codebase |
+| Where it runs | Lovable's hosted editor | Your terminal, IDE, desktop app or browser |
+| Backend | Built in (Cloud) | You choose and operate it |
+| Cheapest paid plan | $25 per month (Pro) | $17 per month on annual billing ($20 monthly) |
+| Free plan | Yes | No |
+| Best at | New hosted web apps | Changing, testing and shipping real code |
+
+**Pick Lovable** if you want something you can show customers by the weekend and you do not want to run infrastructure. **Pick Claude Code** if you already have a repository, you care about tests and code review, or you need to touch systems a hosted builder cannot reach. A common and reasonable path is to use both: prototype in Lovable, sync to GitHub, then let Claude Code do the engineering. Lovable's MCP server (`claude mcp add --transport http lovable "https://mcp.lovable.dev"`) even lets Claude Code create and publish Lovable projects, though it spends your Lovable credits and acts across all your workspaces, so use it carefully.
+
+{% youtube id="mL45m_W4_44" title="Emergent vs Lovable vs Replit vs Base44 (Adrian Twarog)" /%}
+
+*A third-party comparison of four hosted builders (title and channel checked via oEmbed on November 28, 2026; we have not verified its claims).*
+
+## Head-to-head: Lovable vs Replit
+
+| | Lovable | Replit |
+| --- | --- | --- |
+| Feels like | A product builder | A cloud IDE with an agent |
+| Pricing model | Credits per message, flat plan | Plan plus credits plus cloud usage |
+| Free plan | Daily build credits | None for new users |
+| Strength | Backend wired in, import tool, polish | Long-running agents, shell access, mobile publishing |
+| Predictability | Medium (variable per message) | Lower (three meters) |
+
+**Pick Lovable** when you want the app to appear and the bill to be a flat monthly number. **Pick Replit** when you want to see and touch the environment, run scheduled jobs, or let an agent work for a long time against a budget you set. Note that Lovable's own import dialog accepts Replit exports, so starting on Replit and moving to Lovable is possible, with the caveat that user passwords do not migrate.
+
+## Head-to-head: Lovable vs Base44
+
+| | Lovable | Base44 |
+| --- | --- | --- |
+| Entry paid price | $25 per month | $16 per month (Starter) |
+| Free plan | 5 daily build credits | 25 message credits a month, up to 5 apps |
+| Code editing | Yes | Paid plans only |
+| Team features | Unlimited collaborators on every plan, no per-seat fees | Multi-user editing on every plan |
+| Agent beyond building | Skills, MCP server | Superagents, Base Code preview |
+| Integrations | Connectors, MCP | Large built-in integration list |
+
+**Pick Lovable** for stronger developer ergonomics (skills on every plan, an MCP server, GitHub, GitLab and Bitbucket sync, a built-in import). **Pick Base44** if the project is a business workflow tool and the lowest price and the integration list matter more than editing code on a free plan. Either way, check the Base44 sale details: it ends December 1, 2026 and excludes Starter.
+
+## Head-to-head: Replit vs Claude Code
+
+If you are a developer, this is the real decision once you have ruled out the no-code builders. Replit gives you a hosted workspace where the agent, editor, database and deployment live together, and it bills usage-based credits on top of a subscription. Claude Code gives you an agent in your own environment on a flat subscription with usage windows, and you bring your own hosting. Pick Replit if you do not want to maintain a local environment. Pick Claude Code if your code already lives in Git, runs in CI and deploys somewhere you control.
+
+## Skills and MCP servers that work with these tools
+
+These are real catalog entries on agentskills.codes, each confirmed to return HTTP 200 on November 28, 2026. Claude Code supports skills directly; Lovable supports its own skills format (markdown playbooks, importable from GitHub or ZIP), so these are most useful as reference material or as skills you adapt. We did not install or run these skills for this post.
+
+| Skill | Why it fits |
+| --- | --- |
+| [lovable](https://agentskills.codes/skills/lovable) | Reference system prompt and tool schemas for Lovable. Useful if you want to study how a builder frames its tools. |
+| [design-prompt-generator-v2](https://agentskills.codes/skills/design-prompt-generator-v2) | A seven-step design prompt generator for AI web development tools (it names Lovable among them). Good for the first prompt. |
+| [supabase](https://agentskills.codes/skills/supabase) | Supabase CLI, migrations, row level security and edge functions. Relevant when you take a prototype to a database you own. |
+| [vercel-cli-management](https://agentskills.codes/skills/vercel-cli-management) | Deploy, manage environment variables, view logs and cron with the Vercel CLI. Fits the Claude Code plus own-hosting path. |
+| [frontend-design](https://agentskills.codes/skills/frontend-design) | Production-grade frontend interfaces, a common companion when a builder's UI needs polish. |
+| [security-review](https://agentskills.codes/skills/security-review) | A checklist for auth, user input and secrets. Run it on any app a builder generated before you launch. |
+| [stripe-integration](https://agentskills.codes/skills/stripe-integration) | Stripe payment flows including checkout and subscriptions. Payments are where generated apps most often need a human review. |
+| [replit-cost-tuning](https://agentskills.codes/skills/replit-cost-tuning) | Cost optimization on Replit through tier selection and usage monitoring. Relevant to Replit's usage-based billing. |
+| [mcp-builder](https://agentskills.codes/skills/mcp-builder) | A guide to building MCP servers, useful if you want to connect your own tools to Lovable, Base44 or Claude. |
+
+For deeper reading on the Claude Code side, see our posts on [Claude Code vs Cursor](https://agentskills.codes/blog/claude-code-vs-cursor-2026), [the best free AI coding agents](https://agentskills.codes/blog/best-free-ai-coding-agents-2026) and [the best MCP servers for developers](https://agentskills.codes/blog/best-mcp-servers-for-developers-2026). For a broader roundup of app builders with a different product set, see AgentPedia's [best AI app builders of 2026](https://agentpedia.codes/blog/best-ai-app-builders-2026).
+
+## Best for X: decision table
+
+| If you are... | Pick | Why |
+| --- | --- | --- |
+| A non-technical founder shipping a web app | Lovable | Backend, publishing and a review step in one product |
+| A developer with an existing codebase | Claude Code | Works in your repo with your tests |
+| Building an internal business tool on a budget | Base44 | Auth, database and integrations from $16 per month |
+| Wanting a cloud workspace and long-running agents | Replit | Agent Modes, Missions, background tasks, shell |
+| Looking for a free ai app builder | Lovable or Base44, then Bolt.new | Recurring free allowances (check the table above) |
+| Wanting an open source option | bolt.diy | MIT license, active in November 2026 |
+| Building a React front end for Vercel | v0 | Vercel deploys and Design Mode |
+| Building mobile apps too | Emergent or Replit | Emergent lists web and mobile apps on Standard; Replit lists mobile apps and an iOS publishing path |
+| Running a team of many occasional users | Lovable or Rocket | No per-seat pricing |
+| Moving an app between builders | Lovable | Import from Replit, Bolt, Base44 and v0 is documented |
+
+## Common mistakes
+
+- **Comparing credits across tools.** A Lovable credit, a Base44 message credit and a Replit credit are different units. Compare plan price and what you can ship, not credit counts.
+- **Treating the free plan as a trial of the paid plan.** Lovable free publishing is invite-only, Base44 free cannot edit code, and Replit has no new free plan. Check what you need before building on one.
+- **Buying annual plans before a one-week test.** Credits and policies shift quickly, as Replit's Starter closure and Cloud price changes this year show.
+- **Skipping a security pass.** All of these tools generate code and configure auth for you. Run a review (the vendor's own security scan, plus a skill such as [security-review](https://agentskills.codes/skills/security-review)) before inviting real users.
+- **Connecting an MCP client without reading the scope.** Lovable's docs say a connected client acts as you across all your workspaces and can spend credits and publish apps.
+- **Ignoring where the database lives.** If your users and data sit in the builder's backend, moving later means an export and a migration, and passwords may not carry over.
+
+## Buying and setup checklist
+
+1. Write down what the app must do in one paragraph, and who will use it.
+2. Decide who owns the backend: the builder (Lovable, Base44, Replit) or you (Claude Code).
+3. Check the vendor's pricing page today. Prices in this post are dated November 28, 2026.
+4. Start on the free tier where one exists, and confirm publishing, code editing and domain limits.
+5. Set a spend limit before you use usage-based modes (Replit Power and Max).
+6. Connect GitHub early so you have a copy of the code.
+7. Run a security review before real users arrive.
+8. Keep an exit plan: know where your export or sync option lives.
+
+## How we evaluated
+
+**What we did.** We read each vendor's own pricing page, documentation and public GitHub repositories on November 28, 2026. We rendered JavaScript-heavy pricing pages (v0 and Replit) in a browser to read them. We queried the public GitHub API for star counts and last-push dates. We checked each YouTube video through YouTube's oEmbed endpoint and each X post through the public syndication endpoint to confirm the author, date and text. We checked that every skill page and internal link we cite returns HTTP 200, and that each official image returns an image content type.
+
+**What we did not do.** We did not sign up for, pay for or build an app on any of these products for this post, so we make no claims about output quality, speed or reliability. We did not install or run the skills listed above. We did not benchmark the products: we found no neutral benchmark that covers all four, and any vendor performance numbers (for example, Replit's Missions results) are vendor-reported and we do not repeat them as fact. Same (same.new) blocked our automated fetch, so it has no section.
+
+**Ranking.** The quick picks are our judgment from published plans and documentation, with no affiliate or sponsored links.
+
+## FAQ
+
+### Is Lovable better than Claude Code?
+
+They solve different problems. Lovable is a hosted app builder with a built-in backend, aimed at people who want an app without managing infrastructure. Claude Code is a coding agent that works inside your repository. If you cannot read code, Lovable is the more practical choice. If you can, Claude Code gives you more control, and many people use both together.
+
+### Which is the best free ai app builder in 2026?
+
+Among the products we checked, Lovable (5 daily build credits, up to 30 a month), Base44 (25 message credits a month, up to 5 apps) and Bolt.new (300K tokens a day) have recurring free allowances. Replit no longer offers a new Starter plan, and Claude Code requires at least Claude Pro. Each free plan has a catch, listed in the free tier table above.
+
+### Is Claude Code free?
+
+No. Anthropic's pricing table lists Claude Code as "No" on the Free plan. It is included from Pro ($17 per month on annual billing or $20 monthly) and above. Claude Code can also be used with an Anthropic Console account billed through the API.
+
+### What is the cheapest way to build a full app with login and a database?
+
+Of the paid plans we compared, Base44 Starter at $16 per month is the lowest entry price, and Base44's pricing page says every plan includes an integrated backend, authentication and a database. Lovable Pro is $25 per month. Check Base44's page for whether the $16 is monthly or an annual rate.
+
+### Can I move a project from Replit or Base44 into Lovable?
+
+Yes. Lovable's import docs list Replit, Manus, Bolt, Base44 and v0 as guided imports and accept any ZIP up to 250 MB. Lovable migrates the code and moves the database and users to its built-in backend. Passwords do not move: users verify their email and choose a new password. The code export does not contain your records, so you add a data export afterwards.
+
+### Does Replit have a free plan?
+
+Not for new users as of the date we checked. Replit's Starter plan page says it is no longer available to new builders as of November 2026, and that eligible users can try Core with a 3-day free trial. Existing Starter users keep a limited Free Mode allowance. Free Mode also exists on Core and Pro as an allowance inside the paid plan.
+
+### Is Base44 any good for developers?
+
+It is aimed mainly at non-developers, but it has been moving toward developer workflows: you can edit code and backend functions on paid plans, sync to GitHub from Builder, and Base44 announced Base Code on September 28, 2026 as an early preview for working on GitHub repositories with branches and pull requests. Treat Base Code as early.
+
+### Which tool lets me own and export my code?
+
+All four give you the code: Lovable's FAQ says you own your code and data; Base44's FAQ says two-way GitHub sync exports full source; Replit gives you the code in its workspace with GitHub connections; Claude Code edits files on your own machine. The harder part is the backend: data and users in a builder's hosted database need an export and migration to move.
+
+### What happened to Firebase Studio?
+
+Firebase's documentation says it sunsets on March 22, 2027, with new workspace creation and signup disabled since June 22, 2026. Existing users can migrate to Google AI Studio or Google Antigravity. Apps already deployed to Firebase keep running, and core Firebase products are not affected.
+
+### Does Claude Code work with Lovable?
+
+Yes, through Lovable's MCP server. Run `claude mcp add --transport http lovable "https://mcp.lovable.dev"` and authorize with OAuth. Claude Code can then create projects, send messages, read code and publish. This uses your Lovable credits and acts across all of your workspaces, so connect it only on accounts you are comfortable with.
+
+### How do I compare credits across Lovable, Base44 and Replit?
+
+You cannot compare them directly. Lovable's credits vary per message by complexity, Base44 splits message credits and integration credits, and Replit combines a subscription, monthly credits and effort-based pricing with cloud usage billed separately. Compare plan price against a small real project you build on the free tier of each.
+
+### Are there open source alternatives?
+
+Yes, partly. Bolt's community fork bolt.diy is MIT licensed (20,148 GitHub stars as of November 28, 2026). None of Lovable, Base44 or Replit is open source, and Claude Code's public repository reports no license identifier on GitHub, so do not assume it is open source.
+
+### Should I use more than one of these?
+
+Often yes. A practical pattern is to prototype in Lovable or Base44, connect GitHub, and use Claude Code for the engineering work that follows. If you start on one builder, Lovable's import tool is the documented way to move to another.
+
+## Sources
+
+All pages were fetched on November 28, 2026.
+
+- Lovable pricing: https://lovable.dev/pricing
+- Lovable docs, skills: https://docs.lovable.dev/features/skills
+- Lovable docs, MCP server: https://docs.lovable.dev/integrations/lovable-mcp-server
+- Lovable docs, import a project: https://docs.lovable.dev/features/projects/import-project
+- Claude pricing: https://claude.com/pricing
+- Claude Code docs overview: https://code.claude.com/docs/en/overview
+- Claude Code GitHub repository: https://github.com/anthropics/claude-code
+- ClaudeDevs post on mods (October 1, 2026): https://x.com/ClaudeDevs/status/2105721434807083061
+- Boris Cherny post on mods (October 1, 2026): https://x.com/bcherny/status/2105756563302723721
+- Replit pricing: https://replit.com/pricing
+- Replit docs, AI billing: https://docs.replit.com/billing/ai-billing
+- Replit docs, Agent Modes: https://docs.replit.com/chat/agent-modes
+- Replit docs, Cloud Aug 2026 pricing updates: https://docs.replit.com/billing/aug-cloud-billing-updates
+- Replit post on Missions (November 17, 2026): https://x.com/Replit/status/2122754933367955951
+- Base44 pricing: https://base44.com/pricing
+- Base44 docs, developer tools: https://docs.base44.com/documentation/building-your-app/developer-tools
+- Base44 docs, Black Friday and Cyber Monday sale: https://docs.base44.com/Getting-Started/black-friday-cyber-monday-sale
+- Base Code announcement (September 28, 2026): https://x.com/MaorShlomo/status/2104581317094519077
+- Bolt pricing: https://bolt.new/pricing
+- bolt.diy repository: https://github.com/stackblitz-labs/bolt.diy
+- v0 pricing: https://v0.app/pricing
+- Emergent pricing: https://emergent.sh/pricing
+- Rocket pricing: https://rocket.new/pricing
+- Firebase Studio documentation: https://firebase.google.com/docs/studio
+- YouTube, Lovable vs Claude Code (Julian Weber): https://www.youtube.com/watch?v=VlyezflO9ic
+- YouTube, Emergent vs Lovable vs Replit vs Base44 (Adrian Twarog): https://www.youtube.com/watch?v=mL45m_W4_44
