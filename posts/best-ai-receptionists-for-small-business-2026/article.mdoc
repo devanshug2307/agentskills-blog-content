@@ -1,0 +1,735 @@
+A small business has a simple phone problem: the owner is on a job site, with a client, or asleep, and the phone keeps ringing. Voicemail leaves the caller with nothing to act on, a human answering service bills by the minute, and a full-time receptionist is a salary. AI receptionists promise a third path: an agent that answers every call, books the appointment, takes the message and texts you a summary. The catch is that the ten products people compare under that label are built and priced in very different ways, and the wrong pick can cost several times more than the right one for the same call volume (see the cost scenarios below).
+
+This guide compares ten products as of November 28, 2026, using each vendor's own pricing and product pages read that day. Smith.ai is the best starting point for most owners because its free plan covers 25 calls a month and live humans are available as an add-on. Rosie and Goodcall are the strongest flat-rate options for non-technical teams, Dialzara and My AI Front Desk are the budget-minded middle, Ruby is the human-answered baseline, and Retell AI, Bland and Synthflow are platforms for people who want to build their own agent. The detail behind each pick, including where each one gets expensive, follows below.
+
+{% youtube id="OxGXoLZUbOc" title="Smith.ai product demo of the AI Receptionist (Hart & Sloan Injury Law)" /%}
+
+*Vendor demo from Smith.ai's YouTube channel, included so you can hear what a hosted AI receptionist call sounds like. We confirmed the video exists via YouTube's oEmbed endpoint; we did not evaluate it as independent proof of quality.*
+
+## The short answer: quick picks
+
+| If you want | Pick | Why (as of Nov 28, 2026) |
+| --- | --- | --- |
+| Best overall for most small businesses | [Smith.ai](#smith-ai) | Free plan with 25 calls a month, then $3.00 per call; Pro is $150 a month at $2.00 per call; live human agents available as a per-call add-on |
+| Best free way to start | [Smith.ai](#smith-ai) | "Free forever" for up to 25 calls a month, credit card required at signup; Goodcall also lets you build a demo agent free and pay only when you connect a number |
+| Best flat monthly price, no tech skills | [Rosie](#rosie) | $49, $149 or $299 a month for 250, 1,000 or 2,000 minutes, 7-day free trial, English and Spanish on every call |
+| Most predictable bill on a busy line | [Goodcall](#goodcall) | Billed per unique customer, never per minute: $79, $129 or $299 a month |
+| Cheapest published entry plan for a real phone number | [Dialzara](#dialzara) | Lite is $29 a month for 60 minutes, then $0.48 per minute |
+| One tool for calls, chat, SMS and CRM | [My AI Front Desk](#my-ai-front-desk) | $99 a month ($79 billed annually) for 200 voice minutes plus chat, SMS and a built-in CRM |
+| Business phone system with an AI receptionist bolted on | [Allo](#allo) | Business seat at $32 a month billed yearly plus the AI Receptionist at $32 a month per agent |
+| Real people answering, with AI assisting | [Ruby](#ruby) | Live receptionists from $250 a month for 50 minutes |
+| Build your own agent, pay per minute | [Retell AI](#retell-ai) | Pay as you go at $0.07 to $0.31 per minute with $10 in free credits |
+| Best open source | None of these | All ten are closed hosted services; for open-source voice stacks see our sister site's [developer platform comparison](https://agentpedia.codes/blog/best-voice-ai-agent-platforms-2026) |
+
+{% callout type="info" %}
+Rankings below are our judgment based on published pricing, free-tier terms and fit for a non-technical small business. We did not place test calls to any of these services. Where a number comes from a vendor's marketing rather than a neutral source, we label it "vendor-reported."
+{% /callout %}
+
+## Master comparison table
+
+| Product | Type | Entry price (Nov 28, 2026) | Free tier or trial | Open source | Key limit | Standout |
+| --- | --- | --- | --- | --- | --- | --- |
+| {% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-ai-receptionists-for-small-business-2026/logos/smith-ai.png" name="Smith.ai" size=24 /%} Smith.ai | AI receptionist with optional live agents | Free, then Pro $150/mo ($2.00 per call) | Free forever up to 25 calls a month | No | Per-call billing; human add-on costs extra | Hybrid AI plus human escalation, Quality Studio testing |
+| {% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-ai-receptionists-for-small-business-2026/logos/rosie.png" name="Rosie" size=24 /%} Rosie | AI answering service | $49/mo for 250 minutes | 7-day free trial | No | Calendar booking and transfers start at the $149 tier | Mobile apps, English and Spanish, simple tiers |
+| {% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-ai-receptionists-for-small-business-2026/logos/goodcall.png" name="Goodcall" size=24 /%} Goodcall | AI phone agent builder | $79/mo for 100 unique customers | Free demo agent; pay when you connect a number | No | Customer cap per plan, then 79 cents each on Starter | No per-minute charges |
+| {% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-ai-receptionists-for-small-business-2026/logos/dialzara.png" name="Dialzara" size=24 /%} Dialzara | AI receptionist | $29/mo for 60 minutes | 7-day free trial | No | Overage $0.48 per minute on Lite; no warm transfer or calendar sync on Lite | Lowest paid entry price, add-on SMS and chat |
+| {% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-ai-receptionists-for-small-business-2026/logos/my-ai-front-desk.png" name="My AI Front Desk" size=24 /%} My AI Front Desk | AI front office suite | $99/mo ($79 annual) for 200 minutes | Trial terms depend on plan (not itemized) | No | Overage $0.25 per voice minute (25 credits) | Voice, chat, SMS, CRM and automations in one plan |
+| Allo | Business phone system plus AI receptionist | $32/seat/mo yearly plus $32/mo per AI agent | No free plan found | No | AI agent is a paid add-on per agent | Unlimited seats with own numbers, free number porting |
+| {% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-ai-receptionists-for-small-business-2026/logos/ruby.png" name="Ruby" size=24 /%} Ruby | Live receptionists with AI enhancements | $250/mo for 50 minutes | No trial found on the pages read | No | Human minutes cost far more than AI minutes | Real people, HIPAA and bilingual options |
+| {% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-ai-receptionists-for-small-business-2026/logos/retell-ai.png" name="Retell AI" size=24 /%} Retell AI | Voice agent platform | $0.07 to $0.31 per minute, no minimum | $10 in free credits | No | You build and maintain the agent | 20 free concurrent calls, SOC 2 certified |
+| {% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-ai-receptionists-for-small-business-2026/logos/bland.png" name="Bland" size=24 /%} Bland | Voice agent platform | Start: $0.14 per minute, no platform fee | Free credits, no card needed | No | Build plan adds a $299 monthly platform fee | Own language model, speech-to-text and text-to-speech in one per-minute rate |
+| {% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-ai-receptionists-for-small-business-2026/logos/synthflow.png" name="Synthflow" size=24 /%} Synthflow | Enterprise voice agent platform | Annual enterprise contract, quote only | No free plan or trial | No | Not sold on self-serve terms | Forward-deployed engineers, Salesforce and HubSpot |
+
+## Three ways AI receptionists charge you
+
+Before comparing sections, it helps to know that these products meter different things. The choice of billing unit matters more than the headline price.
+
+**By the minute.** Rosie, Dialzara, My AI Front Desk, Ruby, Retell AI and Bland all count talk time in some form. This is easy to compare, but a rambling caller or a long booking call costs more. Your bill rises with call length, and a long-winded customer is exactly the customer you least want to be surprised by.
+
+**By the call or the customer.** Smith.ai charges per call. Goodcall charges per unique customer, defined on its pricing page as one phone number counted once a month, with spam and wrong numbers not counted. In both models a nine-minute booking costs the same as a thirty-second call (Goodcall's own example).
+
+**By the seat plus an add-on.** Allo is a business phone system first. You pay per seat, then add the AI Receptionist per agent. If you already need a phone system, this can be the cheapest route. If you only need an answering agent, you pay for a phone system you do not use.
+
+Platform vendors add a fourth model: you pay for components. Retell AI lists voice infrastructure at $0.055 per minute plus separate lines for the voice and the language model, and its headline range is $0.07 to $0.31 per minute depending on the voice and model you choose.
+
+{% callout type="warning" %}
+Every price in this article is the vendor's published list price on November 28, 2026. Several vendors run promotions, annual discounts and custom quotes, and tax, carrier fees and add-ons are extra. Confirm on the vendor's pricing page before you buy.
+{% /callout %}
+
+## The ten AI receptionists, reviewed
+
+The order below is our ranking for a typical small business that wants to stop missing calls without hiring or coding. Platform tools that require building an agent (Retell AI, Bland, Synthflow) are ranked lower for that reader, not because the technology is weaker, but because the setup is a different job.
+
+## Smith.ai
+
+{% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-ai-receptionists-for-small-business-2026/logos/smith-ai.png" name="Smith.ai" size=40 /%}
+
+**What it is.** Smith.ai sells an AI Receptionist that answers calls around the clock, backed by a network of 500+ North America-based live receptionists that can take over when a call needs a person (vendor-reported). Its marketing leans heavily toward law firms, but the pricing page and feature list apply to any small business that takes inbound calls.
+
+{% figure src="https://cdn.prod.website-files.com/5b15ca3d02dd414c89ecc3ed/6ae930a763be655de5807b70_Social%20share%20-%201200x630.png" alt="Smith.ai social share image for its AI Receptionist" caption="Smith.ai's own social share image for the AI Receptionist. Source: Smith.ai" /%}
+
+**Who it is for.** Owners who want to start free, test the agent before it touches a real caller, and keep the option of a human on the line for the awkward calls. Professional practices (legal, medical-adjacent, home services) get the most from the hybrid model.
+
+**Key features.** All features are listed as included on every plan, including the free one: 24/7 call handling, recording, transcription and summaries, lead qualification and call routing, AI scheduling (Calendly and others), native integrations (Clio, Zapier and more), bilingual English and Spanish call handling, and analytics with call history. A tool called Quality Studio lets you run up to 50 simulated scenarios a month for free before you go live. Smith.ai also advertises spam screening that blocks over 20 million known robocall and solicitor numbers.
+
+**Pricing (as of November 28, 2026).**
+
+| Plan | Monthly price | Effective per-call rate | Notes |
+| --- | --- | --- | --- |
+| Free | $0 | 25 calls a month, then $3.00 per call | Credit card required at signup, no charge until you authorize |
+| Pro | $150 | $2.00 per call (about 2 to 3 calls a day) | Dedicated onboarding, live phone, email and chat support, custom SMS branding |
+| Enterprise | $500 | $1.67 per call (about 10 calls a day) | Full-service setup, custom prompting by Smith.ai's team, multi-location support, dedicated success manager |
+
+The monthly fee on Pro and Enterprise includes a call allowance, and the per-call figure is the effective rate. The page does not state the allowance in numbers, but $150 at $2.00 is 75 calls (about 2.5 a day) and $500 at $1.67 is about 300 calls (about 10 a day), which matches the "calls a day" hints. The allowances are our arithmetic, not numbers Smith.ai prints, so confirm them with the vendor. We did not find the overage rate above the allowance on Pro or Enterprise, so ask Smith.ai before you plan to exceed it.
+
+The homepage frames the same product differently: "AI-first, starting at $1.60/call," "Hybrid, starting at $2.50/call (most firms start here)" and "Human-first, starting at $7/call." The $1.60 headline does not match the $1.67 on the pricing page, and the pricing page mentions a 6-month plan with a lower rate that may explain the gap. Use the pricing page for budgeting. Live-agent involvement is a per-call add-on on any plan, and an AI-initiated escalation to a human carries no fee, per the vendor's FAQ.
+
+**Free tier.** Free forever up to 25 calls a month, described as "not a trial."
+
+**Pros**
+- A genuinely usable free plan with all features, not a crippled demo.
+- Quality Studio lets you rehearse before real callers hear the agent.
+- Human escalation exists in the same product, so you do not have to switch vendors when your needs get complicated.
+- Month-to-month on self-serve plans, no contract, no setup fees.
+
+**Cons**
+- Per-call pricing gets expensive on busy lines: staying on the free plan at 200 calls a month would cost $525 in overage at $3.00 per call, so a paid plan is the sensible move once you pass 25 calls.
+- The pages lead with legal intake and law-firm tools such as Clio, which matters less to a plumber or salon.
+- Human add-on pricing is not itemized on the pricing page we read.
+
+**Benefits for a small business.** A shop that gets 20 to 25 calls a month can run on the free plan indefinitely. A shop that grows past that can move to Pro at $150 a month (about 75 calls), which is easy to forecast.
+
+**Standout use case.** A solo practitioner who wants every after-hours call answered and booked, with a human fallback for emotional or complex callers.
+
+**Skip it if** your call volume is high and your calls are short or low-value; a flat-rate or per-customer plan will cost less.
+
+**Setup.** Create an account, define your goals and scenarios in Quality Studio, run a simulated call, then forward your business number. The vendor says setup takes about 15 minutes.
+
+{% x id="2111216877531807847" /%}
+
+*First-party post from @smithdotai, October 16, 2026, about its own 2026 Legal Intake Report, which it says analyzed 3.2M+ inbound calls to 4,210 U.S. law firms (vendor-reported, not an independent benchmark).*
+
+## Rosie
+
+{% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-ai-receptionists-for-small-business-2026/logos/rosie.png" name="Rosie" size=40 /%}
+
+**What it is.** Rosie is an AI answering service built for small businesses, with simple minute-based tiers and a free trial. The vendor says 2,000+ small businesses use it and that it has answered 3.1 million calls (vendor-reported). In a November 2025 blog post Rosie announced it runs on Bland's technology as Bland's exclusive small-business partner, which explains why Bland shows up later in this list.
+
+{% figure src="https://framerusercontent.com/images/cPcUpYoAWvtbMEPKR8JYp1foW4.png" alt="Rosie AI answering service social share image" caption="Rosie's own social share image from heyrosie.com. Source: Rosie" /%}
+
+**Who it is for.** Non-technical owners who want a predictable monthly price, native mobile apps and a quick start.
+
+**Key features.** Every plan includes native iOS and Android apps, 24/7 availability, simultaneous calls with no busy signals, automatic training from your Google profile and website, custom FAQs, 10+ agent voices, a custom agent name and greeting, English and Spanish on every call, your choice of area code, call summaries, transcripts and recordings, email and text notifications, and Zapier connections to 1,000+ apps.
+
+**Pricing (as of November 28, 2026).**
+
+| Plan | Price per month | Minutes | What changes at this tier |
+| --- | --- | --- | --- |
+| Professional | $49 | 250 | Message taking (2 scenarios), appointment links by text, spam detection, website chat widget |
+| Scale (most popular) | $149 | 1,000 | Message taking (5 scenarios), booking directly on your calendar, warm and live transfers, texting callers during the call |
+| Growth | $299 | 2,000 | Unlimited message scenarios, waterfall transfers across multiple numbers, custom agent training from your documents, white-glove onboarding, priority support |
+
+An optional Website Texting add-on is $50 a month for 25 conversations and $1 per additional conversation. The pricing page has a monthly and annual toggle; we did not record annual prices, so check the page if you plan to pay yearly.
+
+**Free tier.** A 7-day free trial, cancel anytime.
+
+**Pros**
+- Three clear tiers and an effective rate of about $0.15 to $0.20 per included minute, the lowest among the packaged receptionist products here.
+- Mobile apps on every plan.
+- Warm transfers (the agent briefs your team before connecting) from the middle tier.
+- Spanish and English included without an add-on.
+
+**Cons**
+- Calendar booking and call transfers are locked to the $149 tier; the $49 plan only sends booking links by text.
+- 250 minutes at 3 minutes a call is only about 83 calls.
+- We could not read Rosie's overage answer from its FAQ, so you cannot budget for overruns from this article.
+- Per Rosie's November 2025 announcement it runs on Bland's technology, so changes at Bland can affect it.
+
+**Benefits for a small business.** A contractor with 60 calls a month fits the $49 plan, and a clinic with 200 calls a month fits the $149 plan. Both bills stay flat as long as you stay under the cap.
+
+**Standout use case.** An owner-operator who wants a native app showing every call summary, with transfers to a cell phone.
+
+**Skip it if** you need calendar booking but have fewer than 250 minutes of volume; you pay for the $149 tier just to unlock booking.
+
+**Setup.** Start the trial, let Rosie learn from your Google profile and website, add FAQs, pick an area code, and forward your existing number.
+
+## Goodcall
+
+{% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-ai-receptionists-for-small-business-2026/logos/goodcall.png" name="Goodcall" size=40 /%}
+
+**What it is.** Goodcall builds AI phone agents with an assistant named Gabi that rewrites your agent when you describe changes in plain English. Its pricing is the most unusual in this group: it never meters minutes and bills per unique customer.
+
+{% figure src="https://www.goodcall.com/social/gabi-voice-agent-builder.641ddee4f2.png" alt="Goodcall Gabi voice agent builder social image" caption="Goodcall's social image for its Gabi voice agent builder. Source: Goodcall" /%}
+
+**Who it is for.** Owners whose calls vary in length (bookings, quotes, long questions) and who hate surprise bills.
+
+**Key features.** Agents are built from "workers" (a booker, a message taker, a knowledge expert), and an operator and greeter are not counted against your limit. You can connect external tools, including an API, an MCP server or a code block you write. Every plan includes a local number, or you can keep your own by forwarding. Agent-powered edits are unlimited on every plan.
+
+**Pricing (as of November 28, 2026).**
+
+| Plan | Monthly price | Included | Overage per extra customer | Workers | External tools | Team members | Call history |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Starter | $79 | 100 unique customers (about 150 calls) | 79 cents | 5 | 1 | 1 | 30 days |
+| Growth (most popular) | $129 | 500 unique customers (about 750 calls) | 26 cents | 10 | 5 | 5 | 90 days |
+| Scale | $299 | 2,000 unique customers (about 3,000 calls) | 15 cents | 20 | 15 | 10 | Unlimited |
+
+A unique customer is one phone number counted once a month, so a customer who calls five times is one customer. Spam and wrong numbers are not counted. Test calls run against your agent are metered separately as "AI usage" (Starter about 100 test runs, Growth 5 times that, Scale 20 times), and you can top up $5 at a time.
+
+**Free tier.** A free demo agent: you build and test it and pay only when you connect a number.
+
+**Pros**
+- No per-minute charges, which makes long calls free of surprise.
+- Overage is gentle and documented: no penalty rate, and Goodcall says it tells you when a bigger plan would be cheaper.
+- MCP server and API connections make it more extensible than most small-business tools.
+- The Growth plan at $129 is cheap for 750 calls.
+
+**Cons**
+- The "unique customer" metric is unfamiliar, and you have to estimate how many distinct callers you get.
+- Starter's one external tool and one team member are tight.
+- The free path is a demo agent, not a live free tier.
+
+**Benefits for a small business.** If most of your callers call once or twice a month, you pay for people, not minutes. A shop with 300 distinct callers pays $129.
+
+**Standout use case.** A service business whose calls run 5 to 10 minutes for quotes and bookings; under per-minute billing those calls cost more, and here a nine-minute call costs the same as a thirty-second one, per Goodcall's pricing FAQ.
+
+**Skip it if** your caller list is huge but each person calls once and briefly; per-minute billing can be cheaper for tiny, short calls.
+
+**Setup.** Describe your business to Gabi, test the agent for free, then connect or forward a number. A starting knowledge template you can paste in (our own example, not a Goodcall format):
+
+```text
+Business: <name>, <city>
+Hours: Mon-Fri 8am-6pm, closed Sunday
+Services we book: <service 1> (<duration>), <service 2> (<duration>)
+Prices we may quote: <only what you want said aloud>
+Always transfer to <name> at <number> if: emergency, existing customer complaint, legal threat
+Never: promise a price not listed, give medical or legal advice
+```
+
+## Dialzara
+
+{% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-ai-receptionists-for-small-business-2026/logos/dialzara.png" name="Dialzara" size=40 /%}
+
+**What it is.** Dialzara is an AI receptionist with the lowest paid entry price among the dedicated receptionist products here (Smith.ai's free plan is cheaper) and a ladder of minute-based plans, plus separately priced SMS, chat and outbound add-ons.
+
+**Who it is for.** Very small businesses that want a real phone number answered for under $30 a month and are willing to move up a tier as volume grows.
+
+**Key features.** Self-editable prompts, message taking with custom questions, blind transfer on every plan, warm transfer from Pro upward, Zapier or Make integrations, 10 languages including English and Spanish, and Google or Outlook calendar sync from Pro upward.
+
+**Pricing (as of November 28, 2026).**
+
+| Plan | Monthly price | Included minutes | Overage per minute | Notable limits |
+| --- | --- | --- | --- | --- |
+| Business Lite | $29 | 60 | $0.48 | No warm transfer, no calendar sync, basic CRM |
+| Business Pro | $99 | 220 | $0.45 | Warm transfer, calendar sync, standard CRM |
+| Business Plus | $199 | 500 | $0.40 | Advanced integrations |
+| Business Elite | $349 | 1,000 | $0.35 | Advanced integrations plus API access |
+| Done for You | From $1,500 | Inquire | Inquire | Managed service with prompt engineering and custom integrations |
+
+Add-ons are priced separately: an SMS agent is $19 a month plus $0.05 per AI message (carrier fees of $0.0083 per segment passed through, with 10DLC registration handled), and website chat is $39 a month standalone or free with a voice plan (100 sessions a month free, then $0.15 each). The pricing page describes included minutes as minutes of talk time.
+
+**Free tier.** A 7-day free trial, no contract.
+
+**Pros**
+- The cheapest on-ramp: $29 a month.
+- Minutes are described as talk time, and a calculator on the page estimates your plan from calls and average talk time.
+- Calendar sync and warm transfers arrive at $99.
+- Overage rates are published for every tier.
+
+**Cons**
+- Effective cost per included minute ($0.35 to $0.48) is two to three times Rosie's.
+- 60 minutes on Lite is about 20 three-minute calls.
+- Lite has no calendar sync, so it cannot book into Google Calendar.
+- Add-ons (SMS, chat) are separate line items.
+
+**Benefits for a small business.** If you only need message taking for a handful of calls, Lite beats everything else on price. When bookings start, Pro at $99 is the real entry point.
+
+**Standout use case.** A part-time business or a second location with light call volume.
+
+**Skip it if** you expect more than about 250 minutes a month; Rosie's $149 plan for 1,000 minutes is cheaper per minute.
+
+**Setup.** Start the trial, edit the prompt, add message-taking questions, connect Google or Outlook calendar (Pro and above), then forward your number.
+
+## My AI Front Desk
+
+{% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-ai-receptionists-for-small-business-2026/logos/my-ai-front-desk.png" name="My AI Front Desk" size=40 /%}
+
+**What it is.** My AI Front Desk (it brands its product as Frontdesk) bundles an AI receptionist with web chat, two-way SMS, an AI-native CRM, ticketing and sequence automations in one plan, rather than selling voice alone.
+
+**Who it is for.** Owners who want one tool for phone, text and web chat and who would otherwise pay for a CRM separately.
+
+**Key features.** 200 voice minutes, 100 chatbot conversations and 400 SMS per month on the Business-in-a-Box plan, Zapier, a verified outbound number so your calls and texts show your business name, three notification recipients, 20+ languages, and setup the vendor says takes 5 minutes. The same assistant can transfer a call, send a text, look something up or push data to another app. Outbound calling is part of the product.
+
+**Pricing (as of November 28, 2026).**
+
+| Plan | Monthly price | Annual billing | Included |
+| --- | --- | --- | --- |
+| Business-in-a-Box | $99 | $79 a month | 200 voice minutes, 100 chatbot conversations, 400 SMS, Zapier, verified outbound number |
+| Partner / Enterprise | Custom | Custom | Volume pricing (voice from 7 credits per minute), API access, custom integrations, dedicated account manager |
+
+Overage is billed in credits: 1 credit is $0.01, and the plan lists 1,000 monthly overage credits plus auto-reload at $10 for 1,000 credits, with purchased credits never expiring. Standard voice overage is 25 credits a minute ($0.25), SMS is 4 credits per message, a chatbot conversation is 5 credits and a form submission is 4 credits; enterprise voice is as low as 7 credits a minute ($0.07). The page also says trial usage and charges "depend on your chosen plan or agreed written offer," so we cannot state a clean trial length.
+
+**Free tier.** Trial terms vary by plan and are not itemized on the pricing page; read them before you sign up.
+
+**Pros**
+- Voice, chat, SMS, CRM and automations in one $99 plan (or $79 billed annually).
+- Credits never expire.
+- 20+ languages listed, against 10 at Dialzara.
+- Outbound calls are included in the product, not a separate tier.
+
+**Cons**
+- Only one self-serve plan, so you cannot buy fewer minutes and pay less.
+- Trial terms were not clear on the page, and the single plan means you cannot buy fewer than 200 minutes.
+- The page compares itself to competitors using prices "last checked August 2026," so its competitor claims are stale and self-serving.
+- A bundled CRM is a negative if you already have one you like.
+
+**Benefits for a small business.** If you were going to buy a receptionist, a text-marketing tool and a lightweight CRM, the bundle can come out cheaper and keeps your leads in one place.
+
+**Standout use case.** A local service business that wants missed calls to trigger a text follow-up and land in a CRM automatically.
+
+**Skip it if** you only want call answering at the lowest cost; Dialzara Lite or Rosie Professional is cheaper.
+
+**Setup.** Sign up, describe your business, connect a number, and wire Zapier if you want leads in another tool.
+
+## Allo
+
+
+**What it is.** Allo is a business phone system (calling, texting, shared inbox, CRM sync) that sells an AI Receptionist as a paid module. The receptionist is not a standalone product: you buy it per agent on top of a workspace.
+
+{% figure src="https://www.withallo.com/images/og/og-home-v3-en.webp" alt="Allo business phone system social share image" caption="Allo's own social share image from withallo.com. Source: Allo" /%}
+
+**Who it is for.** A small team that needs a business phone system anyway and wants an AI receptionist in the same app, not a separate vendor.
+
+**Key features.** Per Allo's pricing page, the AI Receptionist answers every call day and night, picks up several calls at the same time, books appointments and takes messages, sends an SMS follow-up automatically and updates your CRM after every call. The Business seat adds unlimited seats each with its own number, free number porting, unlimited national calls, call recording, SMS, a collaborative inbox, CRM sync (HubSpot, Pipedrive, Attio, Salesforce and others), AI summaries and transcripts, AI call tags, and an Allo MCP connection to Claude and ChatGPT. The page advertises 99.94% uptime (vendor-reported).
+
+**Pricing (as of November 28, 2026).**
+
+| Item | Billed yearly | Billed monthly |
+| --- | --- | --- |
+| Business seat | $32 per seat per month | $45 per seat per month |
+| Ultra seat | $100 per seat per month | $120 per seat per month |
+| AI Receptionist | $32 per month per agent | Same price as a Business seat, so $45 on monthly billing |
+| Power Dialer (whole team) | $50 per month | $50 per month |
+| HIPAA BAA (whole workspace, Business and Ultra) | $50 per month | $50 per month |
+| Extra phone number | From $5 per month | From $5 per month |
+
+Allo's FAQ states that the AI Receptionist "costs the same as a Business seat and follows your annual or monthly billing," which is where the $45 monthly figure comes from. A one-person business that wants one seat plus one AI agent therefore pays $64 a month on yearly billing or $90 on monthly billing. The pricing page does not state a minute or call cap for the AI Receptionist, so ask before you rely on "unlimited."
+
+**Free tier.** We did not find a free plan or trial on the pricing page we read.
+
+**Pros**
+- One app for the phone line, SMS, CRM sync and the AI agent.
+- Free number porting, and your current line keeps working until the switch.
+- A signed HIPAA BAA is available as a $50 monthly add-on.
+- The MCP connection lets Claude or ChatGPT query your call data, which suits technical owners.
+
+**Cons**
+- You pay for a phone system seat even if you only want call answering.
+- No usage limit for the AI agent is stated, so cost certainty is unclear.
+- No free tier or trial found.
+- Little public detail on voice quality, languages or how the agent handles complex calls.
+
+**Benefits for a small business.** If you were going to buy a business phone line anyway, adding the AI agent for $32 a month on yearly billing is a small increment.
+
+**Standout use case.** A two or three person service company where everyone needs a business number and the AI agent handles overflow.
+
+**Skip it if** you only need an answering agent on your existing mobile number; Rosie or Dialzara is simpler.
+
+**Setup.** Allo says most teams take first calls the same day: start on a new number right away, then port your current number over (a few business days, free) while the old line keeps working.
+
+## Ruby
+
+{% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-ai-receptionists-for-small-business-2026/logos/ruby.png" name="Ruby" size=40 /%}
+
+**What it is.** Ruby is a long-running virtual receptionist service staffed by live people. Its pricing page describes "100% live, personalized communication" and says "optional AI enhancements are available in all our plans, at no extra cost." Items listed under that umbrella include AI-powered transcripts and sentiment analysis and "AI-assistant-supported call flows."
+
+{% callout type="warning" %}
+The topic brief listed "Ruby (AI)." On the pages we could read, Ruby's product is human-answered with AI features around it, not a fully automated AI receptionist. We tried ruby.com/ai-receptionist/ and it returned an error; several other ruby.com URLs returned HTTP 403 to our automated fetches. Treat Ruby here as the human-answered baseline you are comparing the AI products against.
+{% /callout %}
+
+**Who it is for.** Owners who want a trained person to answer every call, who handle sensitive conversations, or who need HIPAA-compliant or bilingual answering and are willing to pay for it.
+
+**Key features.** 24/7 live answering including nights, weekends and holidays, Spanish and bilingual handling available, scheduling, payment collection, lead qualification and intake, outbound call assistance, local or toll-free number hosting, notifications by mobile app and email, and HIPAA-compliant services. The page states there are no activation, onboarding or setup fees.
+
+**Pricing (as of November 28, 2026).** The only difference between receptionist plans is the number of receptionist minutes.
+
+| Plan | Price per month | Minutes | Vendor description |
+| --- | --- | --- | --- |
+| 50 minutes | $250 | 50 | Great for startups |
+| 100 minutes | $395 | 100 | Great for one-person businesses |
+| 200 minutes (most popular) | $720 | 200 | Great for small businesses of all kinds |
+| 500 minutes | $1,725 | 500 | Great for larger and growing businesses |
+
+Ruby also sells chat plans: 10, 30 or 50 chats a month for $143, $335 or $520, or $115, $268 and $416 when bundled with a receptionist plan (the page says "a 20% savings"). Larger plans are available by contacting Ruby. We did not find how Ruby counts a minute or what happens when you exceed your allotment.
+
+**Free tier.** None found on the pages read.
+
+**Pros**
+- Real people answer, which matters for sensitive or high-stakes calls.
+- HIPAA-compliant services and 24/7 Spanish handling are listed as available.
+- No setup or onboarding fees.
+- Includes chat, scheduling, payment collection and intake as options.
+
+**Cons**
+- The effective rate is $3.45 to $5.00 per included minute, roughly 7 to 34 times the effective per-minute rates of Dialzara and Rosie (our arithmetic from published plan prices).
+- Only four self-serve tiers, and the entry tier is $250 a month.
+- No trial or free plan found.
+- Lowest-volume businesses subsidize a fixed monthly cost.
+
+**Benefits for a small business.** A trained person answers, so you avoid the risk of an AI misreading a sensitive call. Minutes are expensive, but a solo business that needs only 50 minutes a month can cap its spend at $250.
+
+**Standout use case.** A medical-adjacent or professional practice where callers are anxious and a human voice matters.
+
+**Skip it if** call volume is high or the calls are routine; the same minutes cost a fraction of the price with an AI product.
+
+**Setup.** Sign up on the pricing page, pick a minute plan, forward your number and provide your scripts. We did not test the onboarding.
+
+## Retell AI
+
+{% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-ai-receptionists-for-small-business-2026/logos/retell-ai.png" name="Retell AI" size=40 /%}
+
+**What it is.** Retell AI is a voice agent platform for contact center and business teams: you build, test and deploy agents that answer and place calls, qualify leads, book appointments and transfer to a human when needed. It is a platform, not a packaged receptionist, so you configure the agent yourself or hire someone to.
+
+{% figure src="https://cdn.prod.website-files.com/64ada0f2685b2d18caa5e699/6af525faf3c372ea0b63b1c8_homepage-og-2026-11.jpg" alt="Retell AI homepage social share image, November 2026" caption="Retell AI's homepage social image. Source: Retell AI" /%}
+
+**Who it is for.** A technical owner, an agency or a developer who wants the lowest per-minute cost and full control, and is comfortable with prompts, webhooks and telephony.
+
+**Key features.** True pay as you go. The pricing page lists voice infrastructure at $0.055 per minute, voice options from $0.015 per minute (Retell platform voices) up to ElevenLabs tiers at $0.04 to $0.10 per minute, and model costs on top (for example Retell's own Tell-1 model at $0.035 per minute, in beta). Retell calls itself SOC 2 certified and HIPAA-ready, with SSO and custom compliance terms for enterprise. Its changelog lists GPT-Live-1, a voice model made available on Retell on November 2, 2026, and a first-party X post announced Retell Dialer for outbound campaigns on November 18.
+
+**Pricing (as of November 28, 2026).**
+
+| Item | Price |
+| --- | --- |
+| Voice agent, all-in | $0.07 to $0.31 per minute depending on voice and model |
+| Voice infrastructure line | $0.055 per minute |
+| Free credits | $10 on signup, full platform access |
+| Concurrency | First 20 concurrent calls free, then $8 per concurrency per month |
+| Retell phone number | $2 per month (no charge for custom telephony numbers) |
+| Verified phone number | $10 per month |
+| Knowledge bases | First 10 free, then $8 per knowledge base per month |
+| AI quality assurance | First 100 minutes free, then $0.10 per minute |
+| Enterprise | Custom, with a high cap on concurrent calls |
+
+**Free tier.** $10 in free credits with no commitment.
+
+**Pros**
+- The lowest per-minute starting price in this article for a hosted voice agent.
+- Free concurrency (20 calls) is generous for a small shop.
+- Catalog skills exist for Retell's API and webhooks (linked below), which helps if you build with a coding agent.
+- SOC 2 and HIPAA-ready positioning.
+
+**Cons**
+- You build and maintain the agent: prompts, tools, escalation, testing.
+- The $0.07 to $0.31 range is wide, and the real cost depends on choices you must understand.
+- Extras (phone number, concurrency beyond 20, knowledge bases beyond 10, QA) are separate line items.
+- Retell calls Tell-1 "the #1 model for contact centers" on its site; that is a vendor-reported claim and we saw no neutral benchmark.
+
+**Benefits for a small business.** If a developer friend or an agency builds the agent once, 200 minutes at the all-in range costs $14 to $62 a month in usage, plus a phone number.
+
+**Standout use case.** A business that wants a custom booking flow, CRM write-back and its own prompts, without a per-seat fee.
+
+**Skip it if** you do not want to maintain an agent; a packaged product such as Rosie or Goodcall is faster and cheaper than your time.
+
+{% youtube id="RNkI2MKjzjA" title="Retell AI tutorial: build an AI receptionist from scratch (2026)" /%}
+
+*Third-party tutorial by Anthony Shoosh (not a Retell video), verified through YouTube oEmbed. We did not follow along or test the build.*
+
+{% x id="2123102327548920120" /%}
+
+*First-party post from @retellai, November 18, 2026, announcing Retell Dialer.*
+
+**Setup.** There is no install; you work in the dashboard. A starting prompt skeleton for an inbound receptionist (our own template, not a Retell format):
+
+```text
+You are the phone receptionist for <business>. Be brief and warm.
+Goals: 1) greet, 2) find out what the caller needs, 3) book, take a message, or transfer.
+Booking: ask for name, number and preferred time; confirm back before ending the call.
+Transfer to <name> at <number> only for: emergencies, billing disputes, existing-job issues.
+If you do not know something, say you will have the owner call back, and take a message.
+Never quote a price that is not in the knowledge base.
+```
+
+## Bland
+
+{% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-ai-receptionists-for-small-business-2026/logos/bland.png" name="Bland" size=40 /%}
+
+**What it is.** Bland is a voice AI platform aimed at enterprises, with self-serve plans that small teams can use. Its per-minute rate covers its own language model, speech-to-text and text-to-speech. Rosie's blog says Rosie is built on Bland's technology.
+
+{% figure src="https://www.bland.ai/images/og/bland-wordmark-og.png" alt="Bland voice AI wordmark social share image" caption="Bland's own social share image from bland.ai. Source: Bland" /%}
+
+**Who it is for.** A technical team that wants a build-your-own agent with a per-minute rate that bundles the model, transcription and speech, or an enterprise with compliance needs.
+
+**Key features.** Per its pricing page, the per-minute rate covers Bland's language model, speech-to-text and text-to-speech. It integrates with your own Twilio account, SIP trunks from any contact-center or telephony provider, or Bland's built-in Twilio at pass-through cost. Customers who bring their own telephony do not pay transfer fees. Bland's FAQ says it holds SOC 2 Type II (independently audited) and signs a HIPAA BAA, which are vendor statements we did not check.
+
+**Pricing (as of November 28, 2026).**
+
+| Plan | Platform fee | Talk time | Transfer time | Concurrent calls | Notes |
+| --- | --- | --- | --- | --- | --- |
+| Start | $0 | $0.14 per minute | $0.05 per minute | 10 | Two free credits plus an inbound number (valued at $15 a month), no card required |
+| Build | $299 per month | $0.12 per minute | $0.04 per minute | 50 | Lower rates, higher limits |
+| Enterprise | Custom | Custom | Custom | Custom | Quote only |
+
+At the Start rate, 200 minutes costs $28 and 3,000 minutes costs $420. On Build, 3,000 minutes costs $659 ($299 plus $360), so Build only beats Start after roughly 15,000 minutes a month. Carrier costs are separate if you bring your own Twilio account.
+
+**Free tier.** Free credits on signup, no card needed.
+
+**Pros**
+- Simple two-number price (platform fee and per-minute rate) with the model included.
+- Start has no platform fee and no card requirement.
+- Bring-your-own telephony avoids transfer fees.
+- A compliance page that lists SOC 2 Type II and a signed HIPAA BAA (vendor-reported).
+
+**Cons**
+- Focused on enterprise and regulated calls, so little receptionist-specific tooling for a small shop.
+- At 10 concurrent calls on Start, a busy line can hit the limit.
+- Build's $299 fee pays off only at high volume.
+- The feature table lists warm transfers, live transfers, the appointment scheduling node and SMS and web chat as Enterprise only, while the plan cards list transfer-minute rates for Start and Build. The two parts of the page disagree, so ask before you plan around transfers or booking on a self-serve plan.
+- You build and maintain the agent.
+
+**Benefits for a small business.** If you want to own the agent and avoid a reseller's markup, Bland's list price is a simple basis for estimating cost.
+
+**Standout use case.** A multi-location business or agency that needs an agent with API control and its own telephony.
+
+**Skip it if** you want a finished receptionist you configure in a form; use Rosie, which itself runs on Bland.
+
+{% x id="2115504837718909316" /%}
+
+*First-party post from @usebland, October 28, 2026, about calling from ChatGPT through a Bland connector. It describes a consumer agent phone product, not a small-business receptionist; it is included to show the vendor's current direction.*
+
+## Synthflow
+
+{% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-ai-receptionists-for-small-business-2026/logos/synthflow.png" name="Synthflow" size=40 /%}
+
+**What it is.** Synthflow is a voice AI platform for mid-market and enterprise teams. Its pricing page says it is "sold as an annual enterprise agreement, scoped to your call volume, phone system, integrations, security needs and launch support," with "no free plan or trial and no rate by the minute."
+
+**Who it is for.** A multi-location or multi-department business with a procurement process and a budget, not a typical small business.
+
+**Key features.** The contract scopes concurrency, routing, escalation and fallback logic, agents that answer 24/7 with no extra cost for after-hours calls, native telephony, SIP trunking or approved enterprise telephony, native connections to Salesforce, HubSpot and Zapier, a visual flow builder plus APIs, and forward-deployed engineers who implement and launch agents where the agreement includes launch support. The page cites 1,000+ reviews on G2 (vendor-reported).
+
+**Pricing (as of November 28, 2026).** Quote only; no public number. The page states an annual contract set against expected call volume.
+
+**Free tier.** None: no free plan and no trial.
+
+**Pros**
+- Hands-on launch help from engineers where the contract includes it.
+- Enterprise-grade integrations and security review.
+- No per-minute metering, so cost is budgeted for the year.
+
+**Cons**
+- Not self-serve; every new deployment starts on an enterprise contract.
+- No public price, so you cannot compare it with the others without a sales call.
+- Annual commitment is a heavy lift for a small business.
+
+**Benefits for a small business.** Mostly none directly; it earns a place here because buyers searching for AI voice agents run into it, and it is useful to know it is not a small-business self-serve product.
+
+**Standout use case.** A multi-location chain that wants one agent covering many sites with an implementation team.
+
+**Skip it if** you want to sign up and answer calls today, or you cannot commit to an annual agreement.
+
+## Pricing table: all ten at a glance (as of November 28, 2026)
+
+| Product | Entry plan | Mid plan | Top self-serve plan | Billing unit | Overage or extras |
+| --- | --- | --- | --- | --- | --- |
+| Smith.ai | Free: $0, 25 calls | Pro: $150, $2.00 per call | Enterprise: $500, $1.67 per call | Per call | $3.00 per call past 25 on Free; live-agent add-on per call |
+| Rosie | Professional: $49, 250 min | Scale: $149, 1,000 min | Growth: $299, 2,000 min | Included minutes | Website Texting add-on $50 for 25 conversations; overage answer not read |
+| Goodcall | Starter: $79, 100 customers | Growth: $129, 500 customers | Scale: $299, 2,000 customers | Unique customer per month | 79, 26 or 15 cents per extra customer; $5 test-run top-ups |
+| Dialzara | Lite: $29, 60 min | Pro: $99, 220 min; Plus: $199, 500 min | Elite: $349, 1,000 min | Included minutes | $0.48, $0.45, $0.40, $0.35 per extra minute; SMS and chat add-ons |
+| My AI Front Desk | Business-in-a-Box: $99 ($79 annual), 200 min | None | Partner / Enterprise: custom | Included minutes plus credits | 25 credits ($0.25) per voice minute |
+| Allo | Business seat: $32 yearly ($45 monthly) | AI Receptionist: $32 yearly per agent ($45 monthly) | Ultra seat: $100 yearly ($120 monthly) | Per seat plus per agent | Power Dialer $50, HIPAA BAA $50, extra numbers from $5 |
+| Ruby | 50 min: $250 | 100 min: $395; 200 min: $720 | 500 min: $1,725 | Included minutes | Larger plans by contacting Ruby; chat plans separate |
+| Retell AI | Pay as you go: $0 | None | Enterprise: custom | Per minute | $0.07 to $0.31 per minute; $10 free credits; phone numbers and concurrency add-ons |
+| Bland | Start: $0, $0.14 per minute | Build: $299, $0.12 per minute | Enterprise: custom | Per minute | $0.05 or $0.04 per transfer minute |
+| Synthflow | None published | None published | Annual enterprise contract | Contract | Quote only |
+
+## What it costs at three call volumes
+
+Published plan prices are easy to read and hard to compare. The table below converts them into a monthly bill for three example lines, assuming an average call of 3 minutes. We calculated these numbers ourselves from the vendors' list prices; the assumption of 3 minutes per call is ours, and your calls may be longer or shorter.
+
+| Calls per month (minutes at 3 min per call) | Rosie | Dialzara | My AI Front Desk | Goodcall (est.) | Bland Start | Retell AI | Allo | Ruby |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 60 calls (180 min) | $49 | $86.60 | $99 | $79 | $25.20 | $12.60 to $55.80 | $64 yearly or $90 monthly (one seat plus one agent) | $720 (200-minute plan) |
+| 200 calls (600 min) | $149 | $239 | $199 | about $105 | $84 | $42 to $186 | Same as above (no cap stated) | Above the 500-minute plan; ask Ruby |
+| 500 calls (1,500 min) | $299 | $524 | $424 | $129 | $210 | $105 to $465 | Same as above (no cap stated) | Ask Ruby |
+
+How we got these: Dialzara uses the cheapest combination of included minutes and overage across its four plans. My AI Front Desk is $99 plus $0.25 for each minute over 200. Goodcall assumes 1.5 calls per unique customer, which is the ratio implied on its own pricing page (100 customers is about 150 calls); your real ratio depends on how many callers call back. Rosie uses the cheapest tier whose minutes cover the volume (and treats the $49 plan as enough for 180 minutes, though its booking features start at $149). Bland Start and Retell are talk-time only and exclude carrier fees, phone numbers and your own build time. Smith.ai is not in the table because its per-call allowance above the free 25 is stated only through the effective rate; on its free plan alone, 60 calls would cost $105 and 200 calls $525. Rosie's Professional tier, Dialzara's Lite tier, the platform tools and Allo do not all include the same booking and transfer features, so the cheapest cell is not always the right choice.
+
+{% callout type="tip" %}
+Add up your own number first. Check your phone provider's call log for the last 30 days, count calls, and note average talk time. Without that, any comparison table is a guess.
+{% /callout %}
+
+## Feature matrix
+
+Yes means the vendor's pages list it. Partial means it exists with a limit, or only on some plans. Not stated and No mean we did not find it on the pages read, which is not proof it does not exist.
+
+| Feature | Smith.ai | Rosie | Goodcall | Dialzara | My AI Front Desk | Allo | Ruby | Retell AI | Bland | Synthflow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Answers 24/7 | Yes | Yes | Yes | Yes | Yes | Yes | Yes (people) | Yes | Yes | Yes |
+| Books appointments | Yes | Partial ($149 tier and up) | Yes (booker worker) | Partial (calendar sync from Pro) | Yes | Yes | Yes | Yes (you build it) | Partial (scheduling node listed as Enterprise only) | Yes |
+| Live call transfer | Yes (warm transfers) | Partial ($149 and up) | Yes | Partial (blind on all, warm from Pro) | Yes | Not stated | Yes | Yes | Partial (listed as Enterprise only) | Yes |
+| Free plan or free test | Yes | Trial | Free demo agent | Trial | Not clear | No | No | $10 credits | Free credits | No |
+| English and Spanish | Yes | Yes | Not stated | Yes (10 languages) | Yes (20+ languages) | Not stated | Yes | Not stated | Not stated | Not stated |
+| HIPAA option | Not stated | Not stated | Not stated | Not stated | Not stated | Yes (BAA, $50) | Yes | Yes (HIPAA-ready) | Not stated | Not stated |
+| Native mobile app | Not stated | Yes | Not stated | Not stated | Not stated | Yes | Yes | No | No | No |
+| Zapier or CRM link | Yes | Yes (Zapier) | Yes (tools, API, MCP) | Yes (Zapier, Make) | Yes (Zapier, CRM) | Yes (native CRM sync) | Not stated | Yes | Yes | Yes (Salesforce, HubSpot, Zapier) |
+| SMS | Partial (custom SMS branding on Pro) | Yes (links and texts) | Not stated | Add-on | Yes | Yes | Not stated | Add-on | Partial (listed as Enterprise only) | Yes |
+| Human agents available | Yes (add-on) | No | No | No | No | No | Yes (core) | No | No | No |
+| Self-serve signup | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | No (enterprise) |
+
+## Head-to-head: the closest pairs
+
+### Smith.ai vs Rosie: which to pick
+
+Pick Smith.ai if your call volume is under about 75 a month and you want to start free, or if you might need a person on the line for some calls. Pick Rosie if you expect more volume or want the same bill every month: its $149 tier covers 1,000 minutes with booking and warm transfers. The key difference is the billing unit. Smith.ai charges per call, which rewards low volume and gets costly as you grow; Rosie charges for a minute allowance, which rewards volume but can leave you paying for minutes you do not use. Rosie also has native mobile apps on all plans and English and Spanish included.
+
+### Rosie vs Goodcall: which to pick
+
+Rosie wins on price per minute and mobile apps; Goodcall wins on bill predictability when calls run long. If your average call is 2 minutes or less, Rosie's minutes stretch far. If your calls are 5 to 10 minutes of quoting and booking, Goodcall's per-customer billing means a long call costs the same as a short one. Goodcall also offers an MCP and API connection, which Rosie does not list, while Rosie bundles apps, spam detection and a website chat widget at the entry tier.
+
+### Retell AI vs Bland: which to pick
+
+Both are build-your-own platforms. Retell has no platform fee, a lower headline minimum rate ($0.07 versus Bland's $0.14 on Start), 20 free concurrent calls and $10 in free credits. Bland bundles its language model, transcription and speech into one per-minute rate, which makes the invoice simpler to read but costs more at small scale, and its $299 Build plan only beats Start after roughly 15,000 minutes a month. For a small business with a technical helper, Retell's price is the lower starting point. For a larger or regulated deployment, Bland's SOC 2 Type II and HIPAA BAA statements (vendor-reported) may matter more than price.
+
+### Dialzara vs My AI Front Desk: a quick note
+
+Dialzara is cheaper at the very bottom ($29 for 60 minutes) and has lower overage rates at the top ($0.35 per minute on Elite versus $0.25 on My AI Front Desk's single plan; compare at your own volume). My AI Front Desk bundles chat, SMS and a CRM, so it wins if you would otherwise pay for those separately.
+
+## Skills and MCP servers that work with these tools
+
+These are real entries in the agentskills.codes catalog, each confirmed to return HTTP 200 on November 28, 2026. They are for developers or agency owners who want a coding agent (Claude Code, Codex and similar) to help build and wire a custom voice agent on Retell AI, Bland or a telephony provider. They do not change how a packaged product such as Rosie or Smith.ai works.
+
+| Skill | Why it fits |
+| --- | --- |
+| [voice-agents](https://agentskills.codes/skills/voice-agents) | Guidance for building voice agents in general; a starting point before you choose a platform |
+| [voice-ai-development](https://agentskills.codes/skills/voice-ai-development) | Covers building voice AI applications, including the OpenAI Realtime API and Vapi, useful for comparing against Retell and Bland |
+| [voice-ai-engine-development](https://agentskills.codes/skills/voice-ai-engine-development) | Real-time conversational voice engines with streaming transcription, LLM agents and speech synthesis, for teams building their own pipeline |
+| [twilio-communications](https://agentskills.codes/skills/twilio-communications) | SMS, voice calls and WhatsApp with Twilio, relevant because Retell and Bland both work with Twilio numbers |
+| [retellai-hello-world](https://agentskills.codes/skills/retellai-hello-world) | A minimal working Retell AI example for a first agent |
+| [retellai-webhooks-events](https://agentskills.codes/skills/retellai-webhooks-events) | Retell webhook signature validation and event handling, needed to log calls and trigger follow-ups |
+| [agentphone](https://agentskills.codes/skills/agentphone) | AI phone agents through the AgentPhone API: calls, SMS and number management |
+| [calcom-api](https://agentskills.codes/skills/calcom-api) | Cal.com API v2 for scheduling and bookings, a common back end for an agent that books appointments |
+| [google-calendar-automation-aaaaqwq](https://agentskills.codes/skills/google-calendar-automation-aaaaqwq) | Google Calendar events and availability checks through Rube MCP, for agents that book into your calendar |
+| [hubspot-integration](https://agentskills.codes/skills/hubspot-integration) | HubSpot CRM patterns for pushing call outcomes into contacts and deals |
+
+To install one in Claude Code (this example uses the voice-agents skill, id 775; the id comes from the catalog API):
+
+```bash
+curl -L https://agentskills.codes/api/skills/download/775 -o skill.zip && unzip skill.zip -d ~/.claude/skills/voice-agents
+```
+
+We confirmed that this download URL returns a zip file (HTTP 200, `application/zip`) but did not unpack it into a live agent or run the skill. For more on how agents use human oversight, see our guide to [human-in-the-loop tools for AI agents](https://agentskills.codes/blog/best-human-in-the-loop-tools-for-ai-agents-2026), and for a different customer-facing workflow, see [best AI agents for post-purchase](https://agentskills.codes/blog/best-ai-agents-for-post-purchase-2026). If you are weighing assistants that work on your behalf rather than answering your phones, see [best personal AI agents](https://agentskills.codes/blog/best-personal-ai-agents-2026).
+
+## Best for X: decision table
+
+| Your situation | Choose | Reason |
+| --- | --- | --- |
+| Under 25 calls a month, want to try it free | Smith.ai Free | $0 with all features |
+| Solo owner, light volume, tightest budget | Dialzara Lite ($29) | Cheapest published entry for a real receptionist |
+| Steady volume, want a simple flat bill and an app | Rosie Scale ($149) | 1,000 minutes with booking and warm transfers |
+| Long quote and booking calls | Goodcall Growth ($129) | No per-minute charge |
+| You also want chat, SMS and a CRM | My AI Front Desk | One plan covers all four |
+| You need a business phone system too | Allo | Seat plus AI agent in one app |
+| Sensitive, high-trust calls | Ruby | Human receptionists, HIPAA and bilingual options |
+| You have a developer and want the lowest unit cost | Retell AI | $0.07 to $0.31 per minute, 20 free concurrent calls |
+| Regulated or very large deployment | Bland or Synthflow | Enterprise-focused; talk to sales |
+
+## Common mistakes
+
+- **Choosing by headline price.** A $29 plan with 60 minutes can cost more than a $149 plan once you pass 90 minutes. Calculate your monthly total.
+- **Ignoring where features start.** On Rosie, calendar booking begins at $149; on Dialzara, calendar sync begins at $99. A cheap tier that cannot book may not solve your problem.
+- **Assuming "unlimited" is unlimited.** Allo's AI Receptionist page lists no cap, and several vendors have fair-use or concurrency terms. Ask.
+- **Skipping the trial test.** Call your own agent from a cell phone, interrupt it, mumble a name and ask something it cannot know. Smith.ai, Rosie, Dialzara, Goodcall, Retell AI and Bland offer a free tier, trial, free credits or free demo; we found none on the Allo, Ruby or Synthflow pages, and My AI Front Desk's trial terms were unclear.
+- **Forgetting the human fallback.** Decide who gets the transfer and what happens when nobody answers. Rosie's top tier has waterfall transfers across multiple numbers; others do not state it.
+- **Not checking recording and disclosure rules.** Call recording and AI disclosure laws vary by state and country. This article is not legal advice; check your local rules before turning recording on.
+
+## Buying and setup checklist
+
+1. Count last month's calls and average talk time. Use the cost table above.
+2. List the three things the agent must do: for example book, take a message, transfer emergencies.
+3. Check where those features start in each plan (booking, transfers, calendar sync).
+4. Start the free tier or trial. Smith.ai, Rosie, Dialzara, Goodcall, Retell AI and Bland all offer a free path.
+5. Write your FAQ: hours, prices you may quote, service area, what the agent must never say.
+6. Forward calls after a few rings or after hours first, before sending all calls to the agent.
+7. Call it yourself ten times with real scenarios. Fix what fails.
+8. Review the first 20 real call summaries and transcripts. Update the FAQ.
+9. Set a monthly reminder to compare your usage against your plan.
+
+## How we evaluated
+
+We did not place test calls to any of these products, did not sign up for any account and did not run any agent. This is a desk comparison based on public pages, read on November 28, 2026.
+
+What we did: read each vendor's pricing page and, where it exists, its product page; used a real browser to read Ruby's pricing because its page renders with JavaScript; checked each linked URL for an HTTP 200; confirmed each YouTube video with YouTube's oEmbed endpoint and each X post with X's syndication endpoint; confirmed each image URL returns an image content type; and checked the agentskills.codes catalog pages and blog links. We calculated the cost scenarios ourselves with a short script run from published plan numbers (the arithmetic is in our verification notes).
+
+What we did not do: measure voice quality, latency, accuracy or booking success, speak to any vendor, or read independent customer reviews. We did not read Reddit. No neutral benchmark exists for small-business AI receptionists that we could find, so any quality claim from a vendor is labelled vendor-reported. Ruby is included as the human-answered baseline because the pages we could read describe live receptionists with AI features, not a fully automated AI product. Prices move; confirm before buying. We have no affiliate or sponsored relationship with any product here.
+
+For developer-oriented voice platforms (Vapi, LiveKit, Pipecat, Deepgram and others), see our sister site's comparison of [best voice AI agent platforms](https://agentpedia.codes/blog/best-voice-ai-agent-platforms-2026). This article takes a different angle: ready-made receptionist products for small businesses, with the build-your-own platforms covered only where they are a realistic alternative.
+
+## FAQ
+
+### What is an AI receptionist?
+
+An AI receptionist is software that answers your business phone with a synthetic voice, finds out what the caller needs, answers common questions from information you provide, and then books an appointment, takes a message or transfers the call. Most of these products also send you a call summary and transcript.
+
+### What is the best AI receptionist for a small business?
+
+For most small businesses we would start with Smith.ai if volume is low and you want a free plan, and Rosie if volume is steady and you want a flat bill and an app. Goodcall suits long calls, and Dialzara suits the tightest budget. These are our judgments from published pricing, not test results.
+
+### How much does an AI receptionist cost?
+
+As of November 28, 2026, published entry prices ranged from free (Smith.ai, up to 25 calls a month) to $29 (Dialzara), $49 (Rosie), $79 (Goodcall) and $99 (My AI Front Desk). Live-answered Ruby starts at $250 a month. Platform tools such as Retell AI and Bland charge $0.07 to $0.31 and $0.14 per minute, respectively, before phone numbers and build time.
+
+### Is there a free AI receptionist?
+
+Smith.ai has a free plan for up to 25 calls a month. Rosie and Dialzara offer 7-day free trials. Goodcall lets you build and test a demo agent free. Retell AI gives $10 in free credits and Bland gives free credits with no card required. None of these are free at business volume.
+
+### Is an AI receptionist better than a human answering service?
+
+It depends on the call. AI is cheaper per minute and answers instantly at any hour, so it suits routine calls: hours, directions, booking and message taking. A person is better for upset callers, sensitive matters and unusual questions. Ruby's human-answered minutes cost $3.45 to $5.00 each in our arithmetic from its published plans, while the AI packages here come to roughly $0.15 to $0.50 per included minute. Smith.ai combines both by escalating to live agents as a per-call add-on.
+
+### Can an AI receptionist book appointments?
+
+Yes, on most of these products, with limits. Rosie books directly on your calendar from the $149 tier; Dialzara syncs Google or Outlook calendars from the $99 tier; Smith.ai lists AI scheduling with Calendly and others on every plan. Check that your calendar software is on the vendor's integration list before you pay.
+
+### Can I keep my current business number?
+
+Usually yes, by forwarding your number to the agent. Goodcall says you can keep your existing number by forwarding it. Allo ports numbers for free, and your old line keeps working until the switch. Rosie lets you pick a new area code. Confirm with the vendor before you port, because porting rules differ by carrier.
+
+### Are AI receptionists HIPAA compliant?
+
+Some vendors offer a path. Allo signs a HIPAA business associate agreement as a $50 monthly add-on, Ruby lists HIPAA-compliant services as available, and Retell describes itself as SOC 2 certified and HIPAA-ready, and Bland says it signs a HIPAA BAA (vendor statements). We did not find HIPAA statements on the other pages we read, and the absence of a statement is not proof of non-compliance. If you handle patient information, get a signed BAA before going live.
+
+### Will callers know they are speaking to an AI?
+
+Many will notice, especially on unusual questions. Smith.ai's FAQ says the AI Receptionist uses a conversational voice and that you can customize the greeting to introduce the service transparently. Disclosure rules vary by jurisdiction, so check yours, and consider telling callers up front.
+
+### What is the best AI receptionist app?
+
+Rosie includes native iOS and Android apps on every plan, Ruby lists a mobile app for notifications, and Allo has mobile, desktop and web apps because it is a phone system. We did not install or test any of them.
+
+### What do Reddit users recommend?
+
+We did not survey Reddit, so we cannot report community opinion. Treat forum recommendations with care: many posts in this category are written by vendors or affiliates. Use the free tiers above to test with your own calls.
+
+### Can I build my own AI receptionist instead?
+
+Yes, with a platform such as Retell AI or Bland, and a developer or agency to configure prompts, tools and telephony. Per-minute costs are lowest this way, but you take on the maintenance. The catalog skills linked above help a coding agent do the integration work.
+
+### How many minutes do I need?
+
+Multiply calls by average talk time. At 3 minutes a call, 60 calls is 180 minutes and 200 calls is 600 minutes. Most providers count only connected talk time, but definitions differ, so read the vendor's explanation of how minutes are counted.
+
+## Sources
+
+All sources were fetched on November 28, 2026 unless noted.
+
+- Smith.ai: [AI Receptionist](https://smith.ai/ai-receptionist), [pricing](https://smith.ai/pricing/ai-receptionist), [homepage](https://smith.ai/), and its [X account](https://x.com/smithdotai)
+- Rosie: [pricing](https://www.heyrosie.com/pricing) and [Bland 2.0 announcement, November 19, 2025](https://heyrosie.com/blog/rosie-now-powered-by-bland-2-0)
+- Goodcall: [pricing](https://www.goodcall.com/pricing) and [homepage](https://www.goodcall.com/)
+- Dialzara: [pricing](https://dialzara.com/pricing)
+- My AI Front Desk: [pricing](https://myaifrontdesk.com/pricing)
+- Allo: [pricing](https://www.withallo.com/pricing)
+- Ruby: [pricing](https://www.ruby.com/pricing/) (read in a real browser on November 28, 2026; automated curl fetches returned HTTP 403)
+- Retell AI: [pricing](https://www.retellai.com/pricing), [changelog](https://www.retellai.com/changelog), [GPT-Live-1 changelog entry](https://www.retellai.com/changelog/gpt-live-1) and the [Retell Dialer post on X](https://x.com/retellai/status/2123102327548920120)
+- Bland: [pricing](https://www.bland.ai/pricing), [AI phone number page](https://www.bland.ai/ai-phone-number) and its X post of [October 28, 2026](https://x.com/usebland/status/2115504837718909316)
+- Synthflow: [pricing](https://synthflow.ai/pricing)
+- Video: [Smith.ai product demo](https://www.youtube.com/watch?v=OxGXoLZUbOc) and [Retell AI tutorial by Anthony Shoosh](https://www.youtube.com/watch?v=RNkI2MKjzjA)
+- agentskills.codes: the catalog pages linked in the skills section and the blog posts linked above
+- Sister site: [Best voice AI agent platforms (2026)](https://agentpedia.codes/blog/best-voice-ai-agent-platforms-2026)
