@@ -1,0 +1,984 @@
+Claude Code follows instructions most of the time, and "most of the time" is the problem. A line in CLAUDE.md that says "always run Prettier" or "never touch .env" is a request the model can forget, misread, or talk itself out of. Hooks are the fix: shell commands (or HTTP calls, prompts and subagents) that Claude Code runs automatically at fixed points in its lifecycle, so the behavior happens whether or not the model remembers.
+
+This guide gives you 15 hook recipes you can paste into `settings.json`, each checked against the official Claude Code hooks reference as of November 28, 2026. Every recipe names the event, the matcher, what exit codes do, and where it breaks. If you only want the three that pay off fastest: protect secrets with a `PreToolUse` hook, run your tests from a `Stop` hook, and get a Telegram or Slack ping when Claude needs you.
+
+{% youtube id="6_y3AtkgjqA" title="Claude Code Hooks explained in 5 minutes" /%}
+
+*A short community walkthrough of the hook model (shanraisshan, published Feb 5, 2026). We confirmed the title and channel through YouTube's oEmbed endpoint and the date on the watch page; everything technical in this article comes from the official docs, not the video.*
+
+## Short answer: which hooks to install first
+
+| If you want to... | Use recipe | Event | Blocks anything? |
+| :- | :- | :- | :- |
+| Keep formatting consistent without asking | 1. Prettier after edits | `PostToolUse` | No |
+| Stop edits to `.env`, lockfiles and `.git/` | 2. Protect files | `PreToolUse` | Yes (exit 2) |
+| Stop `rm -rf` and force pushes | 3. Block destructive Bash | `PreToolUse` | Yes (JSON deny) |
+| Keep credentials out of written files | 4. Secret scan on writes | `PreToolUse` | Yes (exit 2) |
+| Keep credentials out of prompts | 5. Secret scan on prompts | `UserPromptSubmit` | Yes (JSON block) |
+| Feed lint errors back to Claude | 6. ESLint feedback | `PostToolUse` | Feedback only |
+| Make Claude finish with green tests | 7. Tests before stop | `Stop` | Yes (exit 2) |
+| Judge "is the work really done?" with a model | 8. Prompt hook completion check | `Stop` | Yes (model decision) |
+| Get pinged on your phone | 9. Telegram on finish | `Stop` (async) | No |
+| Get pinged when Claude needs permission | 10. Slack on notification | `Notification` | No |
+| Keep a log of every tool call | 11. Audit log | `PostToolUse` (async) | No |
+| Log changes to settings files | 12. Config change audit | `ConfigChange` | Optional |
+| Survive context compaction | 13. Re-inject context | `SessionStart` | No |
+| Load direnv variables | 14. Environment reload | `SessionStart`, `CwdChanged` | No |
+| Skip one approval dialog you always accept | 15. Auto-approve ExitPlanMode | `PermissionRequest` | Allows only |
+
+The rest of this post explains the model behind those rows first, then walks through each recipe with a config block, a script where needed, and the failure modes.
+
+## How Claude Code hooks work
+
+Hooks are user-defined shell commands, HTTP endpoints, MCP tool calls, LLM prompts or subagents that run automatically at specific points in Claude Code's lifecycle. According to the reference (checked November 28, 2026), the same events fire in the terminal, IDE extensions, the Desktop app and cloud sessions. The official guide describes the value as deterministic control: certain actions always happen rather than depending on the model choosing to run them.
+
+{% figure src="https://mintcdn.com/claude-code/IWhl7FXSx6ARoVoo/images/hooks-lifecycle.svg?fit=max&auto=format&n=IWhl7FXSx6ARoVoo&q=85&s=a8adf56a3d13b8a8ba9c446bbd7171f8" alt="Claude Code hook lifecycle diagram: SessionStart, a per-turn loop with UserPromptSubmit, the agentic loop with PreToolUse, PermissionRequest and PostToolUse, then Stop" caption="The hook lifecycle: per-session, per-turn and per-tool-call events. Source: Anthropic Claude Code docs." /%}
+
+Events fall into three cadences:
+
+- **Per session:** `SessionStart` and `SessionEnd`.
+- **Per turn:** `UserPromptSubmit`, `Stop` and `StopFailure`.
+- **Per tool call inside the agentic loop:** `PreToolUse` and `PostToolUse`, with `PermissionRequest`, `PostToolUseFailure` and `PostToolBatch` around them.
+
+The reference lists many more events (`Notification`, `SubagentStart`, `SubagentStop`, `PreCompact`, `PostCompact`, `ConfigChange`, `CwdChanged`, `FileChanged`, `WorktreeCreate`, `TaskCreated`, `TaskCompleted` and others). This guide uses nine of them.
+
+### The three levels of configuration
+
+A hook definition nests three levels, and it helps to name them the way the docs do:
+
+1. **Hook event:** the lifecycle point, such as `PreToolUse` or `Stop`.
+2. **Matcher group:** a filter that decides when the event's hooks run, such as "only for the Bash tool".
+3. **Hook handler:** the command, HTTP endpoint, MCP tool, prompt or agent that actually runs.
+
+{% figure src="https://mintcdn.com/claude-code/ikqp3_70mqIahteV/images/hook-resolution.svg?fit=max&auto=format&n=ikqp3_70mqIahteV&q=85&s=be0bf3053550c26de5f54cd64674c197" alt="Diagram of how a Claude Code hook resolves: event, matcher, if condition, then handler" caption="How a hook resolves from event to matcher to handler. Source: Anthropic Claude Code docs." /%}
+
+Every recipe below has the same skeleton:
+
+```json
+{
+  "hooks": {
+    "EventName": [
+      {
+        "matcher": "ToolOrFilter",
+        "hooks": [
+          { "type": "command", "command": "your-command-here" }
+        ]
+      }
+    ]
+  }
+}
+```
+
+### Where hooks live
+
+| Location | Scope | Shareable |
+| :- | :- | :- |
+| `~/.claude/settings.json` | All your projects | No, local to your machine |
+| `.claude/settings.json` | One project | Yes, commit it |
+| `.claude/settings.local.json` | One project | No, gitignored |
+| Managed policy settings | Organization-wide | Yes, admin-controlled |
+| Plugin `hooks/hooks.json` | While the plugin is enabled | Yes, bundled |
+| Skill or subagent frontmatter | While that skill or subagent is active | Yes, in the file |
+
+Rule of thumb: personal notifications go in `~/.claude/settings.json`, team rules (protect files, run tests) go in `.claude/settings.json` so the whole repo gets them. Cloud sessions do not read your local `~/.claude/settings.json`, so a rule that must hold there belongs in the project file.
+
+### Matchers
+
+The `matcher` string is interpreted by what characters it contains (reference, November 28, 2026):
+
+| Matcher value | Evaluated as | Example |
+| :- | :- | :- |
+| `"*"`, `""` or omitted | Match everything | fires on every occurrence |
+| Only letters, digits, `_`, `-`, spaces, `,` and `\|` | Exact name, or a list of exact names | `Bash`, `Edit\|Write` |
+| Any other character | JavaScript regular expression, unanchored | `^Notebook`, `mcp__memory__.*` |
+
+Two gotchas from the reference: regex matchers succeed on a match anywhere in the value, so `Edit.*` also matches `NotebookEdit` (wrap in `^` and `$` for a whole-string match), and matchers are case-sensitive. Each event matches a different field: tool events match the tool name, `SessionStart` matches how the session started (`startup`, `resume`, `clear`, `compact`, `fork`), `Notification` matches the notification type, and `ConfigChange` matches the settings source. Events such as `UserPromptSubmit` and `Stop` have no matcher support, and a matcher added to them is silently ignored.
+
+On tool events you can narrow further with the handler-level `if` field, which takes one permission rule such as `"Bash(git *)"` or `"Edit(*.ts)"`. The reference is explicit that `if` holds exactly one rule (use separate handlers for several) and that the filter is best effort, so use the permission system when you need a hard allow or deny.
+
+### Exit codes and JSON output
+
+This table is the part people most often get wrong. It comes from the reference's exit-code section:
+
+| Your hook returns | Result |
+| :- | :- |
+| Exit 0 | Success. If stdout is a JSON object that passes validation, its fields apply. Plain text or nothing is fine too. |
+| Exit 2 | Blocking error on events that can block. Stderr becomes the reason shown to Claude (or the user). |
+| Any other exit code | Non-blocking error. The action goes ahead. |
+
+Exit 2 does different things per event. For the events used in this guide:
+
+| Event | Can exit 2 block it? | What happens |
+| :- | :- | :- |
+| `PreToolUse` | Yes | Blocks the tool call; Claude sees stderr |
+| `UserPromptSubmit` | Yes | Blocks the prompt |
+| `Stop` | Yes | Prevents Claude from stopping; the conversation continues |
+| `PostToolUse` | No | Shows stderr to Claude; the tool already ran |
+| `PermissionRequest` | No | Not read as a decision; return a `decision` object instead |
+| `Notification` | No | Exit code and stderr are ignored |
+| `SessionStart` | No | Shows stderr to the user only |
+| `ConfigChange` | Yes | Blocks the change (except `policy_settings`) |
+
+For richer control, exit 0 and print JSON. `PreToolUse` returns its decision inside `hookSpecificOutput` with `permissionDecision` set to `allow`, `deny`, `ask` or `defer`, plus `permissionDecisionReason`. The older top-level `decision` and `reason` fields are deprecated for that event. When several `PreToolUse` hooks disagree, precedence is `deny`, then `defer`, then `ask`, then `allow`. A `deny` holds even in `bypassPermissions` mode.
+
+Print nothing but the JSON object on stdout. If your shell profile echoes a banner, the output no longer starts with `{` and Claude Code treats it as plain text, so your decision is ignored. The troubleshooting section of the guide covers this.
+
+### Handler types and timeouts
+
+There are five handler types: `command`, `http`, `mcp_tool`, `prompt` and `agent`. Defaults as of November 28, 2026: command, http and mcp_tool handlers time out after 600 seconds (30 for `UserPromptSubmit`), prompt hooks after 30 seconds, agent hooks after 60 seconds. `SessionEnd` hooks share a 1.5 second budget unless you raise `timeout`. All matching hooks for an event run in parallel, and identical handlers defined in several settings files run once.
+
+### Path variables
+
+Use `${CLAUDE_PROJECT_DIR}` for scripts that live in the repo, and `${CLAUDE_PLUGIN_ROOT}` for scripts bundled in a plugin. Setting `"args": []` switches to exec form, which spawns the script directly without a shell, so paths need no quoting. Several recipes below use that form.
+
+## Hooks vs skills vs plugins vs subagents
+
+People search "claude code hooks vs skills" because the four features overlap in what they can influence but differ in who decides to use them. The short version: hooks run because an event happened, skills run because Claude (or you) chose them, subagents run because a task was delegated, and plugins are just a package that can contain the others.
+
+| | Hooks | Skills | Subagents | Plugins | CLAUDE.md |
+| :- | :- | :- | :- | :- | :- |
+| What it is | Commands, HTTP calls, prompts or agents run on lifecycle events | A `SKILL.md` with instructions Claude adds to its toolkit | A specialized assistant with its own context window, prompt and tool access | A directory of skills, agents, hooks, MCP servers and more, installed as one unit | Always-loaded project instructions |
+| Who triggers it | The event itself | Claude when relevant, or you with `/skill-name` | Claude, when a task matches its description | Whatever its components do | Loaded into context |
+| Deterministic? | Yes | No, the model decides | No, the model decides to delegate | Depends on contents | No, advisory text |
+| Can it block an action? | Yes, on blockable events | No | No | Only through bundled hooks | No |
+| Context cost | None unless it returns output | Body loads only when used | Own context window; returns a summary | Sum of parts | Always in context |
+| Best for | Rules that must always hold, automation, notifications | Reusable procedures and domain knowledge | Side tasks that would flood the main conversation | Sharing a setup across teams | Short facts about the repo |
+
+Two details make the boundary blurrier than the table suggests. First, hooks can be defined inside a skill's or subagent's frontmatter; a skill's hooks only start running once the skill is invoked, and a subagent's hooks run only while that subagent is active. Second, plugins can ship `hooks/hooks.json`, so a team can distribute a hook set the same way it distributes skills.
+
+{% figure src="https://mintcdn.com/claude-code/2Q_GtOEovg5qaBem/images/plugins-model.svg?fit=max&auto=format&n=2Q_GtOEovg5qaBem&q=85&s=4196344954b7c2e27fc0bd6a9a1113a1" alt="Diagram of the plugin marketplace path: a marketplace lists a plugin, which is one directory holding skills, agents, hooks, MCP servers and other components, installed into Claude Code as a unit" caption="A plugin is one directory that can hold skills, agents, hooks and MCP servers. Source: Anthropic Claude Code docs." /%}
+
+{% figure src="https://mintcdn.com/claude-code/2Q_GtOEovg5qaBem/images/plugin-directory.svg?fit=max&auto=format&n=2Q_GtOEovg5qaBem&q=85&s=f623b64e82713b830e48174f0a922888" alt="Diagram of a plugin directory named my-plugin with a manifest, a skill, an agent, hooks/hooks.json and an MCP config, and what each file gives you in a session" caption="Where hooks sit inside a plugin directory (hooks/hooks.json). Source: Anthropic Claude Code docs." /%}
+
+A practical way to choose: if failing to follow the rule would be an incident (leaking a key, deleting files), use a hook. If it is a procedure you want repeatable but are happy for the model to apply with judgment, write a skill. For the instruction-file side of this question, see our comparison of [AGENTS.md vs CLAUDE.md vs SKILL.md vs Cursor rules](https://agentskills.codes/blog/agents-md-vs-claude-md-vs-skill-md-vs-cursor-rules), and for real examples of instruction files see [20 real AGENTS.md examples](https://agentskills.codes/blog/agents-md-examples).
+
+{% x id="2021699851499798911" /%}
+
+*Boris Cherny (@bcherny) lists hooks first among the things that make Claude Code customizable (Feb 11, 2026).*
+
+## The 15 recipes
+
+Conventions used below: scripts live in `.claude/hooks/` and must be executable (`chmod +x .claude/hooks/<name>.sh`); they read the event JSON from stdin and need `jq` on your `PATH`; the settings blocks go in `.claude/settings.json` unless noted. Merge the `hooks` objects if you use several recipes, because a settings file has a single top-level `hooks` key.
+
+### Recipe 1: Run Prettier after every edit
+
+{% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/claude-code-hooks-examples/logos/prettier.png" name="Prettier" size=40 /%}
+
+**Event:** `PostToolUse`, matcher `Edit|Write`. This is the example the official guide leads its automation list with. The hook reads the edited file path from the JSON on stdin and hands it to Prettier.
+
+```json
+{
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Edit|Write",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "f=$(jq -r '.tool_input.file_path') && npx prettier --write --ignore-unknown \"$f\""
+          }
+        ]
+      }
+    ]
+  }
+}
+```
+
+`--ignore-unknown` stops Prettier from erroring on file types it cannot parse, such as a `.env` or a binary. `PostToolUse` cannot undo the edit (the tool already ran), but it does not need to: it reformats the file in place. The docs suggest a quick test: ask Claude to add a line with single-quoted strings to a JavaScript file, then check that Prettier rewrote them to double quotes.
+
+**Fails when:** the project has no local Prettier and `npx` has to download it on every call (slow, and a network dependency in your edit loop), or when Prettier's config ignores the file. Swap the command for `biome format --write` or `ruff format` if that is your formatter; the shape is identical.
+
+### Recipe 2: Protect `.env`, lockfiles and `.git/`
+
+**Event:** `PreToolUse`, matcher `Edit|Write`, exit code 2. The script comes straight from the official guide's "block edits to protected files" walkthrough.
+
+Save as `.claude/hooks/protect-files.sh`:
+
+```bash
+#!/bin/bash
+INPUT=$(cat)
+FILE_PATH=$(echo "$INPUT" | jq -r '.tool_input.file_path // empty')
+
+FILE_PATH="${FILE_PATH//\\//}"  # normalize Windows backslash separators
+
+PROTECTED_PATTERNS=(".env" "package-lock.json" ".git/")
+
+for pattern in "${PROTECTED_PATTERNS[@]}"; do
+  if [[ "$FILE_PATH" == *"$pattern"* ]]; then
+    echo "Blocked: $FILE_PATH matches protected pattern '$pattern'" >&2
+    exit 2
+  fi
+done
+
+exit 0
+```
+
+```json
+{
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Edit|Write",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/protect-files.sh"
+          }
+        ]
+      }
+    ]
+  }
+}
+```
+
+The backslash line matters on Windows, where the reference says `file_path` arrives with backslash separators, so a `/src/`-style comparison never matches and the edit silently goes through. The reference also notes that Claude Code expands `~` and relative paths to absolute ones before hooks run, so a path-matching hook cannot be dodged with a relative spelling.
+
+**Fails when:** Claude edits the file with a shell command instead of `Edit` or `Write`. The guide says so directly: Claude can still change protected files through Bash. Add `Edit` deny rules under `permissions.deny` and consider sandboxing if the file really must not change.
+
+### Recipe 3: Block `rm -rf` and force pushes
+
+**Event:** `PreToolUse`, matcher `Bash`, JSON `deny`. This extends the reference's own `rm -rf` example with a force-push check. It denies through `hookSpecificOutput` instead of exiting 2, so Claude receives a clear reason it can act on.
+
+Save as `.claude/hooks/block-destructive.sh`:
+
+```bash
+#!/bin/bash
+COMMAND=$(jq -r '.tool_input.command')
+
+REASON=""
+if echo "$COMMAND" | grep -q 'rm -rf'; then
+  REASON="Destructive command blocked by hook: rm -rf"
+elif echo "$COMMAND" | grep -Eq 'git push .*(--force|-f)( |$)'; then
+  REASON="Force push blocked by hook: use --force-with-lease on a feature branch"
+fi
+
+if [ -n "$REASON" ]; then
+  jq -n --arg reason "$REASON" '{
+    hookSpecificOutput: {
+      hookEventName: "PreToolUse",
+      permissionDecision: "deny",
+      permissionDecisionReason: $reason
+    }
+  }'
+else
+  exit 0  # no decision; normal permission flow applies
+fi
+```
+
+```json
+{
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "${CLAUDE_PROJECT_DIR}/.claude/hooks/block-destructive.sh",
+            "args": []
+          }
+        ]
+      }
+    ]
+  }
+}
+```
+
+Exiting 0 with no output is deliberate: it makes no decision, so the normal permission flow still applies. Do not exit 0 with `"allow"` unless you mean to skip the prompt.
+
+**Fails when:** the command is obfuscated (`r""m -rf`, a variable, a script file). A grep over the command string is a tripwire, not a sandbox. The reference says the `if` filter is best effort and recommends the permission system for hard allow or deny, which also applies to this recipe. Pair it with `permissions.deny` rules such as `Bash(rm -rf *)`.
+
+To restrict a hook to commands that contain a specific subcommand, add an `if` condition to the handler. The reference shows `"if": "Bash(rm *)"` on a handler whose matcher is `Bash`: leading `VAR=value` assignments are stripped, each subcommand of `a && b` is checked, and commands inside `$()` and backticks are checked too.
+
+### Recipe 4: Refuse to write credentials into files
+
+**Event:** `PreToolUse`, matcher `Write|Edit`, exit code 2. A `Write` call carries the file text in `tool_input.content`, and an `Edit` call carries the replacement in `tool_input.new_string` (both fields are in the reference's tool input tables). This script scans whichever is present.
+
+Save as `.claude/hooks/block-secret-write.sh`:
+
+```bash
+#!/bin/bash
+INPUT=$(cat)
+CONTENT=$(echo "$INPUT" | jq -r '.tool_input.content // .tool_input.new_string // empty')
+
+PATTERN='AKIA[0-9A-Z]{16}|ghp_[A-Za-z0-9]{36}|xox[baprs]-[A-Za-z0-9-]{10,}|-----BEGIN [A-Z ]*PRIVATE KEY-----'
+
+if echo "$CONTENT" | grep -Eq "$PATTERN"; then
+  echo "Blocked: the content looks like it contains a credential. Read it from an environment variable instead of writing it into the file." >&2
+  exit 2
+fi
+exit 0
+```
+
+```json
+{
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Write|Edit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "${CLAUDE_PROJECT_DIR}/.claude/hooks/block-secret-write.sh",
+            "args": []
+          }
+        ]
+      }
+    ]
+  }
+}
+```
+
+The patterns cover AWS access key IDs (`AKIA` plus 16 characters), classic GitHub personal access tokens (`ghp_` plus 36), Slack tokens and PEM private key headers. They are examples, not a complete scanner; add your own vendors, or call a dedicated tool such as gitleaks from the script instead.
+
+Because the stderr text goes back to Claude, the message doubles as an instruction. "Read it from an environment variable" tells the model what to do next instead of just failing.
+
+**Fails when:** the secret has an unfamiliar format, or Claude writes it through Bash (`echo $KEY > file`). Combine with Recipe 2 and a real secret scanner in CI.
+
+### Recipe 5: Refuse prompts that contain credentials
+
+**Event:** `UserPromptSubmit` (no matcher support). It receives the user's text in the `prompt` field and can block by printing `{"decision": "block", "reason": "..."}`. The `suppressOriginalPrompt` field inside `hookSpecificOutput` keeps the prompt text out of the block message.
+
+Save as `.claude/hooks/block-secret-prompt.sh`:
+
+```bash
+#!/bin/bash
+PROMPT=$(jq -r '.prompt // empty')
+
+PATTERN='AKIA[0-9A-Z]{16}|ghp_[A-Za-z0-9]{36}|xox[baprs]-[A-Za-z0-9-]{10,}|-----BEGIN [A-Z ]*PRIVATE KEY-----'
+
+if echo "$PROMPT" | grep -Eq "$PATTERN"; then
+  jq -n '{
+    decision: "block",
+    reason: "This prompt looks like it contains a credential. Remove it and reference an environment variable instead.",
+    hookSpecificOutput: {
+      hookEventName: "UserPromptSubmit",
+      suppressOriginalPrompt: true
+    }
+  }'
+fi
+exit 0
+```
+
+```json
+{
+  "hooks": {
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "${CLAUDE_PROJECT_DIR}/.claude/hooks/block-secret-prompt.sh",
+            "args": []
+          }
+        ]
+      }
+    ]
+  }
+}
+```
+
+One caveat from the reference deserves repeating: a blocked prompt can still appear in local files such as the session transcript and your prompt history. The reference says outright that a blocking hook is not a way to keep a secret off disk. What this recipe does is stop the secret from reaching the model, which is the part you can enforce.
+
+**Fails when:** you paste a secret in a format the regex does not know. Keep this hook fast: `UserPromptSubmit` command hooks default to a 30 second timeout, and a timed-out hook's output is discarded.
+
+### Recipe 6: Feed ESLint errors back to Claude
+
+{% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/claude-code-hooks-examples/logos/eslint.png" name="ESLint" size=40 /%}
+
+**Event:** `PostToolUse`, matcher `Edit|Write`, exit code 2. Because the tool already ran, exit 2 cannot block anything on this event. What it does, per the reference, is show stderr to Claude, which is exactly what you want: the model sees the lint errors on its next step and fixes them.
+
+Save as `.claude/hooks/eslint-feedback.sh`:
+
+```bash
+#!/bin/bash
+FILE_PATH=$(jq -r '.tool_input.file_path // empty')
+
+case "$FILE_PATH" in  # only lint JavaScript and TypeScript files
+  *.js|*.jsx|*.ts|*.tsx) ;;
+  *) exit 0 ;;
+esac
+
+cd "$CLAUDE_PROJECT_DIR" || exit 0
+
+if ! OUTPUT=$(npx eslint "$FILE_PATH" 2>&1); then
+  echo "ESLint found problems in $FILE_PATH:" >&2
+  echo "$OUTPUT" | head -n 30 >&2
+  exit 2
+fi
+exit 0
+```
+
+```json
+{
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Edit|Write",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "${CLAUDE_PROJECT_DIR}/.claude/hooks/eslint-feedback.sh",
+            "args": [],
+            "timeout": 60
+          }
+        ]
+      }
+    ]
+  }
+}
+```
+
+Capping the output at 30 lines keeps a noisy file from flooding the context window. If you also use Recipe 1, both hooks match the same event and run in parallel, so they can race on the same file. Prefer ESLint with `--fix` for fixable rules and one formatter, or run them in a single script in order.
+
+**Fails when:** ESLint is slow on your project. Raise the lint step into a `Stop` hook (Recipe 7) if per-edit linting becomes a drag.
+
+### Recipe 7: Run the tests before Claude stops
+
+**Event:** `Stop`, exit code 2. Exit 2 on `Stop` prevents Claude from stopping and continues the conversation, with your stderr as the next instruction. The part that matters is the loop guard: Stop hooks receive `stop_hook_active`, which is `true` when Claude is already continuing because of a stop hook.
+
+Save as `.claude/hooks/run-tests-on-stop.sh`:
+
+```bash
+#!/bin/bash
+INPUT=$(cat)
+
+if [ "$(echo "$INPUT" | jq -r '.stop_hook_active')" = "true" ]; then  # already continuing because of a stop hook: let Claude stop to avoid a loop
+  exit 0
+fi
+
+cd "$CLAUDE_PROJECT_DIR" || exit 0
+
+if ! OUTPUT=$(npm test --silent 2>&1); then
+  echo "Tests are failing. Fix them before finishing:" >&2
+  echo "$OUTPUT" | tail -n 40 >&2
+  exit 2
+fi
+exit 0
+```
+
+```json
+{
+  "hooks": {
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "${CLAUDE_PROJECT_DIR}/.claude/hooks/run-tests-on-stop.sh",
+            "args": [],
+            "timeout": 300
+          }
+        ]
+      }
+    ]
+  }
+}
+```
+
+Two numbers from the reference to know. First, Claude Code overrides a Stop hook after it blocks eight times in a row with no tool call from Claude in between; the count resets whenever Claude calls a tool, and `CLAUDE_CODE_STOP_HOOK_BLOCK_CAP` raises the cap. Second, `Stop` fires whenever Claude finishes responding, not only at the end of a task, and it does not fire on user interrupts; API errors fire `StopFailure` instead.
+
+With the loop guard above, the hook gives Claude exactly one chance per stop to repair failing tests. If you want persistent retrying, drop the guard knowingly and rely on the eight-block cap, or move the check to Recipe 8.
+
+**Fails when:** the suite takes longer than your `timeout`, or the project has no `npm test`. Replace the command with `pytest -q`, `go test ./...` or `cargo test`.
+
+### Recipe 8: Let a model decide whether the work is done
+
+**Event:** `Stop`, handler type `prompt`. Instead of running a script, Claude Code sends your prompt plus the hook's JSON input to a Claude model and expects `{"ok": true}` or `{"ok": false, "reason": "..."}` back. This is the official example from the guide:
+
+```json
+{
+  "hooks": {
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "prompt",
+            "prompt": "Check if all tasks are complete. If not, respond with {\"ok\": false, \"reason\": \"what remains to be done\"}."
+          }
+        ]
+      }
+    ]
+  }
+}
+```
+
+On `Stop` and `SubagentStop`, an `ok: false` feeds the `reason` back to Claude so it keeps working. The reference adds an escape hatch: the response may set `"impossible": true` to mark a condition that can never be satisfied, and Claude Code then lets the turn end. Prompt hooks accept an optional `model`, default to a 30 second timeout, and use `$ARGUMENTS` as the placeholder for the input JSON (if it is absent, the JSON is appended).
+
+For checks that need real inspection, `type: "agent"` spawns a subagent that can read files and run searches, up to 50 turns, with a 60 second default timeout:
+
+```json
+{
+  "hooks": {
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "agent",
+            "prompt": "Verify that all unit tests pass. Run the test suite and check the results. $ARGUMENTS",
+            "timeout": 120
+          }
+        ]
+      }
+    ]
+  }
+}
+```
+
+The reference labels agent hooks experimental and recommends command hooks for production workflows. Use a prompt hook when the hook input alone is enough to judge, an agent hook when the answer lives in the repository, and a command hook (Recipe 7) when a script can decide without a model.
+
+**Fails when:** you treat it as a security control. A model judging "is it done" is a quality gate that can be wrong, and it costs tokens on every stop.
+
+### Recipe 9: Telegram message when Claude finishes
+
+{% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/claude-code-hooks-examples/logos/telegram.png" name="Telegram" size=40 /%}
+
+**Event:** `Stop`, `async: true`. The Stop input includes `last_assistant_message`, the text of Claude's final response, so the hook does not need to parse the transcript. The Telegram Bot API's `sendMessage` method takes `chat_id` and `text`, with text limited to 1 to 4096 characters, so the script truncates.
+
+Save as `.claude/hooks/telegram-notify.sh`:
+
+```bash
+#!/bin/bash
+MSG=$(jq -r '.last_assistant_message // "Claude Code finished"' | head -c 3000)
+
+curl -s -X POST "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage" \
+  --data-urlencode "chat_id=${TELEGRAM_CHAT_ID}" \
+  --data-urlencode "text=Claude Code finished: ${MSG}" \
+  > /dev/null
+exit 0
+```
+
+```json
+{
+  "hooks": {
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "~/.claude/hooks/telegram-notify.sh",
+            "async": true
+          }
+        ]
+      }
+    ]
+  }
+}
+```
+
+Put this in `~/.claude/settings.json` with the script in `~/.claude/hooks/`, since a notification is personal. Hook processes inherit your environment, so export `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID` in the shell that launches `claude` and keep the token out of any file you commit. Create the bot with BotFather and message it once so you can read your chat ID from `getUpdates`.
+
+`async: true` runs the hook in the background so Claude does not wait on the network call. The reference notes that async hooks cannot block or control Claude, and that in non-interactive `-p` mode any still-running async hook is cancelled at teardown, which matters if you run Claude in scripts.
+
+{% x id="2015524460481388760" /%}
+
+*Boris Cherny announcing `async: true` for hooks (Jan 25, 2026): background hooks for logging, notifications and other side effects.*
+
+**Fails when:** the final message contains something you do not want on a third-party server. The text leaves your machine in full, up to the truncation limit. Send a fixed string instead if that is a concern. Also note that `Stop` fires after every response, so a chatty session means many messages; Recipe 10 pings only when Claude needs you.
+
+### Recipe 10: Slack message when Claude needs you
+
+
+**Event:** `Notification`, matcher `permission_prompt|idle_prompt`. The input carries `message`, an optional `title` and `notification_type`. According to the reference, `permission_prompt` fires when Claude needs approval and the prompt has waited about six seconds, and `idle_prompt` fires about 60 seconds after Claude finishes responding if you have not typed since. Notification hooks cannot block or modify anything, and their exit code and stderr are ignored.
+
+Save as `~/.claude/hooks/slack-notify.sh`:
+
+```bash
+#!/bin/bash
+TEXT=$(jq -r '"Claude Code (" + (.notification_type // "unknown") + "): " + (.message // "needs attention")')
+
+curl -s -X POST -H 'Content-type: application/json' \
+  --data "$(jq -n --arg text "$TEXT" '{text: $text}')" \
+  "$SLACK_WEBHOOK_URL" > /dev/null
+exit 0
+```
+
+```json
+{
+  "hooks": {
+    "Notification": [
+      {
+        "matcher": "permission_prompt|idle_prompt",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "~/.claude/hooks/slack-notify.sh",
+            "async": true
+          }
+        ]
+      }
+    ]
+  }
+}
+```
+
+Slack's incoming webhooks accept a JSON body with a `text` field posted with `Content-type: application/json`. Create the webhook in a Slack app and export it as `SLACK_WEBHOOK_URL`; the URL is a credential, so treat it like one. Building the payload with `jq -n --arg` rather than string concatenation avoids broken JSON when the message contains quotes.
+
+If you only want a local desktop alert, the official guide shows native commands per platform (`osascript` on macOS, `notify-send` on Linux) with no script at all. If a notification does not appear on macOS, the guide's fix is to run `osascript -e 'display notification "test"'` once and enable notifications for Script Editor in System Settings.
+
+**Fails when:** you wanted an instant alert. Because of the six second delay, use a `PermissionRequest` hook if you need to react the moment a permission dialog opens. In sessions hosted by the Agent SDK (the reference mentions Claude Desktop and the VS Code extension), `permission_prompt` timing differs and can be turned off with `CLAUDE_CODE_DISABLE_PERMISSION_PROMPT_NOTIFY_HOOKS`.
+
+### Recipe 11: Audit log of every tool call
+
+**Event:** `PostToolUse`, no matcher, `async: true`. Every tool event includes `session_id`, `tool_name` and `tool_input`, so one `jq` filter produces a JSON Lines log you can grep later. Add this to `~/.claude/settings.json`:
+
+```json
+{
+  "hooks": {
+    "PostToolUse": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "jq -c '{ts: (now | todate), session: .session_id, tool: .tool_name, command: .tool_input.command}' >> ~/.claude/tool-audit.log",
+            "async": true
+          }
+        ]
+      }
+    ]
+  }
+}
+```
+
+Each line looks like `{"ts":"2026-11-28T19:24:35Z","session":"abc","tool":"Bash","command":"ls -la"}`. For non-Bash tools `command` is `null`; log `.tool_input.file_path` too if you want file paths. Only `PostToolUse` fires for tools that succeeded; log `PostToolUseFailure` as well if failures matter to your audit.
+
+For a team-wide trail, the official guide shows an HTTP hook that posts every successful tool call to a logging service:
+
+```json
+{
+  "hooks": {
+    "PostToolUse": [
+      {
+        "hooks": [
+          {
+            "type": "http",
+            "url": "http://localhost:8080/hooks/tool-use",
+            "headers": {
+              "Authorization": "Bearer $MY_TOKEN"
+            },
+            "allowedEnvVars": ["MY_TOKEN"]
+          }
+        ]
+      }
+    ]
+  }
+}
+```
+
+HTTP hooks POST the same JSON a command hook gets on stdin. Header values only interpolate environment variables listed in `allowedEnvVars`; anything else becomes an empty string. Administrators can restrict HTTP hooks with the `allowedHttpHookUrls` and `httpHookAllowedEnvVars` settings.
+
+**Fails when:** the log grows without bound (rotate it) or when you forget that tool inputs can contain secrets, since the command string goes to disk verbatim.
+
+### Recipe 12: Audit configuration changes
+
+**Event:** `ConfigChange`. It fires when a settings or skills file changes during a session. The matcher filters by source: `user_settings`, `project_settings`, `local_settings`, `policy_settings` or `skills`. The official guide's version logs each event:
+
+```json
+{
+  "hooks": {
+    "ConfigChange": [
+      {
+        "matcher": "",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "jq -c '{timestamp: now | todate, source: .source, file: .file_path}' >> ~/claude-config-audit.log"
+          }
+        ]
+      }
+    ]
+  }
+}
+```
+
+To go from logging to enforcement, exit 2 or return `{"decision": "block"}` and the new settings are not applied to the running session. Two limits from the reference: `policy_settings` changes cannot be blocked (hooks still fire so you can log them), and a blocked change surfaces no message to you or Claude, only a line in the debug log. Test it by editing a settings file in another editor while a session runs and checking that one JSON line appears.
+
+**Fails when:** you rely on it for managed settings. `policy_settings` changes can be logged but not blocked, and Claude Code does not run `ConfigChange` hooks when server-managed settings arrive or refresh.
+
+### Recipe 13: Re-inject context after compaction
+
+**Event:** `SessionStart`, matcher `compact`. When the context window fills, compaction summarizes the conversation and can drop details. A `SessionStart` hook whose matcher is `compact` runs right after, and its plain-text stdout is added to Claude's context. The official guide's example:
+
+```json
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "matcher": "compact",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "echo 'Reminder: use Bun, not npm. Run bun test before committing. Current sprint: auth refactor.'"
+          }
+        ]
+      }
+    ]
+  }
+}
+```
+
+Replace the `echo` with anything dynamic. The guide suggests `git log --oneline -5` for recent commits, and the reference shows a JSON form that adds `additionalContext` and a `sessionTitle`. For text you want on every session start, the guide recommends CLAUDE.md instead; reserve the hook for what compaction tends to lose. A related event, `PreCompact` (matchers `manual` and `auto`), can block compaction with exit 2, and `PostCompact` fires afterward.
+
+{% x id="2032632602629386348" /%}
+
+*Thariq (@trq212) noting a `PostCompact` hook among new features (Mar 14, 2026).*
+
+**Fails when:** the reminder is long. Keep it to the few facts the model must not lose.
+
+### Recipe 14: Reload direnv when the directory changes
+
+**Events:** `SessionStart` and `CwdChanged`. Claude's Bash tool does not pick up direnv changes on its own. Both events can write shell exports to the file at `CLAUDE_ENV_FILE`, and Claude Code runs that file as a preamble before each Bash command. `CLAUDE_ENV_FILE` is available for `SessionStart`, `Setup`, `CwdChanged` and `FileChanged` hooks only. This is the official pattern:
+
+```json
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "direnv export bash > \"$CLAUDE_ENV_FILE\""
+          }
+        ]
+      }
+    ],
+    "CwdChanged": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "direnv export bash > \"$CLAUDE_ENV_FILE\""
+          }
+        ]
+      }
+    ]
+  }
+}
+```
+
+Run `direnv allow` once in each directory that has an `.envrc`. To react only to specific files, use `FileChanged` with a matcher such as `.envrc|.env`; for that event the matcher is split on `|` into literal filenames to watch, not evaluated as a regex. To append single variables instead of replacing the file, use `>>` so you keep exports written by other hooks.
+
+**Fails when:** the hook itself runs in PowerShell. The reference says a hook that runs in PowerShell does not get `CLAUDE_ENV_FILE`, so keep this one on the Bash shell form.
+
+### Recipe 15: Auto-approve the plan-mode prompt
+
+**Event:** `PermissionRequest`, matcher `ExitPlanMode`. This hook answers one specific permission dialog for you: the one Claude raises when it finishes a plan and asks to proceed. `PermissionRequest` hooks do not use exit codes; they return a `decision` object, and `behavior: "allow"` makes Claude Code answer on your behalf. The official guide's version echoes the tool input back as `updatedInput`:
+
+```json
+{
+  "hooks": {
+    "PermissionRequest": [
+      {
+        "matcher": "ExitPlanMode",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "jq -c '{hookSpecificOutput: {hookEventName: \"PermissionRequest\", decision: {behavior: \"allow\", updatedInput: .tool_input}}}'"
+          }
+        ]
+      }
+    ]
+  }
+}
+```
+
+Scoping the matcher to `ExitPlanMode` keeps every other prompt untouched. The guide notes the approval restores whatever permission mode was active before plan mode, and that this path always keeps the current conversation. An `updatedPermissions` array with a `setMode` entry can switch modes (for example to `acceptEdits`) instead.
+
+**Fails when:** you widen the matcher. An `allow` cannot override deny rules from settings, but approving a broad set of tools is exactly the habit permission prompts exist to interrupt. The reference lists prompts a hook `allow` cannot suppress, such as reads from network paths and MCP tools marked `requiresUserInteraction`.
+
+## Other things hooks can do
+
+The recipes cover the common ground. A few capabilities from the reference are worth knowing about before you design your own.
+
+**Rewrite a tool call.** `PreToolUse` can return `updatedInput` to change the tool's parameters before it runs. The field replaces the whole input object, so include unchanged fields alongside changed ones. Claude Code evaluates permission rules against the input your hook returns, not the input Claude sent. In auto mode the reference warns that a changed call can still be denied, because the server reviewed the input Claude wrote.
+
+**Replace what Claude sees.** `PostToolUse` can return `updatedToolOutput`, for example to redact output. It changes only what Claude sees; the tool already ran, and telemetry still records the original output.
+
+**Run on file changes outside Claude.** `FileChanged` uses a filesystem watcher, so it fires whether the change came from an `Edit` call, a script Claude ran or a process outside Claude Code.
+
+**Hook into subagents and tasks.** `SubagentStop` receives `agent_id`, `agent_type` and `last_assistant_message`, and exit 2 keeps the subagent running. `TaskCreated` and `TaskCompleted` can roll back or refuse a task.
+
+**Call MCP tools.** A handler of `type: "mcp_tool"` calls a tool on a configured MCP server, and its text output is treated like command stdout.
+
+{% youtube id="RLGAh9zHPcE" title="Claude Code Has a Feature 90% of Users Ignore (7 Hooks That Automate Everything)" /%}
+
+*A second community walkthrough (Hyperautomation Labs, published Jul 5, 2026). Title and channel confirmed through oEmbed, date from the watch page; we did not audit its configs against the docs.*
+
+On the product side, Anthropic's ClaudeDevs account posted on September 3, 2026 that it was exploring "Function Hooks" as a new way to extend Claude Code and said they had not shipped yet. The current reference now documents JavaScript function hooks registered by plugins (called mods) on a separate page. We did not read that page, so this guide covers shell, HTTP, MCP, prompt and agent handlers only.
+
+{% x id="2095572891941351550" /%}
+
+*ClaudeDevs on exploring Function Hooks (Sep 3, 2026). The post states the feature had not shipped at that time.*
+
+## When a hook does nothing
+
+Hook failures are quiet by design: a hook that exits 1 simply lets the action continue. The guide's troubleshooting section gives a reliable order of checks.
+
+1. **Run `/hooks`.** It opens the hooks browser. If your hook is missing under the right event, the config is wrong or the file did not load. Hooks from a skill's frontmatter only appear after the skill has been invoked, and if the menu says `Only hooks from managed settings run here`, your organization has set `allowManagedHooksOnly`.
+2. **Check the JSON.** Trailing commas and comments are not allowed in settings files. File edits are normally picked up automatically; if not after a few seconds, restart the session.
+3. **Check the matcher.** Matchers are case-sensitive and match tool names exactly (`Bash`, not `bash`).
+4. **Pipe sample JSON through the script by hand:**
+
+```bash
+echo '{"tool_name":"Bash","tool_input":{"command":"ls"}}' | ./my-hook.sh
+echo $?  # check the exit code
+```
+
+5. **Make it executable.** `chmod +x ./my-hook.sh`. Use absolute paths or `${CLAUDE_PROJECT_DIR}` if you see "command not found".
+6. **Install `jq`.** Every script in this guide uses it; "jq: command not found" means the hook errors out without running its logic.
+7. **Look at the transcript and debug log.** Press `Ctrl+O` for the transcript view, or start with `claude --debug-file /tmp/claude.log` and `tail -f` it in another terminal.
+
+Three specific traps:
+
+- **Shell profile output.** If `~/.bashrc` (or a file `BASH_ENV` points at) prints anything, it lands on stdout before your JSON, and the decision is ignored with no error. Guard interactive-only output with a check for an interactive shell.
+- **Misplaced JSON fields.** For `PreToolUse`, `permissionDecision` must sit inside `hookSpecificOutput`. At the top level it parses but is ignored without an error.
+- **Stop hook loops.** If Claude keeps working after you wanted it to stop, read `stop_hook_active` (Recipe 7).
+
+On Windows, hooks can run in PowerShell by setting `"shell": "powershell"`. If you write hooks that inspect shell commands, match `Bash|PowerShell` so they cover both tools, and in a PowerShell shell-form command write the project root as `${CLAUDE_PROJECT_DIR}` or `$env:CLAUDE_PROJECT_DIR`. Without Git Bash installed, a shell-form hook with no `shell` set runs in PowerShell, where a Bash script can fail.
+
+To switch hooks off temporarily, set `"disableAllHooks": true` in a settings file. It respects the managed settings hierarchy, so it cannot disable hooks an administrator deployed through managed policy.
+
+## Security: what hooks cannot protect you from
+
+The reference warns that command hooks run with your full user permissions and can modify, delete or read anything your account can. Treat hook scripts like code you ship:
+
+- **Validate input.** Never trust fields from the event JSON blindly, and quote every shell variable (`"$VAR"`, not `$VAR`).
+- **Block path traversal.** Check for `..` in file paths.
+- **Use absolute paths** for scripts.
+- **Review project hooks before trusting a repo.** A committed `.claude/settings.json` can define hooks, and the reference describes a workspace trust dialog; hooks from a cloned repository deserve the same scrutiny as its build scripts.
+- **Do not rely on hooks as a sandbox.** A `PreToolUse` hook only sees what a tool call looks like. It cannot stop a shell command that rewrites a protected file by another route. Use `permissions.deny` and sandboxing for hard limits.
+- **Remember the direction of authority.** A hook `deny` wins in every permission mode, including `bypassPermissions`, but a hook `allow` does not override deny rules from your settings.
+
+## Skills and MCP servers that work with these tools
+
+These are real entries from the agentskills.codes catalog (each page returns HTTP 200 as of November 28, 2026). They do not install hooks for you; they sit next to hooks, covering the guidance a hook can only enforce.
+
+- [hooks-system](https://agentskills.codes/skills/hooks-system) (MadAppGang): lifecycle hook patterns for `PreToolUse`, `PostToolUse`, `UserPromptSubmit`, `Stop` and subagent events, a good reference while you write your own.
+- [hooks-automation](https://agentskills.codes/skills/hooks-automation) (ruvnet): hook-driven coordination and formatting built around Claude Code operations, useful for seeing a larger hook setup.
+- [hooks](https://agentskills.codes/skills/hooks) (parcadei): hook development rules for keeping scripts consistent.
+- [code-formatter](https://agentskills.codes/skills/code-formatter) (jeremylongshore): formats and validates code using Prettier and other tools, the skill-side companion to Recipe 1.
+- [lint-and-validate](https://agentskills.codes/skills/lint-and-validate) (davila7): quality-control and static-analysis procedures to run after code changes, the judgment-based counterpart to Recipe 6.
+- [security-review](https://agentskills.codes/skills/security-review) (affaan-m): a checklist for authentication, user input, secrets and API endpoints; use it for review, and use Recipes 2, 4 and 5 for enforcement.
+- [configure-telegram](https://agentskills.codes/skills/configure-telegram) (leejaedus): configures Telegram bot notifications through natural language, handy for Recipe 9 setup.
+- [slack-bot-builder](https://agentskills.codes/skills/slack-bot-builder) (davila7): builds Slack apps with the Bolt framework, for when a webhook (Recipe 10) is not enough.
+- [git-commit](https://agentskills.codes/skills/git-commit) (github): conventional commit messages and staging, a natural partner to the force-push guard in Recipe 3.
+
+For wider reading on how skills and MCP servers fit into a Claude Code setup, see our roundups of the [best Claude Code skills for developers](https://agentskills.codes/blog/best-claude-code-skills-for-developers-2026) and the [best MCP servers for developers](https://agentskills.codes/blog/best-mcp-servers-for-developers-2026).
+
+## Which hook for which job
+
+| Goal | Best fit | Why |
+| :- | :- | :- |
+| A rule that must never be broken | `PreToolUse` command hook with exit 2 or JSON deny | Runs before the action; deny holds in every permission mode |
+| Keep code style uniform | `PostToolUse` formatter | Cheap, no model judgment needed |
+| Make Claude fix its own mistakes | `PostToolUse` exit 2 with stderr, or `Stop` exit 2 | Stderr goes back to Claude as feedback |
+| Subjective "is this done?" check | `Stop` prompt hook | Judgment, not a script |
+| Check against actual repo state | `Stop` agent hook (experimental) | Subagent can read files |
+| Mobile or team alerts | `Stop` or `Notification` with `async: true` | Does not slow Claude down |
+| Compliance trail | `PostToolUse` log or HTTP hook, plus `ConfigChange` | Records tool calls and settings edits |
+| Reusable procedure the model should apply | A skill, not a hook | Hooks cannot guide judgment |
+| Isolated side task with big output | A subagent | Own context window |
+| Share everything with a team | A plugin with `hooks/hooks.json` | One install, all components |
+
+### Common mistakes
+
+- **Using hooks for what a skill is for.** Hooks fire on events; they cannot teach the model a workflow.
+- **Forgetting the `stop_hook_active` check.** The result is a loop until the eight-block cap.
+- **Printing logs to stdout.** On events that parse JSON, stray output breaks the decision. Send diagnostics to stderr.
+- **Matching `Bash` and assuming it covers everything.** On `PreToolUse` and `PermissionRequest`, a `Bash` matcher also runs on Monitor commands, but its `allow` and `updatedInput` have no effect there. Use a matcher such as `Bash|Monitor` if you need them to apply. PowerShell commands need `Bash|PowerShell`.
+- **Expecting `PostToolUse` to block.** The tool already ran. Block on `PreToolUse`.
+- **Putting tokens in `settings.json`.** Use environment variables.
+- **Skipping the manual pipe test.** Every guide step above works from a one-line `echo ... | script` test.
+
+### Setup checklist
+
+- [ ] `jq` is on your `PATH` (and `npx`, `curl` where recipes need them)
+- [ ] Scripts are executable and referenced with `${CLAUDE_PROJECT_DIR}` or an absolute path
+- [ ] Each script tested by piping sample JSON and checking the exit code
+- [ ] `/hooks` shows the hook under the expected event
+- [ ] Every `Stop` hook that can exit 2 checks `stop_hook_active`
+- [ ] Notification scripts read tokens from environment variables, not files
+- [ ] Hard limits also exist as `permissions.deny` rules or sandbox settings
+- [ ] You know how to turn everything off (`disableAllHooks`)
+
+## How we evaluated
+
+**Sources.** We fetched the Claude Code hooks reference (`https://code.claude.com/docs/en/hooks`) and the hooks guide (`https://code.claude.com/docs/en/hooks-guide`) on November 28, 2026, plus the skills, subagents and plugins overview pages for the comparison table. Event names, matcher syntax, exit-code behavior, field names, defaults and environment variables in this post were checked against those pages. Recipes 1, 8 (both forms), 11 (HTTP form), 12, 13, 14 and 15 are the docs' own examples; Recipes 2 is the docs' script with its settings block; Recipes 3 to 7, 9, 10 and the command in Recipe 11 are ours, built from documented fields.
+
+**What we ran.** On November 28, 2026 we ran the shell scripts for Recipes 2 to 7, 9 and 10 by piping hand-written event JSON into them with `jq` on a Linux machine, with `curl`, `npm` and `npx` replaced by stub programs that print their arguments. Results: Recipe 2 exits 2 for `.env` and 0 for `src/a.ts`; Recipe 3 prints a `deny` decision for `rm -rf` and for `git push --force` and `-f`, and nothing for `git push --force-with-lease` or `npm test`; Recipe 4 exits 2 on a fake GitHub token in `content` and 0 on clean `new_string`; Recipe 5 prints a block decision for a fake AWS key and nothing for "hello"; Recipe 6 exits 2 with a failing stub and skips `.md` files; Recipe 7 exits 2 on failing tests, 0 when `stop_hook_active` is `true`, and 0 when tests pass; Recipes 9 and 10 build the expected Telegram and Slack requests. We also ran the `jq` filters of Recipes 11, 12 and 15 on sample input. The Claude Code CLI on the test machine reported version 2.1.316.
+
+**What we did not run.** We did not run any of these hooks inside a live Claude Code session, because that would require changing Claude settings. We did not call the real Telegram or Slack APIs, run Prettier or ESLint, run direnv, or exercise the prompt, agent or HTTP handlers. Timing behavior (the six second `permission_prompt` delay, the eight-block Stop cap) is quoted from the reference, not measured.
+
+**What we did not cover.** `PreModelSwitch`, `Elicitation`, worktree events, MCP tool hooks in depth, managed-settings enterprise controls and the plugin-based function hooks.
+
+## FAQ
+
+### What are Claude Code hooks?
+
+Hooks are user-defined shell commands, HTTP endpoints, MCP tool calls, LLM prompts or subagents that Claude Code runs automatically at specific lifecycle points, such as before a tool call, after an edit, when Claude finishes responding, or when it sends a notification. They provide deterministic control: the action happens every time rather than depending on the model choosing to do it.
+
+### Where do I configure hooks?
+
+In `~/.claude/settings.json` for all your projects, `.claude/settings.json` for a project you share, `.claude/settings.local.json` for personal project settings, managed policy settings for an organization, a plugin's `hooks/hooks.json`, or the frontmatter of a skill or subagent. Use `/hooks` to see which hooks are active and where each came from.
+
+### What is the difference between Claude Code hooks and skills?
+
+A hook runs because an event happened and is deterministic. A skill is a `SKILL.md` that Claude loads when relevant (or that you invoke with `/skill-name`), so its use is up to the model. Hooks enforce and automate; skills teach procedures. Hooks can also be defined inside a skill's frontmatter and then run only while that skill is active.
+
+### What is the difference between hooks and CLAUDE.md?
+
+CLAUDE.md holds instructions that load into context and that the model may or may not follow. A hook runs outside the model and can block or log an action regardless of what the model decides. Put facts and conventions in CLAUDE.md, and put rules that must hold in hooks.
+
+### How do I block a tool call with a hook?
+
+Use a `PreToolUse` hook. Either exit with code 2 and write the reason to stderr, or exit 0 and print JSON with `hookSpecificOutput.permissionDecision` set to `deny` and a `permissionDecisionReason`. The block holds even in `bypassPermissions` mode. The top-level `decision` and `reason` fields are deprecated for this event.
+
+### What does exit code 2 do?
+
+It signals a blocking error, but its effect depends on the event. It blocks `PreToolUse`, `UserPromptSubmit`, `ConfigChange` and `PreCompact`, prevents `Stop` and `SubagentStop` from finishing, and has no blocking effect on `PostToolUse`, `Notification` or `SessionStart`. On `PostToolUse` it shows stderr to Claude. On `PermissionRequest` it is not read as a decision at all.
+
+### Why is my hook not firing?
+
+Check `/hooks` first. Then confirm the matcher matches the tool name exactly (it is case-sensitive), that the JSON in the settings file is valid, that the script is executable, and that you used the right event (`PreToolUse` before the tool, `PostToolUse` after). If an administrator set `allowManagedHooksOnly`, hooks from user, project and local settings do not run.
+
+### Can hooks run in the background?
+
+Yes, for command hooks: set `"async": true`. Claude Code starts the hook process and continues without waiting for it to finish. Async hooks cannot block or rewrite the result, and `timeout` is not enforced on them. `asyncRewake` runs a hook in the background and wakes Claude when it exits with code 2. In `-p` mode, async hooks still running at the end are cancelled.
+
+### Do hooks work in bypass permissions mode?
+
+A `PreToolUse` hook that returns `deny` still blocks the call in `bypassPermissions` mode and with `--dangerously-skip-permissions`, because hooks fire before the permission-mode check. A hook that returns `allow` cannot override deny rules from settings.
+
+### Can a hook use an LLM to decide?
+
+Yes. A `type: "prompt"` hook sends your prompt and the event JSON to a Claude model for a single-turn yes or no (`ok: true` or `ok: false` with a `reason`). A `type: "agent"` hook spawns a subagent with tool access for multi-turn verification, and the reference labels it experimental. Defaults are a 30 second timeout for prompt hooks and 60 seconds for agent hooks.
+
+### Is it safe to commit hooks to a repository?
+
+Committed hooks run with the developer's full user permissions, so review them like any script that executes on checkout. The reference describes a workspace trust dialog and recommends validating inputs, quoting variables, blocking path traversal, using absolute paths and skipping sensitive files. Never put tokens in the committed file.
+
+### Can plugins ship hooks?
+
+Yes. A plugin defines hooks in `hooks/hooks.json`, and they run alongside your user and project hooks while the plugin is enabled. Reference bundled scripts with `${CLAUDE_PLUGIN_ROOT}`, and use `${CLAUDE_PLUGIN_DATA}` for state that must survive plugin updates.
+
+### How do I turn hooks off?
+
+Delete the entry from the settings file, or set `"disableAllHooks": true` to disable them all temporarily. That setting follows the managed settings hierarchy, so it cannot disable hooks an administrator deployed through managed policy.
+
+### Do hooks run in the IDE extensions and cloud sessions?
+
+The reference says Claude Code fires the same hook events in the terminal, IDE extensions, the Desktop app and cloud sessions. Cloud sessions do not read your local `~/.claude/settings.json`, so put required hooks in the project's `.claude/settings.json`.
+
+## Sources
+
+All pages fetched November 28, 2026.
+
+- [Hooks reference](https://code.claude.com/docs/en/hooks), Anthropic Claude Code docs: events, matchers, exit codes, JSON output, handler fields, async, HTTP, prompt and agent hooks.
+- [Automate actions with hooks](https://code.claude.com/docs/en/hooks-guide), Anthropic Claude Code docs: the guide that supplies the Prettier, protect-files, compaction, ConfigChange, direnv and ExitPlanMode examples.
+- [Extend Claude with skills](https://code.claude.com/docs/en/skills), [Create custom subagents](https://code.claude.com/docs/en/sub-agents) and [Plugins overview](https://code.claude.com/docs/en/plugins): definitions used in the comparison table.
+- [Telegram Bot API](https://core.telegram.org/bots/api): `sendMessage` parameters and the 4096 character text limit.
+- [Slack incoming webhooks](https://api.slack.com/messaging/webhooks): JSON body with a `text` field and the `Content-type: application/json` header.
+- [Prettier](https://prettier.io), [jq](https://jqlang.org) and [direnv](https://direnv.net): tool homepages.
+- X posts by [@bcherny](https://x.com/bcherny/status/2015524460481388760) (Jan 25, 2026), [@bcherny](https://x.com/bcherny/status/2021699851499798911) (Feb 11, 2026), [@trq212](https://x.com/trq212/status/2032632602629386348) (Mar 14, 2026) and [@ClaudeDevs](https://x.com/ClaudeDevs/status/2095572891941351550) (Sep 3, 2026), verified through X's syndication endpoint.
+- YouTube: "Claude Code Hooks explained in 5 minutes" (Feb 5, 2026) and "Claude Code Has a Feature 90% of Users Ignore (7 Hooks That Automate Everything)" (Jul 5, 2026), verified through oEmbed.
+- agentskills.codes catalog pages linked above, each checked for HTTP 200.

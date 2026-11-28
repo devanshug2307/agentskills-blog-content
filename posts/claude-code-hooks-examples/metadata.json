@@ -1,0 +1,16 @@
+{
+  "title": "Claude Code Hooks: 15 Working Examples (2026)",
+  "slug": "claude-code-hooks-examples",
+  "category": "Guides",
+  "description": "15 copy-paste Claude Code hooks for settings.json: Prettier, secret blocking, tests before stop, Telegram and Slack alerts, audit logs, checked against docs.",
+  "publishedDate": "2026-11-28",
+  "author": "Agent Skills",
+  "keywords": [
+    "claude code hooks examples",
+    "claude code hooks",
+    "claude code hooks vs skills",
+    "claude code hooks reference"
+  ],
+  "draft": false,
+  "hero": "https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/claude-code-hooks-examples/hero.png"
+}
