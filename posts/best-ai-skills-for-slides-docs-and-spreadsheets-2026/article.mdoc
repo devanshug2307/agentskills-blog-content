@@ -1,0 +1,668 @@
+Ask an AI agent for a pitch deck, a Word report or a spreadsheet with working formulas and you usually get one of two things: a wall of text you have to paste somewhere, or a file that opens with overlapping boxes, a black table or `#REF!` in every cell. A skill fixes the second problem. A skill is a folder with a `SKILL.md` file that tells the agent how to build the file, which library to use, which traps to avoid and how to check the result before handing it over. This roundup covers the skills in the agentskills.codes catalog that produce or read slides, documents, spreadsheets and PDFs, and ranks 10 of them by usefulness, source freshness and catalog installs.
+
+The short version: Anthropic's four document skills (pptx, xlsx, docx, pdf) are the best starting point for real Office files, and `pptx` is the most installed of the group. Slidev wins if you are a developer who wants slides as Markdown, and MarkItDown wins for reading existing files into an agent. Every skill here is free to download, but none of them is free to run unless your agent is, and a few of them need local tools (Node, LibreOffice, Poppler) that the vendor sandbox gives you for free and your laptop does not.
+
+{% youtube id="dMXuKdIGzVo" title="Anthropic Just Dropped Skills for Office Apps" /%}
+
+*Third-party video by Mark Kashef, titled "Anthropic Just Dropped Skills for Office Apps". We confirmed the video exists through YouTube oEmbed on November 28, 2026. We did not check its claims, and oEmbed does not return an upload date, so treat the walkthrough as background rather than as a source for features or pricing.*
+
+## Short answer and quick picks
+
+- **Best overall: Anthropic `pptx`.** 393 catalog installs, the most of any skill in this roundup, and the source path was last committed to on November 16, 2026. It covers creating, editing and checking `.pptx` files, with a mandatory content, file and visual QA pass.
+- **Best for spreadsheets: Anthropic `xlsx`.** It forces formulas instead of pasted numbers and ships a LibreOffice recalculation script that reports formula errors as JSON.
+- **Best for Word documents: Anthropic `docx`.** Tracked changes, comments and a render-and-look verification step.
+- **Best for PDFs: Anthropic `pdf`.** Python and JavaScript recipes for extracting, merging, splitting, creating and form-filling.
+- **Best open source for slides: Slidev.** The Slidev project is MIT licensed with 49,663 GitHub stars as of November 28, 2026. The catalog skill (371 installs) is a community wrapper whose source was last committed to on November 14, 2025, so check it against current Slidev docs.
+- **Best free way to start:** Slidev or Marp plus any agent you already have, or the Claude Free plan, which Anthropic said on X on February 11, 2026 includes file creation and skills (post embedded below).
+- **Best for reading files into context: MarkItDown.** Converts PDF, Office files, images, audio and web pages to Markdown.
+- **Best if you do not want to run code at all:** a hosted tool such as Gamma or Canva, covered briefly below.
+
+{% callout type="warning" %}
+Two things catch people out. First, Anthropic's own docs say the pre-built document skills (PowerPoint, Excel, Word, PDF) are available on claude.ai and the Claude API but are not available in Claude Code; the versions in the public `anthropics/skills` repository are the open-source reference copies, and the README says behavior in Claude "may differ". Second, the catalog's hosted zip for each skill contains only `SKILL.md`. The scripts, templates and reference files that `SKILL.md` points to live in the source repository, so clone the folder from GitHub when a skill depends on them (instructions in the install section).
+{% /callout %}
+
+## Where these skills came from
+
+Anthropic launched file creation on September 9, 2025, announced Skills on October 16, 2025, and moved both to the free plan on February 11, 2026. The first-party posts from the official @claudeai account are below; each ID was checked against the X syndication endpoint on November 28, 2026.
+
+{% x id="1965429261617266997" /%}
+
+{% x id="1978855432123723909" /%}
+
+{% x id="2021630343372259759" /%}
+
+On March 11, 2026 the same account said Claude for Excel and Claude for PowerPoint "now sync together seamlessly", sharing conversation context between open files:
+
+{% x id="2031790754637717772" /%}
+
+Those add-ins are a product feature, not a skill you can install. The skills in this post are the portable, file-based version of the same idea: instructions plus helper scripts that any agent supporting the open Agent Skills format can load. If you are new to the format, our explainer [What are agent skills](https://agentskills.codes/blog/what-are-agent-skills) covers the folder layout, and [AGENTS.md vs CLAUDE.md vs SKILL.md vs Cursor rules](https://agentskills.codes/blog/agents-md-vs-claude-md-vs-skill-md-vs-cursor-rules) explains where each instruction file fits.
+
+## Master comparison table
+
+Installs are the `installs` field from the agentskills.codes catalog API, read on November 28, 2026 (our own catalog, not independently audited). "Last commit" is the date of the latest commit touching the skill's folder in its source repository, read with the GitHub API on the same day. Price is the cost of the skill itself; your agent or model usage is separate.
+
+| Product | Price and free tier | Catalog installs | Last commit to skill folder | Open source | Key limit | Standout |
+| --- | --- | --- | --- | --- | --- | --- |
+| {% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-ai-skills-for-slides-docs-and-spreadsheets-2026/logos/anthropic-pptx.png" name="Anthropic pptx" size=24 /%} Anthropic pptx | Free download | 393 | Nov 16, 2026 | Yes (Apache 2.0, folder LICENSE.txt) | About 4,200 words of instructions; assumes preinstalled pptxgenjs and LibreOffice | Mandatory content, file and visual QA |
+| {% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-ai-skills-for-slides-docs-and-spreadsheets-2026/logos/anthropic-xlsx.png" name="Anthropic xlsx" size=24 /%} Anthropic xlsx | Free download | 87 | Nov 16, 2026 | Yes (Apache 2.0) | Recalc needs LibreOffice | Zero-formula-error rule plus recalc script |
+| {% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-ai-skills-for-slides-docs-and-spreadsheets-2026/logos/anthropic-docx.png" name="Anthropic docx" size=24 /%} Anthropic docx | Free download | 93 | Nov 16, 2026 | Yes (Apache 2.0) | Needs docx (npm) and LibreOffice for the render check | Tracked changes and comments |
+| {% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-ai-skills-for-slides-docs-and-spreadsheets-2026/logos/anthropic-pdf.png" name="Anthropic pdf" size=24 /%} Anthropic pdf | Free download | 64 | Nov 14, 2026 | Yes (Apache 2.0) | No in-place text editing in the skill | Form filling plus extraction |
+| {% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-ai-skills-for-slides-docs-and-spreadsheets-2026/logos/slidev.png" name="Slidev" size=24 /%} Slidev | Free download | 371 | Nov 14, 2025 | Skill repo: no license detected; Slidev itself MIT | Skill source is a year stale | Markdown-to-slides with PDF, PPTX, PNG export |
+| {% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-ai-skills-for-slides-docs-and-spreadsheets-2026/logos/markitdown.png" name="MarkItDown" size=24 /%} MarkItDown | Free download | 177 | May 27, 2026 | Tool is MIT; skill repo: no license detected | Read-only; no bounding boxes | Office, PDF, audio and web to Markdown |
+| Frontend Slides | Free download | 95 | Oct 24, 2026 | No license detected on repo | Output is HTML, not `.pptx` | Visual style discovery and PPTX-to-web conversion |
+| {% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-ai-skills-for-slides-docs-and-spreadsheets-2026/logos/theme-factory.png" name="Theme Factory" size=24 /%} Theme Factory | Free download | 61 | Apr 20, 2026 | Yes (Apache 2.0) | Styling only, creates nothing | 10 ready colour and font themes |
+| Excel Analysis | Free download | 22 | Oct 24, 2026 | No license detected on repo | No recalculation step found | Short pandas recipes for pivots and charts |
+| Baoyu Slide Deck | Free download | 8 | Nov 1, 2026 | No license detected on repo | Needs an image-generation backend and Bun | 17 style presets, merges to PPTX and PDF |
+
+{% figure src="https://claude.com/resources/articles/create-files/opengraph-image/og" alt="Anthropic social image for the Claude file creation article" caption="Anthropic's page for file creation in Claude, which the pptx, xlsx, docx and pdf skills power. Source: Anthropic (claude.com/resources/articles/create-files)" /%}
+
+## The 10 skills, ranked
+
+Ranking logic: first, does the skill produce or reliably read a real file format; second, how current the source is; third, catalog installs. A high install count alone did not win a slot (see the "also considered" section for the most-installed skill that missed the top 10).
+
+### Anthropic pptx
+
+{% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-ai-skills-for-slides-docs-and-spreadsheets-2026/logos/anthropic-pptx.png" name="Anthropic pptx" size=40 /%}
+
+**What it is.** The PowerPoint skill from the `anthropics/skills` repository, listed in the catalog as [pptx](https://agentskills.codes/skills/pptx) (id 7). Its `SKILL.md` runs to about 4,200 words and treats a `.pptx` as what it is, a ZIP of XML files. For new decks it tells the agent to write a `pptxgenjs` script; for edits it unpacks the XML, edits it and repacks it.
+
+**Who it is for.** Anyone who needs an editable `.pptx` file rather than a preview: consultants, analysts, founders building investor decks, teams that must hand a file to someone who will open it in PowerPoint.
+
+**Key features.**
+- A "structured decks" mode that builds on a theme, layouts, placeholders and sections so the deck can be restyled in one place and edited in PowerPoint without fighting it.
+- Helper scripts: `slide_text.py` (dump every slide's text, tables, chart data, alt text and speaker notes as Markdown), `thumbnail.py` (a labelled grid of slides for choosing template layouts), `add_slide.py`, `clean.py`, `apply_theme.js` and `office/validate.py` (schema, relationship and content-type checks).
+- Gotchas written from experience, such as the default 16:9 canvas being 10 by 5.625 inches and coordinates past the edge being written rather than clamped.
+- A required QA section with three parts: content QA, file QA and visual QA (render to images and look).
+
+**Pros**
+- The most installed skill in this roundup (393 catalog installs and 763 views as of November 28, 2026).
+- Freshest source of the slide skills: the `skills/pptx` folder last changed on November 16, 2026.
+- Explicit verification steps, including a validator that names the fix for each failure.
+- Apache 2.0 licence text in the skill folder, so you can fork and adapt it.
+
+**Cons**
+- Heavy: Node, `pptxgenjs`, Python, LibreOffice and Poppler are all expected. The skill says `pptxgenjs` is "preinstalled", which describes the environment it was written for; on your own machine you install it yourself.
+- The catalog zip contains only `SKILL.md`; the scripts are in the GitHub folder.
+- The repository README says behaviour in Claude "may differ" from these open-source copies.
+
+**Benefits for this use case.** It is the closest thing to a house style for AI-built decks: theme first, layouts second, content third, then a visual check. That ordering is what keeps decks from looking like pasted bullet lists.
+
+**Pricing and free tier.** Free to download and use. Your model usage is the cost. Claude's own Free plan lists "create files" among its features on claude.com/pricing (checked November 28, 2026).
+
+**Standout use case.** Turning a report into a 10-slide deck with speaker notes, then fixing one slide in an existing corporate template using `add_slide.py` and `validate.py --original`.
+
+**Skip it if** you want slides as code in a git repo (use Slidev) or you cannot install LibreOffice and Node.
+
+**What we ran.** We cloned the `skills/pptx` folder (repo commit `e4bb5d9`, committed November 16, 2026), built a one-slide deck with `python-pptx`, and ran `scripts/slide_text.py` and `scripts/office/validate.py` on it. The first printed the slide title and body as Markdown and the second reported "All validations PASSED!". This is a smoke test of two helper scripts, not a test of an agent generating a deck.
+
+```bash
+curl -L https://agentskills.codes/api/skills/download/7 -o skill.zip \
+  && unzip skill.zip -d ~/.claude/skills/pptx
+
+git clone --depth 1 --filter=blob:none --sparse https://github.com/anthropics/skills.git
+cd skills && git sparse-checkout set skills/pptx
+cp -r skills/pptx/. ~/.claude/skills/pptx/
+npm install pptxgenjs && pip install python-pptx Pillow defusedxml lxml
+```
+
+### Anthropic xlsx
+
+{% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-ai-skills-for-slides-docs-and-spreadsheets-2026/logos/anthropic-xlsx.png" name="Anthropic xlsx" size=40 /%}
+
+**What it is.** The spreadsheet skill, [xlsx](https://agentskills.codes/skills/xlsx) (id 35), for `.xlsx`, `.xlsm`, `.csv` and `.tsv` files. It uses `openpyxl` to create or edit workbooks with formulas and formatting, and pandas for analysis.
+
+**Who it is for.** Finance and operations people, analysts building models, and anyone who has watched an AI paste computed totals into cells instead of formulas.
+
+**Key features.**
+- Hard rules for every output: a professional font, zero formula errors, formulas instead of hardcoded results, literal compliance with the requested tab names and headers, and documented assumptions.
+- `scripts/recalc.py`: recalculates with LibreOffice on a copy, writes the values back, and prints JSON with `status` (`success` or `errors_found`), `total_formulas`, `total_errors` and an `error_summary`. The skill notes that a JSON `error` key means nothing was recalculated.
+- Guidance on choosing formulas that survive verification, `openpyxl` gotchas, and a section on financial models.
+
+**Pros**
+- It addresses the biggest spreadsheet failure directly: `openpyxl` writes formulas with no cached values, so readers such as pandas see empty cells until the file is recalculated. The skill makes recalculation mandatory.
+- Editing rules respect existing files: match their conventions, write only to designated input cells, leave existing formulas alone.
+- Apache 2.0, last commit to the folder November 16, 2026.
+
+**Cons**
+- 87 catalog installs and 191 views (November 28, 2026), well below `pptx`.
+- Recalculation depends on LibreOffice working headlessly. In our run it did not finish (below).
+- The skill itself warns that a green recalc proves formulas evaluate, not that they are right; an off-by-one range still passes.
+
+**Benefits for this use case.** If you ask for an "AI Excel generator", this is the difference between a workbook that recalculates when inputs change and a table of pasted numbers.
+
+**Pricing and free tier.** Free. LibreOffice is free software; your model usage is the cost.
+
+**Standout use case.** Build a budget or forecast workbook with live formulas, run `recalc.py`, and fix whichever cells it names.
+
+**Skip it if** you only need to explore data with pandas (Excel Analysis is lighter) or you want help writing one tricky formula (see Spreadsheet Formula Helper under "Also considered").
+
+**What we ran.** From the same cloned repo we ran `python3 scripts/recalc.py` on a small `openpyxl` workbook containing a `=SUM(B2:B3)` cell. With a 120-second limit it ran for about two minutes, exited with an error and printed: "LibreOffice timed out after 117s; formulas were NOT recalculated. Re-run with a longer timeout." That is the skill's documented failure path working as described, on a headless server where we did not tune LibreOffice. We did not get a successful recalculation, so we cannot confirm the happy path.
+
+```bash
+curl -L https://agentskills.codes/api/skills/download/35 -o skill.zip \
+  && unzip skill.zip -d ~/.claude/skills/xlsx
+git clone --depth 1 --filter=blob:none --sparse https://github.com/anthropics/skills.git
+cd skills && git sparse-checkout set skills/xlsx
+python3 skills/xlsx/scripts/recalc.py output.xlsx 120   # second argument is the timeout in seconds
+```
+
+### Anthropic docx
+
+{% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-ai-skills-for-slides-docs-and-spreadsheets-2026/logos/anthropic-docx.png" name="Anthropic docx" size=40 /%}
+
+**What it is.** The Word skill, [docx](https://agentskills.codes/skills/docx) (id 11). New documents are written with the `docx` npm library; existing ones are unpacked, edited in the XML and repacked. At roughly 1,000 words it is about as short as the `pdf` skill and far shorter than `pptx`.
+
+**Who it is for.** People producing reports, contracts, proposals and letters who need tracked changes and comments, not just text.
+
+**Key features.**
+- Scripts for `accept_changes.py`, `comment.py` and `merge_runs.py`, plus the shared `office/` validators.
+- A gotcha list that reads like a bug tracker: page size defaults to A4 (set US Letter explicitly), tables need widths on both the table and every cell, use `ShadingType.CLEAR` because `SOLID` renders black, never insert a literal bullet character, never use `\n`.
+- A "verify the output" step that converts to PDF with LibreOffice, rasterises with `pdftoppm` and tells the agent to look at the pages.
+
+**Pros**
+- Tracked changes and comments are first-class, which most generic "write me a Word file" prompts ignore.
+- Same Apache 2.0 licence and November 16, 2026 last commit as `pptx` and `xlsx`.
+- Short enough to read in full before you trust it.
+
+**Cons**
+- 93 installs and 225 views as of November 28, 2026.
+- Needs Node and LibreOffice for its render check.
+- No built-in template library; you bring your own corporate `.docx` if you need one.
+
+**Benefits for this use case.** For a document that other people will redline, the skill's editing path (unpack, edit in place, do not pretty-print the XML, repack) preserves what Word users care about.
+
+**Pricing and free tier.** Free; model usage is separate.
+
+**Standout use case.** Redlining a contract: edit the unpacked XML with tracked changes under a named author, then validate.
+
+**Skip it if** you only need Markdown or HTML output. A plain Markdown file plus Pandoc is lighter, and the skill does not cover Pandoc.
+
+```bash
+curl -L https://agentskills.codes/api/skills/download/11 -o skill.zip \
+  && unzip skill.zip -d ~/.claude/skills/docx
+npm install docx
+```
+
+### Anthropic pdf
+
+{% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-ai-skills-for-slides-docs-and-spreadsheets-2026/logos/anthropic-pdf.png" name="Anthropic pdf" size=40 /%}
+
+**What it is.** The PDF skill, [pdf](https://agentskills.codes/skills/pdf) (id 19). Unlike the other three it is a recipe book: it shows `pypdf` for merging, splitting, metadata and rotation, `pdfplumber` for text and table extraction, and `reportlab` for creating PDFs, with command-line alternatives such as `qpdf`. It points to `FORMS.md` for form filling and `REFERENCE.md` for advanced use.
+
+**Who it is for.** Anyone who handles PDFs in bulk, especially forms: fill a fillable form, annotate a flat one, pull tables out of a report.
+
+**Key features.**
+- A scripts folder for forms: `check_fillable_fields.py`, `extract_form_field_info.py`, `fill_fillable_fields.py`, `fill_pdf_form_with_annotations.py`, `check_bounding_boxes.py` and `convert_pdf_to_images.py`.
+- A decision table mapping each task to a library.
+
+**Pros**
+- Covers both directions: read a PDF and make one.
+- The form-filling scripts are the most specific thing in the PDF part of the catalog.
+- Apache 2.0; the folder's last commit was November 14, 2026.
+
+**Cons**
+- Lowest installs of the four (64, with 178 views as of November 28, 2026).
+- Most of the detail is in `FORMS.md` and `REFERENCE.md`, which are not in the hosted zip.
+- It generates PDFs from code (`reportlab`), so a designed, branded PDF takes more prompting than exporting a deck or document to PDF.
+
+**Benefits for this use case.** For an "AI PDF generator", the practical route is usually to build a `.docx` or slide deck with the other skills and export it, then use this skill for forms, merging and extraction.
+
+**Pricing and free tier.** Free; model usage is separate.
+
+**Standout use case.** Filling a government or insurance form from structured data and verifying the result with the image-conversion script.
+
+**Skip it if** you need to edit existing text inside a finished PDF in place (see nano-pdf under "Also considered") or you only need text out (use MarkItDown).
+
+```bash
+curl -L https://agentskills.codes/api/skills/download/19 -o skill.zip \
+  && unzip skill.zip -d ~/.claude/skills/pdf
+pip install pypdf pdfplumber reportlab
+```
+
+{% figure src="https://platform.claude.com/web-api/og/docs/en/agents-and-tools/agent-skills/overview?design-rev=5" alt="Social image for Anthropic's Agent Skills overview documentation" caption="Anthropic's Agent Skills overview documents the pre-built PowerPoint, Excel, Word and PDF skills. Source: Anthropic (platform.claude.com)" /%}
+
+### Slidev
+
+{% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-ai-skills-for-slides-docs-and-spreadsheets-2026/logos/slidev.png" name="Slidev" size=40 /%}
+
+**What it is.** A catalog skill, [slidev](https://agentskills.codes/skills/slidev) (id 120), that teaches an agent to build presentations with Slidev, the open-source "presentation framework for developers" where slides are written in Markdown and rendered with Vue. The skill covers Markdown syntax, layouts, components, animations, theming and exporting.
+
+**Who it is for.** Developers and technical speakers who want slides in version control, with live code blocks and a dev server.
+
+**Key features.**
+- Slide separators, frontmatter, code blocks, presenter notes and built-in layouts (the skill lists `cover`, `center`, `section`, `quote`, `fact`, `statement`, `image-left`, `image-right` and more).
+- Export commands: `slidev export` for PDF, plus `--format pptx`, `png` and `md`, `--with-clicks`, `--range` and `--dark`.
+- Setup with pnpm, npm, yarn or bun.
+
+**Pros**
+- 371 catalog installs and 651 views as of November 28, 2026, the second most installed skill in this roundup.
+- The underlying project is healthy: `slidevjs/slidev` shows 49,663 GitHub stars, an MIT licence and a push on November 27, 2026.
+- Plain-text slides diff, review and regenerate cleanly, which agents handle better than binary files.
+
+**Cons**
+- The catalog skill comes from a personal repository (`XIYO/zheon`, 0 stars) and its folder was last committed to on November 14, 2025, a year before this post. Slidev's own docs are the authority for current syntax.
+- `--format pptx` export is a convenience, not a substitute for a native PowerPoint file: we did not test how editable the result is.
+- Requires Node tooling, and we did not test the export step.
+
+**Benefits for this use case.** For "make slides with AI for free", this is the cheapest stack: a free agent, a free framework and a Markdown file.
+
+**Pricing and free tier.** Free; open source.
+
+**Standout use case.** A conference talk with live-coded examples, exported to PDF for sharing.
+
+**Skip it if** your audience expects `.pptx` and will edit it, or you are not comfortable with Node.
+
+```bash
+curl -L https://agentskills.codes/api/skills/download/120 -o skill.zip \
+  && unzip skill.zip -d ~/.claude/skills/slidev
+npm init slidev            # scaffold, as in the skill's setup section
+npx slidev export          # PDF is the default export
+```
+
+{% figure src="https://sli.dev/og-image.png" alt="Slidev project social image" caption="Slidev's own social image from sli.dev. Source: Slidev project" /%}
+
+### MarkItDown
+
+{% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-ai-skills-for-slides-docs-and-spreadsheets-2026/logos/markitdown.png" name="MarkItDown" size=40 /%}
+
+**What it is.** [markitdown](https://agentskills.codes/skills/markitdown) (id 17) from the K-Dense `claude-scientific-skills` collection wraps Microsoft's MarkItDown Python utility, which converts PDF, Word, PowerPoint, Excel, HTML, EPUB, CSV, images (OCR), audio and more into Markdown for language models.
+
+**Who it is for.** Anyone feeding existing files to an agent: summarising a deck, reviewing a contract, pulling a spreadsheet into context.
+
+**Key features.**
+- A "choose the right path" table: `convert_local()` for trusted files, `convert_stream()` for bytes, fetch remote input yourself before converting, the OCR plugin or Azure Document Intelligence for scans, and a different tool when you need bounding boxes.
+- Security rules stated in the skill: treat converted text as untrusted, keep plugins opt-in, and run the MCP server over STDIO (its HTTP/SSE mode has no authentication).
+- Optional MCP server (`markitdown-mcp`) exposing one tool, `convert_to_markdown(uri)`.
+
+**Pros**
+- Strongest read-side tool here: one install covers Office files, PDFs and more.
+- 177 installs and 310 views (November 28, 2026). `microsoft/markitdown` has 198,843 GitHub stars, an MIT licence and a last push of November 7, 2026.
+- The skill is unusually careful about untrusted input.
+
+**Cons**
+- Read-only: it creates nothing.
+- The skill pins `markitdown==0.1.8`; we installed 0.1.9 for our test, so version drift is something to watch.
+- Its own table says PDF merge, split and forms need a different library.
+
+**Benefits for this use case.** Pairing it with `pptx`, `docx` or `xlsx` closes the loop: read the old file, write the new one.
+
+**Pricing and free tier.** Free; open source tool.
+
+**Standout use case.** Converting a folder of `.docx`, `.pptx` and `.xlsx` files to Markdown before asking an agent to compare them.
+
+**Skip it if** you need layout fidelity, page coordinates or screenshots.
+
+**What we ran.** In a fresh virtual environment we installed `markitdown[docx,pptx,xlsx]` (version 0.1.9) and converted three small files we generated with `python-pptx`, `python-docx` and `openpyxl`. The `.pptx` converted to Markdown with its title and bullets. The `.xlsx` converted to a Markdown table of its values; the cell holding a `=SUM` formula that had never been recalculated did not appear in the output. The `.docx` conversion failed with "Could not find the body element: are you sure this is a docx file?", while `mammoth` read the same file correctly. We ran this on Python 3.14 with `python-docx` 1.2.0 and did not investigate further, so treat it as a single observation about one environment, not a verdict on the tool.
+
+```bash
+curl -L https://agentskills.codes/api/skills/download/17 -o skill.zip \
+  && unzip skill.zip -d ~/.claude/skills/markitdown
+uv venv --python 3.12 .venv && source .venv/bin/activate
+uv pip install "markitdown[pdf,docx,pptx,xlsx]==0.1.8"
+markitdown report.pdf > report.md
+```
+
+### Frontend Slides
+
+
+**What it is.** [frontend-slides](https://agentskills.codes/skills/frontend-slides) (id 895) from the `antigravity-awesome-skills` collection creates "animation-rich HTML presentations" from scratch or by converting a PowerPoint file. It is built for people who cannot name a style: it generates three visual previews and asks you to pick.
+
+**Who it is for.** Non-designers who want a distinctive web-based deck for a talk or pitch.
+
+**Key features.**
+- Phased workflow: detect mode, content discovery, style discovery (mood selection, three previews), generation, PPT conversion, delivery.
+- Viewport-fitting rules and per-slide content density limits.
+- A `scripts/extract-pptx.py` step for conversion, with isolation advice for untrusted files.
+
+**Pros**
+- 95 installs and 195 views (November 28, 2026); the repository was pushed on the day we checked and the skill folder was last changed on October 24, 2026.
+- The "show me three looks" step avoids the abstract "pick a theme" question.
+- MIT-licensed repository per the GitHub API.
+
+**Cons**
+- Output is HTML, not `.pptx`. Recipients without a browser-friendly link get a file they cannot edit in PowerPoint.
+- Its own text says the extractor "does not reconstruct every PowerPoint object", so tables, charts and grouped shapes need manual review.
+- Hosted fonts and external images are separate dependencies; a fully offline deck takes extra steps.
+
+**Benefits for this use case.** Good for a visually striking one-off deck where nobody needs to edit the file afterwards.
+
+**Pricing and free tier.** Free.
+
+**Standout use case.** Converting a dull company `.pptx` into a web deck for a launch event.
+
+**Skip it if** you need editable Office files or a corporate template.
+
+```bash
+curl -L https://agentskills.codes/api/skills/download/895 -o skill.zip \
+  && unzip skill.zip -d ~/.claude/skills/frontend-slides
+```
+
+### Theme Factory
+
+{% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-ai-skills-for-slides-docs-and-spreadsheets-2026/logos/theme-factory.png" name="Theme Factory" size=40 /%}
+
+**What it is.** [theme-factory](https://agentskills.codes/skills/theme-factory) (id 54), another Anthropic skill. It styles artifacts (slides, documents, reports, HTML pages) with one of 10 preset themes, or generates a new theme on the fly. The themes are Ocean Depths, Sunset Boulevard, Forest Canopy, Modern Minimalist, Golden Hour, Arctic Frost, Desert Rose, Tech Innovation, Botanical Garden and Midnight Galaxy, each with a colour palette and font pairing, plus a single `theme-showcase.pdf` that previews them.
+
+**Who it is for.** Anyone who has a finished draft and wants it to look consistent without opening a design tool.
+
+**Pros**
+- Small (about 480 words) and easy to audit.
+- Apache 2.0 with a folder LICENSE.txt.
+- Works across artifact types, so one palette can cover the deck, the report and the landing page.
+
+**Cons**
+- It creates nothing; it needs a file-producing skill beside it.
+- 61 installs and 161 views as of November 28, 2026, and the folder was last committed to on April 20, 2026, older than the document skills.
+- Ten themes is a small menu.
+
+**Benefits for this use case.** Pair it with `pptx`: pick a theme, then let the deck skill's structured-deck mode apply the colours and fonts.
+
+**Pricing and free tier.** Free.
+
+**Standout use case.** Re-skinning a deck and its matching one-page brief in the same palette.
+
+**Skip it if** you already have brand guidelines; give those to the agent instead.
+
+```bash
+curl -L https://agentskills.codes/api/skills/download/54 -o skill.zip \
+  && unzip skill.zip -d ~/.claude/skills/theme-factory
+```
+
+### Excel Analysis
+
+
+**What it is.** [excel-analysis](https://agentskills.codes/skills/excel-analysis) (id 16) from `davila7/claude-code-templates`. About 600 words of pandas recipes: read workbooks and multiple sheets, group and aggregate, build pivot tables, make charts with matplotlib, write formatted Excel output with `openpyxl`.
+
+**Who it is for.** People who want to understand the data in a spreadsheet more than they want to produce a polished workbook.
+
+**Pros**
+- Lightweight and readable; no LibreOffice requirement in its instructions.
+- The folder was last committed to on October 24, 2026 and the source repository has 34,250 stars and an MIT licence (GitHub API, November 28, 2026).
+- Lists the packages it expects (pandas, openpyxl, xlrd, xlsxwriter, matplotlib).
+
+**Cons**
+- Only 22 installs and 113 views as of November 28, 2026.
+- We found no recalculation step or formula-checking guidance in its text, so it is weaker than `xlsx` for workbooks that must keep live formulas.
+- Recipes rather than rules: the agent does more of its own thinking.
+
+**Benefits for this use case.** A reasonable answer to "best AI agent for Excel" when the job is analysis: summarise, pivot, chart.
+
+**Pricing and free tier.** Free.
+
+**Standout use case.** Load a sales export, build a pivot by region and month, and save a chart.
+
+**Skip it if** the deliverable is a model with formulas other people will edit; use Anthropic `xlsx`.
+
+```bash
+curl -L https://agentskills.codes/api/skills/download/16 -o skill.zip \
+  && unzip skill.zip -d ~/.claude/skills/excel-analysis
+pip install pandas openpyxl matplotlib
+```
+
+### Baoyu Slide Deck
+
+
+**What it is.** [baoyu-slide-deck](https://agentskills.codes/skills/baoyu-slide-deck) (id 1091) from JimLiu's `baoyu-skills`. It generates decks as images: an outline, then a prompt per slide, then one generated image per slide, merged into PPTX and PDF by `merge-to-pptx.ts` and `merge-to-pdf.ts`. It is explicit that decks are meant for reading and sharing, not live presenting.
+
+**Who it is for.** Creators who publish self-explanatory slide sequences to social media or as handouts, and who already have an image-generation backend.
+
+**Key features.**
+- 17 style presets (for example `blueprint`, `chalkboard`, `corporate`, `minimal`, `sketch-notes`, `notion`, `bold-editorial`), with audience and language options.
+- A staged workflow with a required confirmation step, optional outline and prompt review, and resumable stages (`--outline-only`, `--prompts-only`, `--images-only`).
+- Backup rule: existing files are renamed before being overwritten.
+
+**Pros**
+- Most visual output of anything here, with strong style variety.
+- Source repository is active (27,995 stars, MIT, pushed November 20, 2026 per the GitHub API) and the folder was last changed November 1, 2026.
+- Multi-language aware.
+
+**Cons**
+- Only 8 installs and 50 views as of November 28, 2026.
+- Because slides are generated images, we infer the resulting PPTX is not text-editable; the skill's text does not say, and we did not test it.
+- Requires an image backend and Bun (`npx -y bun` is its fallback); image generation has its own cost that depends on your provider.
+
+**Benefits for this use case.** It is the answer when the question is "make something that looks designed" rather than "make something I can edit".
+
+**Pricing and free tier.** The skill is free; image generation costs depend on the backend you configure, which we did not price.
+
+**Standout use case.** A 12-slide visual explainer for a newsletter.
+
+**Skip it if** you need to change a number on slide 7 at the last minute.
+
+```bash
+curl -L https://agentskills.codes/api/skills/download/1091 -o skill.zip \
+  && unzip skill.zip -d ~/.claude/skills/baoyu-slide-deck
+```
+
+## Also considered
+
+These did not make the top 10, either because they are narrower, stale, or do something different. Install and view counts are from the catalog API on November 28, 2026.
+
+- **[pdf-to-markdown](https://agentskills.codes/skills/pdf-to-markdown)** (1,175 installs, 2,667 views) is the most installed skill we found for this topic by a wide margin. It converts a whole PDF to Markdown so the agent can load it into context. We left it out of the ranking because its source repository, `aliceisjustplaying/claude-skill-pdf-to-markdown`, is archived according to the GitHub API (last push November 29, 2025, no licence field), and MarkItDown covers the same job with a maintained tool. If you already use it and it works, there is no urgency to switch.
+- **[nano-pdf](https://agentskills.codes/skills/nano-pdf)** (63 installs, 300 views) wraps the `nano-pdf` command-line tool so an agent can edit text on a specific page of a PDF from a natural-language instruction, for example `nano-pdf edit deck.pdf 1 "Change the title to 'Q3 Results'"`. It lives in the `openclaw/openclaw` repository, last touched for this folder on May 17, 2026. The skill itself says page numbers may be 0-based or 1-based depending on the tool version and to sanity-check the output. Useful for a quick typo fix; we did not run the tool.
+- **[spreadsheet-formula-helper](https://agentskills.codes/skills/spreadsheet-formula-helper)** (5 installs, 20 views) is a short skill from ComposioHQ's Codex skills collection for writing, debugging and translating Excel and Google Sheets formulas, including `LET`, `LAMBDA` and `IFERROR` guardrails. It is the right shape for "fix this formula", but the install count is too small to rank, and the collection repository showed no licence in the GitHub API.
+- **[marp-slide](https://agentskills.codes/skills/marp-slide)** (4 installs, 18 views) builds Markdown slides with Marp and seven themes. Marp (`marp-team/marp`) is MIT licensed with 12,797 GitHub stars (November 28, 2026). The skill's last commit is January 25, 2026. A reasonable alternative to Slidev if you prefer Marp's approach.
+
+{% figure src="https://marp.app/assets/og-image.png" alt="Marp project social image" caption="Marp's social image from marp.app. Source: Marp project" /%}
+- **[pitch-deck](https://agentskills.codes/skills/pitch-deck)** (16 installs, 34 views) follows a standard 10-slide investor-deck structure. The source folder was last committed to on November 6, 2025, so we ranked it below the maintained options. Its value is the fixed 10-slide structure, not file tooling.
+- **[word](https://agentskills.codes/skills/word)** (26 installs, 172 views) reads and creates `.docx` files through a TypeScript script at `src/tools/word-tool.ts` in the author's own project, so the hosted zip alone cannot run it. The repository (`Fergana-Labs/claude_agent_desktop`, MIT) was last pushed on November 11, 2025. Anthropic `docx` is the better pick.
+- **[scientific-slides](https://agentskills.codes/skills/scientific-slides)** (18 installs, 55 views) targets academic talks. We did not read its source in depth, so we mention it only as a lead.
+
+One skill we removed from the draft: **ppt-creator** (75 installs). Its catalog page describes a Pyramid Principle slide builder, but the `SKILL.md` it now ships says presentation creation was retired on August 7, 2026 and that the package "does not generate PPTX files". Listing it as a slide generator would mislead, so it is excluded. It is a good example of why you should read the `SKILL.md` before you install anything from a count.
+
+{% figure src="https://opengraph.githubassets.com/1/anthropics/skills" alt="GitHub social card for the anthropics/skills repository" caption="GitHub's social card for the anthropics/skills repository, the source of four skills above. Source: GitHub" /%}
+
+## Hosted tools for comparison: Gamma and Canva
+
+If you do not want to run scripts at all, hosted tools produce a finished deck in a browser. We checked their pricing pages only; we did not test either product for this post. For a fuller tour of hosted slide makers, see [AgentPedia's best AI presentation makers](https://agentpedia.codes/blog/best-ai-presentation-makers-2026), which covers that category on its own.
+
+- **Gamma** lists a Free plan at $0 with 400 credits at signup (up to 10 slides per prompt, export to PDF, PPTX, PNG and Google Slides), Plus at $9 a month ($108 billed annually, 1,500 monthly credits, up to 100 slides per prompt), Pro at $216 billed annually (4,000 monthly credits) and Ultra at $1,080 billed annually (20,000 monthly credits), per the text of gamma.app/pricing that our extraction tool returned on November 28, 2026 (a later direct fetch got HTTP 403, so re-check before buying). Gamma's FAQ lists Claude, ChatGPT, Gemini and other models among the models behind it.
+- **Canva** blocked our automated fetch of its pricing page (HTTP 403), so the figures here come from one third-party guide, enrichlabs.ai (updated November 24, 2026), which says it read Canva's own pages in November 2026: Free at $0, Pro at $144 a year or $18 monthly for one person, Business at $250 per person a year or $25 monthly. The same guide says AI use is metered by a monthly allowance, with Free at the base level. The publisher sells a competing marketing product and discloses that it has not used Canva, so treat these figures as unconfirmed against Canva's own page.
+
+The trade-off is control versus convenience. A hosted tool gets you a designed deck in minutes with a template library; a skill gets you a file produced by a script you can read, rerun and version, running inside an agent you already pay for.
+
+## Pricing table
+
+All figures are list prices in US dollars, excluding tax, as of November 28, 2026 unless stated. The skills are free; the cost is the agent or model you run them with.
+
+| Option | What you pay | Free tier | Source |
+| --- | --- | --- | --- |
+| All 10 skills in this roundup | $0 to download | Yes | agentskills.codes catalog and each source repository |
+| Claude (to run the skills in claude.ai) | Free $0; Pro $17 a month billed annually ($200 up front) or $20 monthly; Max $100; Ultra $200 | Yes: Free includes "create files" and "run code" per the pricing page | claude.com/pricing, checked November 28, 2026 |
+| Gamma | Plus $9 a month ($108 annually); Pro $216 annually; Ultra $1,080 annually | Yes: 400 starter credits that do not refill | gamma.app/pricing, extracted November 28, 2026 (a direct script fetch returned 403) |
+| Canva | Pro $144 a year or $18 monthly (one person); Business $250 a year or $25 monthly per person | Yes (Canva Free) | One third-party guide (enrichlabs.ai, updated November 24, 2026); canva.com returned 403 to our fetch |
+| Other agents (Codex, Cursor, Gemini CLI, OpenCode, Hermes) | See each vendor | Varies | Not priced here |
+
+## Feature matrix
+
+"Yes" means the skill's own instructions cover it; "Partial" means it is mentioned or possible but thin; "No" means we found nothing. This reflects our reading of each `SKILL.md`, not a test of every feature.
+
+| Capability | pptx | xlsx | docx | pdf | Slidev | MarkItDown | Frontend Slides | Theme Factory | Excel Analysis | Baoyu Slide Deck |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Creates files | Yes (.pptx) | Yes (.xlsx) | Yes (.docx) | Yes (PDF via reportlab) | Yes (Markdown to slides) | No | Yes (HTML) | No | Yes (.xlsx) | Yes (images, PPTX, PDF) |
+| Edits existing files | Yes | Yes | Yes | Partial | Partial | No | Partial (convert from PPTX) | No | Partial | No |
+| Reads existing files | Yes | Yes | Yes | Yes | No | Yes | Partial | No | Yes | No |
+| Built-in verification step | Yes (QA plus validator) | Yes (recalc script) | Yes (render and look) | Partial | No | Partial (quality checks) | No | No | No | Partial |
+| Ships helper scripts in repo | Yes | Yes | Yes | Yes | No | Partial | Yes | No | No | Yes |
+| Needs an image generator | No | No | No | No | No | No | No | No | No | Yes |
+| Preset themes or styles | Partial | No | No | No | Yes | No | Yes | Yes | No | Yes |
+| Source folder last commit | Nov 16, 2026 | Nov 16, 2026 | Nov 16, 2026 | Nov 14, 2026 | Nov 14, 2025 | May 27, 2026 | Oct 24, 2026 | Apr 20, 2026 | Oct 24, 2026 | Nov 1, 2026 |
+| Open-source licence | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes |
+
+## Head-to-head: which to pick
+
+### Anthropic pptx vs Slidev
+
+Pick **pptx** when the output must open in PowerPoint and be edited by people who do not code, and when you want a checklist-driven QA pass. Pick **Slidev** when slides live in a git repo, you want live code and a dev server, and PDF is an acceptable handout. The `pptx` skill's source is current (November 16, 2026); the Slidev skill's is a year old (November 14, 2025), so give the agent Slidev's official docs alongside it.
+
+### Anthropic xlsx vs Excel Analysis
+
+Pick **xlsx** when you are building a workbook other people will edit: it demands live formulas, documents assumptions and gives you a recalculation script. Pick **Excel Analysis** when you are exploring data and want a pivot or chart quickly with pandas. Its 22 installs against `xlsx`'s 87 mirror that difference in ambition, not necessarily quality.
+
+### Anthropic pdf vs MarkItDown
+
+They barely overlap. **MarkItDown** gets text out of many formats into Markdown; **pdf** merges, splits, fills forms and generates PDFs. Use MarkItDown to read, `pdf` to manipulate. If you only need text out of PDFs, MarkItDown alone is enough.
+
+## Skills and MCP servers that work with these tools
+
+Every product above is a catalog skill, so each one links to its own page. A few more catalog entries that fit this workflow:
+
+- **[skill-creator](https://agentskills.codes/skills/skill-creator)** (Anthropic): a framework for developing, testing and iterating on skills. Use it if you want to adapt one of these skills to your own template or brand.
+- **[canvas-design](https://agentskills.codes/skills/canvas-design)** (Anthropic): creates original visual designs, useful for cover art or an infographic that you then place into a deck or document.
+- **[theme-factory](https://agentskills.codes/skills/theme-factory)**: styling layer that pairs with `pptx` and `docx`.
+- **[markitdown](https://agentskills.codes/skills/markitdown)**: pair it with any creation skill to read the source files first. It also describes an optional MCP server (`markitdown-mcp`) exposing a single `convert_to_markdown` tool.
+- **[nano-pdf](https://agentskills.codes/skills/nano-pdf)** and **[spreadsheet-formula-helper](https://agentskills.codes/skills/spreadsheet-formula-helper)**: small single-purpose skills for PDF text edits and formula debugging.
+
+Related reading on this site: [best Claude Code skills for developers](https://agentskills.codes/blog/best-claude-code-skills-for-developers-2026) and [best Codex skills](https://agentskills.codes/blog/best-codex-skills-2026) for the coding side of the catalog.
+
+### Install commands
+
+Each hosted zip contains only `SKILL.md` (we listed the contents of all ten zips on November 28, 2026). Where a skill relies on scripts, clone the folder from the source repository as well.
+
+| Skill | Catalog id | Hosted zip install | Scripts and extras |
+| --- | --- | --- | --- |
+| pptx | 7 | `curl -L https://agentskills.codes/api/skills/download/7 -o skill.zip && unzip skill.zip -d ~/.claude/skills/pptx` | `anthropics/skills`, `skills/pptx` |
+| xlsx | 35 | `curl -L https://agentskills.codes/api/skills/download/35 -o skill.zip && unzip skill.zip -d ~/.claude/skills/xlsx` | `anthropics/skills`, `skills/xlsx` |
+| docx | 11 | `curl -L https://agentskills.codes/api/skills/download/11 -o skill.zip && unzip skill.zip -d ~/.claude/skills/docx` | `anthropics/skills`, `skills/docx` |
+| pdf | 19 | `curl -L https://agentskills.codes/api/skills/download/19 -o skill.zip && unzip skill.zip -d ~/.claude/skills/pdf` | `anthropics/skills`, `skills/pdf` |
+| slidev | 120 | `curl -L https://agentskills.codes/api/skills/download/120 -o skill.zip && unzip skill.zip -d ~/.claude/skills/slidev` | Slidev installed via npm |
+| markitdown | 17 | `curl -L https://agentskills.codes/api/skills/download/17 -o skill.zip && unzip skill.zip -d ~/.claude/skills/markitdown` | `pip install markitdown` |
+| frontend-slides | 895 | `curl -L https://agentskills.codes/api/skills/download/895 -o skill.zip && unzip skill.zip -d ~/.claude/skills/frontend-slides` | `scripts/extract-pptx.py` in the repo |
+| theme-factory | 54 | `curl -L https://agentskills.codes/api/skills/download/54 -o skill.zip && unzip skill.zip -d ~/.claude/skills/theme-factory` | `themes/` and `theme-showcase.pdf` in the repo |
+| excel-analysis | 16 | `curl -L https://agentskills.codes/api/skills/download/16 -o skill.zip && unzip skill.zip -d ~/.claude/skills/excel-analysis` | `pip install pandas openpyxl` |
+| baoyu-slide-deck | 1091 | `curl -L https://agentskills.codes/api/skills/download/1091 -o skill.zip && unzip skill.zip -d ~/.claude/skills/baoyu-slide-deck` | `scripts/` and `references/` in the repo |
+
+### Works with which agents
+
+Skill folders are discovered from a client-specific directory. The paths below come from each client's own documentation, checked November 28, 2026. We did not install these ten skills into every client, so "documented support" means the client documents skill loading, not that each skill was tested there.
+
+| Client | Documented skill support | Where to put the folder |
+| --- | --- | --- |
+| Claude Code | Yes ([docs](https://code.claude.com/docs/en/skills)) | `~/.claude/skills/<name>/` or `.claude/skills/<name>/` |
+| Codex | Yes ([docs](https://developers.openai.com/codex/skills)) | `$HOME/.agents/skills` or `.agents/skills` in the repository |
+| Cursor | Yes ([docs](https://cursor.com/docs/context/skills)) | `.cursor/skills/` or `.agents/skills/` (project), `~/.cursor/skills/` or `~/.agents/skills/` (user); it also loads `.claude/skills/` and `.codex/skills/` |
+| Gemini CLI | Yes ([docs](https://geminicli.com/docs/cli/skills/)) | `~/.gemini/skills/` or the `~/.agents/skills/` alias; `.gemini/skills/` or `.agents/skills/` per workspace |
+| OpenCode | Yes ([docs](https://opencode.ai/docs/skills/)) | `.opencode/skills`, and it also reads `.claude/skills` and `.agents/skills` |
+| Hermes | Yes ([docs](https://hermes-agent.nousresearch.com/docs/user-guide/features/skills)) | `~/.hermes/skills/` |
+
+A caveat from Anthropic's documentation: the pre-built PowerPoint, Excel, Word and PDF skills are available on claude.ai and the Claude API, but not in Claude Code. Putting the open-source copies in `~/.claude/skills/` is how you get comparable behaviour there, with the repository README's caveat that Claude's hosted behaviour may differ.
+
+## Best for X
+
+| If you want to | Pick | Why |
+| --- | --- | --- |
+| Make an editable PowerPoint | Anthropic pptx | Structured decks, validator, mandatory QA |
+| Build a spreadsheet with live formulas | Anthropic xlsx | Formulas over pasted values, recalc script |
+| Write or redline a Word document | Anthropic docx | Tracked changes, comments |
+| Fill or merge PDFs | Anthropic pdf | Form scripts and library recipes |
+| Slides as code, free | Slidev | Markdown, git, export to PDF |
+| Understand an existing file | MarkItDown | Many formats to Markdown |
+| Visually distinctive web deck | Frontend Slides | Three style previews, PPTX conversion |
+| Consistent colours across files | Theme Factory | 10 themes |
+| Quick data summary from Excel | Excel Analysis | Pandas recipes |
+| Image-style slides for social | Baoyu Slide Deck | 17 presets, needs image backend |
+| No setup at all | Gamma or Canva | Hosted; see pricing section |
+
+## Common mistakes and a setup checklist
+
+**Common mistakes**
+- **Installing from the install count.** The most installed skill we found (pdf-to-markdown) sits in an archived repository, and a popular slide skill (ppt-creator) turned out to be a retirement notice. Read the `SKILL.md`.
+- **Assuming the zip is the whole skill.** The hosted zips hold only `SKILL.md`. Skills that call `scripts/recalc.py` or `scripts/office/validate.py` fail quietly in a plain install if those files are missing.
+- **Skipping the recalculation.** A workbook written by `openpyxl` has formulas but no cached values, so a quick read shows empty cells. Run the skill's recalculation step.
+- **Trusting a render without looking at it.** The pptx and docx skills tell the agent to convert to images and inspect them. Do not turn that step off to save time.
+- **Using HTML or image decks when you need an editable file.** Frontend Slides and Baoyu Slide Deck are good at looks, not at last-minute edits.
+- **Opening untrusted Office or PDF files casually.** Several of these skills explicitly warn to treat input files and converted text as untrusted. Follow that advice.
+
+**Setup checklist**
+1. Decide the output format first: `.pptx`, `.docx`, `.xlsx`, PDF, HTML or Markdown.
+2. Pick the skill, read its `SKILL.md` end to end, and check its last-commit date and licence.
+3. Install the hosted zip, then clone the source folder if the skill has `scripts/`.
+4. Install the tools it names (Node packages, Python libraries, LibreOffice, Poppler).
+5. Run one small test file through the full loop (create, verify, open in the real application).
+6. Only then run it on real work.
+
+## How we evaluated
+
+**What we did.** On November 28, 2026 we queried the agentskills.codes catalog API for pptx, docx, xlsx, pdf, slides, presentation, excel, spreadsheet, word and about a dozen related terms, merged the results and ranked candidates by installs. We downloaded the hosted zip for each of the ten ranked skills and read their `SKILL.md` files. We read the catalog pages for the "also considered" skills. For each source repository we read stars, licence and last-push date with the GitHub API, and the last commit date for each skill's folder. We read the vendor pages cited below and checked the media IDs.
+
+**What we ran.** (1) `markitdown` 0.1.9 in a fresh Python environment on three small generated files, with the results described above, including a `.docx` conversion failure we did not diagnose. (2) `slide_text.py` and `validate.py` from the `pptx` skill on a one-slide deck, both succeeded. (3) `recalc.py` from the `xlsx` skill on a one-formula workbook, which timed out after 89 seconds and reported that nothing was recalculated.
+
+**What we did not do.** We did not have an agent generate a full deck, document or workbook with these skills, so we cannot rank output quality. We did not test Gamma or Canva. We did not test the skills in Codex, Cursor, Gemini CLI, OpenCode or Hermes. Install counts are our own catalog's numbers and may not match downloads elsewhere. No neutral benchmark exists for file-generation skills, so we did not invent a score.
+
+## FAQ
+
+### What is the best AI skill for making slides?
+
+For editable PowerPoint files, Anthropic's `pptx` skill: it has the most catalog installs in this roundup (393), a source folder last changed on November 16, 2026, and a mandatory content, file and visual QA pass. For slides as Markdown in a repository, Slidev is the better fit.
+
+### Can I make slides with AI for free?
+
+Yes, at the software level. All ten skills here are free to download, and Slidev and Marp are MIT-licensed. You still need an agent to run them. Claude's Free plan lists "create files" and "run code" (claude.com/pricing, November 28, 2026), and Anthropic's February 11, 2026 post on X says file creation and skills are available without a subscription. Gamma also has a Free plan with 400 non-refilling credits.
+
+### Is there an AI Excel generator that keeps formulas?
+
+Anthropic's `xlsx` skill is built around that: it forbids hardcoded results, asks for formulas, and includes a recalculation script that reports errors per cell. It depends on LibreOffice, and in our one test the script timed out, so check your environment before relying on it.
+
+### Is there an AI PDF generator?
+
+Partly. Anthropic's `pdf` skill can create PDFs with `reportlab`, merge, split and fill forms, but a designed, branded PDF is easier to produce by building a document or deck with the other skills and exporting it. For reading PDFs, use MarkItDown.
+
+### Do these skills work in Claude Code?
+
+You can install them there, and Claude Code supports skills in `~/.claude/skills/` and `.claude/skills/`. Anthropic's docs state that the pre-built document skills (PowerPoint, Excel, Word, PDF) are not available in Claude Code, so you are using the open-source copies from the public repository, which the README says may behave differently from Claude's hosted version.
+
+### Do they work in Codex, Cursor, Gemini CLI, OpenCode or Hermes?
+
+Each of those clients documents skill loading from folders containing `SKILL.md` (paths in the table above). We did not test these ten skills in each one, and skills that call Node or LibreOffice need those installed on your machine.
+
+### Why does the hosted zip not include the scripts?
+
+For the ten zips we checked, the archive contains a single `SKILL.md`. The catalog page links to the source folder, where `scripts/`, `LICENSE.txt` and reference files live. Clone that folder when the skill needs them.
+
+### Are these skills safe to run?
+
+They are instructions and, in some cases, scripts that run on your machine. Read them first. Several skills here carry explicit warnings to treat input files as untrusted (MarkItDown, Frontend Slides, the Anthropic `docx` skill), and MarkItDown's skill advises running its MCP server over STDIO. Our site's [explainer on agent skills](https://agentskills.codes/blog/what-are-agent-skills) covers the trust model.
+
+### How fresh are these skills?
+
+The four Anthropic document skills were last committed to between November 14 and 16, 2026. The Slidev skill's source folder was last changed on November 14, 2025. MarkItDown's skill was last changed May 27, 2026. Dates are per the GitHub API on November 28, 2026.
+
+### What about Gamma and Canva instead?
+
+They are hosted products. Gamma's pricing page text lists a free plan and paid plans from $9 a month; Canva's pricing page blocked our script, so we cite one third-party guide. They need no local setup, but you do not control the generation script or the file structure. See the comparison section above.
+
+### Which skill should I install first?
+
+If you work in Office files, `pptx` or `xlsx` depending on your deliverable, plus MarkItDown to read inputs. If you are a developer, Slidev. Read each `SKILL.md` before you rely on it.
+
+### Does licence matter?
+
+Anthropic's four document skill folders include an Apache 2.0 `LICENSE.txt`. The repository root shows no licence field in the GitHub API, and the README says the document skills are open source under Apache 2.0 for reference. If you plan to redistribute or build a product on any of these skills, read the licence in the folder you copied.
+
+## Sources
+
+All sources were fetched on November 28, 2026 unless noted.
+
+- Anthropic, "Agent Skills" overview documentation: https://platform.claude.com/docs/en/agents-and-tools/agent-skills/overview
+- Anthropic, "Equipping agents for the real world with Agent Skills" (skills announcement): https://www.anthropic.com/news/skills
+- Anthropic, "Create and edit files with Claude": https://claude.com/resources/articles/create-files
+- Claude pricing: https://claude.com/pricing
+- Claude Code skills documentation: https://code.claude.com/docs/en/skills
+- OpenAI Codex skills documentation: https://developers.openai.com/codex/skills
+- Cursor skills documentation: https://cursor.com/docs/context/skills
+- Gemini CLI skills documentation: https://geminicli.com/docs/cli/skills/
+- OpenCode skills documentation: https://opencode.ai/docs/skills/
+- Hermes Agent skills documentation: https://hermes-agent.nousresearch.com/docs/user-guide/features/skills
+- @claudeai on X, September 9, 2025: https://x.com/claudeai/status/1965429261617266997
+- @claudeai on X, October 16, 2025: https://x.com/claudeai/status/1978855432123723909
+- @claudeai on X, February 11, 2026: https://x.com/claudeai/status/2021630343372259759
+- @claudeai on X, March 11, 2026: https://x.com/claudeai/status/2031790754637717772
+- `anthropics/skills` repository: https://github.com/anthropics/skills
+- Slidev: https://sli.dev/ and https://github.com/slidevjs/slidev
+- Marp: https://marp.app/
+- Microsoft MarkItDown: https://github.com/microsoft/markitdown
+- Gamma pricing: https://gamma.app/pricing
+- Canva pricing summary (one third-party guide, updated November 24, 2026): https://www.enrichlabs.ai/blog/canva-pricing
+- agentskills.codes catalog API and skill pages: https://agentskills.codes/skills/pptx and the other `/skills/` pages linked above
+- AgentPedia, best AI presentation makers: https://agentpedia.codes/blog/best-ai-presentation-makers-2026
+- Mark Kashef, "Anthropic Just Dropped Skills for Office Apps" (YouTube): https://www.youtube.com/watch?v=dMXuKdIGzVo
