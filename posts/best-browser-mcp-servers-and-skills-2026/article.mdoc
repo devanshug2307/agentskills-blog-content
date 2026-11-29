@@ -1,0 +1,786 @@
+If your coding agent needs a browser to check its own work, you have two broad ways to give it one. You can install an MCP server that exposes dozens of typed tools, or you can install a command-line tool and a skill file that teaches the agent which shell commands to run. Vercel Labs' agent-browser is the best-known example of the second route, and Microsoft's Playwright MCP is the default example of the first. Searches for "agent browser vs playwright" are the reason this post exists: people want to know whether the CLI-plus-skill pattern really costs less context than an MCP server, and what they give up.
+
+The short version, as of November 29, 2026: the sources disagree less than the headlines do. Microsoft's own Playwright MCP README tells coding agents to consider a CLI with skills instead, because of token cost. But the one independent benchmark we could find (run by the WebdriverIO project, which discloses that it builds two of the tools) shows agent-browser using more total tokens per task than Playwright MCP, not fewer, and neither ahead on success rate by a margin the statistics can separate. This post lays out the evidence, the wiring for Claude Code, Codex and Cursor, our own measurement of tool-schema sizes, and eight more browser tools your agent can call.
+
+{% youtube id="7aEQnTsI6zs" title="Your AI Coding Workflow NEEDS This New Agent Browser CLI (Cole Medin)" /%}
+
+*A third-party walkthrough of agent-browser as a Claude Code skill. The reliability percentages in it are the presenter's own test results, not a published benchmark.*
+
+## Short answer: quick picks
+
+- **Best for a coding agent that has a shell and needs to verify your local web app:** agent-browser or Playwright CLI. They sit in the same family (accessibility snapshot, element refs, one short command per step). In the only neutral benchmark we found, they are statistically close, so pick on ergonomics and on which skill your agent loads cleanly.
+- **Best when your client can only speak MCP, or the loop is long and stateful:** Playwright MCP, ideally started with `--snapshot-mode none` and used with `browser_find` and depth-limited snapshots.
+- **Best for debugging a page in Chrome (performance traces, network, console, Lighthouse):** Chrome DevTools MCP, and use `--slim` if you only want navigate, evaluate and screenshot.
+- **Best when you need a hosted browser fleet:** Browserbase with Stagehand, Browser Use Cloud, Steel or Kernel. Pricing models differ a lot, see the pricing table.
+- **Best for driving your own signed-in Chrome:** Browser MCP (extension-based), or the attach modes in agent-browser, Playwright MCP and Chrome DevTools MCP.
+- **Best open source:** agent-browser, Playwright MCP, Chrome DevTools MCP and Stagehand are Apache-2.0 or MIT. Steel's browser server is Apache-2.0 and self-hostable.
+- **Skip:** the Puppeteer MCP reference server. It is archived and deprecated on npm.
+
+## Master comparison table
+
+Prices and star counts are as of November 29, 2026. "Open source" refers to the server or CLI you install, not any hosted service behind it.
+
+| Tool | Form | Pricing (entry) | Free tier | Open source | Key limit | Standout |
+| --- | --- | --- | --- | --- | --- | --- |
+| {% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-browser-mcp-servers-and-skills-2026/logos/agent-browser.png" name="agent-browser" size=24 /%} agent-browser | Rust CLI plus skill, optional stdio MCP | Free (Apache-2.0) | Fully free | Yes | Windows support reported as rough by one reviewer; refs go stale after navigation | Compact ref-based snapshots, `snapshot --delta`, allowlist and policy controls |
+| {% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-browser-mcp-servers-and-skills-2026/logos/playwright-mcp.png" name="Playwright MCP" size=24 /%} Playwright MCP | MCP server (plus separate Playwright CLI) | Free (Apache-2.0) | Fully free | Yes | 25 tools and full snapshots after actions by default | Chrome, Firefox, WebKit, Edge; extension mode for your own browser |
+| {% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-browser-mcp-servers-and-skills-2026/logos/chrome-devtools-mcp.png" name="Chrome DevTools MCP" size=24 /%} Chrome DevTools MCP | MCP server, CLI and skills | Free (Apache-2.0) | Fully free | Yes | Chrome only officially; usage statistics on by default | Performance traces, Lighthouse audits, heap snapshots |
+| {% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-browser-mcp-servers-and-skills-2026/logos/browserbase-stagehand.png" name="Browserbase / Stagehand" size=24 /%} Browserbase / Stagehand | SDK, `browse` CLI and skill, hosted browsers | Developer $20/mo, Startup $99/mo | Yes, $0 plan | Stagehand yes (MIT), Browserbase cloud no | Self-hostable MCP repo is archived | `act`, `extract`, `observe` primitives on managed browsers |
+| {% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-browser-mcp-servers-and-skills-2026/logos/browser-use.png" name="browser-use" size=24 /%} browser-use | Python library, CLI and skill, cloud | Pay as you go, browsers $0.06/hr | $1 signup credit; library is free | Library yes (MIT) | 1.0 rewrote the engine; pin exact versions | Agent writes Python against CDP in one REPL |
+| {% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-browser-mcp-servers-and-skills-2026/logos/browser-mcp.png" name="Browser MCP" size=24 /%} Browser MCP | Chrome extension plus MCP server | Free | Fully free | Yes (Apache-2.0) | Needs the extension and your desktop Chrome | Uses your existing logged-in Chrome profile |
+| {% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-browser-mcp-servers-and-skills-2026/logos/puppeteer-mcp.png" name="Puppeteer MCP" size=24 /%} Puppeteer MCP | Archived MCP reference server | Free | Fully free | Yes (MIT) | Archived May 2025, no security guarantees | Historical reference only |
+| {% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-browser-mcp-servers-and-skills-2026/logos/hyperbrowser.png" name="Hyperbrowser" size=24 /%} Hyperbrowser | Cloud browsers, scrape API, MCP | Startup $30/mo | Yes, 5,000 credits | MCP repo yes (MIT); cloud no | MCP package last published April 2025 | Scrape, crawl and agent tools in one credit pool |
+| {% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-browser-mcp-servers-and-skills-2026/logos/steel.png" name="Steel" size=24 /%} Steel | Open-source browser API plus cloud | Scale $250/mo plus usage | Launch $0 plus $30 one-time credits | Browser server yes (Apache-2.0) | 15 minute sessions on Launch | Self-host the same browser API you rent |
+| {% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-browser-mcp-servers-and-skills-2026/logos/kernel.png" name="Kernel" size=24 /%} Kernel | Cloud browsers, remote MCP | Hobbyist $30/mo | Developer plan, free plus usage with $5 credits | MCP server yes (MIT); cloud no | Pool counts toward concurrency | Standby mode: no charge for idle browsers |
+
+## Two ways to wire a browser into your coding agent
+
+Before the products, the architectural split matters, because it determines both setup and cost.
+
+**MCP server.** The agent client launches a process and asks it for a list of tools. Every tool's name, description and JSON schema goes into the model's context up front, on every turn, whether or not the tool is used that turn. In exchange you get typed calls, structured results, and a server that can hold a browser open between calls. Playwright MCP, Chrome DevTools MCP, Browser MCP, Hyperbrowser MCP, Steel MCP and Kernel MCP are all of this kind.
+
+**CLI plus skill.** The agent already has a shell tool. A skill is a Markdown instruction file that the client loads only when the task matches its description. The browser tool is an ordinary command, and the browser stays open in a background daemon between commands. The model reads the page by running a snapshot command and acts on element refs. agent-browser, Playwright CLI, Browserbase's `browse` CLI, Browser Use CLI and Chrome DevTools' `chrome-devtools` CLI follow this pattern.
+
+The agent-browser docs describe a variant of this: the skill that `npx skills add vercel-labs/agent-browser` installs is a thin stub, and the real instructions are served by `agent-browser skills get core` so they always match the installed version. That avoids the usual drift between a pasted skill file and the CLI it describes.
+
+Here is how each style is wired into the three clients people ask about most.
+
+```bash
+ # Claude Code: MCP server (Playwright MCP README)
+claude mcp add playwright npx @playwright/mcp@latest
+
+ # Codex: MCP server (Playwright MCP README)
+codex mcp add playwright npx "@playwright/mcp@latest"
+
+ # Any agent that supports skills (Claude Code, Codex, Cursor): agent-browser
+npm install -g agent-browser
+agent-browser install
+npx skills add vercel-labs/agent-browser
+
+ # Or skip the skill and add two lines to AGENTS.md (agent-browser README)
+ # Use `agent-browser` for browser automation. Before the first use, run
+ # `agent-browser skills get core` and follow it.
+```
+
+For Cursor and most other MCP clients, Playwright MCP's README gives one "standard config" block that works in most tools:
+
+```json
+{
+  "mcpServers": {
+    "playwright": {
+      "command": "npx",
+      "args": ["@playwright/mcp@latest"]
+    }
+  }
+}
+```
+
+Playwright's CLI route mirrors agent-browser: `npm install -g @playwright/cli@latest`, then `playwright-cli install --skills` (defaults to `.claude/skills`; `--skills=agents` writes to `.agents/skills`). Chrome DevTools MCP ships a Claude Code plugin (`/plugin marketplace add ChromeDevTools/chrome-devtools-mcp`, then `/plugin install chrome-devtools-mcp@chrome-devtools-plugins`) and a Gemini CLI extension.
+
+{% figure src="https://agent-browser.dev/landing/home-og.png?v=6cc21fbf" alt="agent-browser.dev homepage social card" caption="agent-browser.dev, the project site for Vercel Labs' browser CLI. Source: Vercel Labs (agent-browser.dev)" /%}
+
+## Token and context cost: what the sources actually say
+
+This is the question behind the search query, so it gets its own section. We separate four kinds of evidence: what the vendors say about their own design, what we measured ourselves, what a neutral benchmark measured, and what other vendors claim.
+
+### What Microsoft says about its own MCP server
+
+The Playwright MCP README contains a section titled "Playwright MCP vs Playwright CLI". Its position, paraphrased closely: coding agents increasingly favor CLI workflows exposed as skills because CLI invocations avoid loading large tool schemas and verbose accessibility trees into the model context, so CLI plus skills suits high-throughput coding agents that balance browser work with large codebases. MCP, it says, remains relevant for specialized loops that need persistent state and rich introspection, such as exploratory automation, self-healing tests and long-running autonomous workflows where continuous browser context outweighs token cost concerns. That is a maintainer telling you not to use their MCP server for the exact use case in this post's title, unless you have a reason.
+
+### What we measured: tool-schema size
+
+We installed `@playwright/mcp@0.0.86`, `chrome-devtools-mcp@1.14.0` and `agent-browser@0.45.0` from npm into a scratch directory on November 29, 2026, started each as a stdio MCP server, and called `tools/list` (no browser pages were opened). The table shows the size of the returned tools array as compact JSON. The token column is characters divided by four, a rough heuristic, not a tokenizer count, so treat it as an order of magnitude.
+
+| Server and configuration | Tools listed | Tools array size (JSON chars) | Rough tokens (chars / 4) |
+| --- | --- | --- | --- |
+| Playwright MCP 0.0.86, defaults | 25 | 21,199 | about 5,300 |
+| Playwright MCP, all optional capability groups we enabled (`vision,pdf,devtools,network,storage,config`) | 67 | 43,455 | about 10,900 |
+| agent-browser 0.45.0 `mcp`, default `core` profile | 33 | 28,030 | about 7,000 |
+| agent-browser `mcp --tools all` | 161 | 93,039 | about 23,300 |
+| Chrome DevTools MCP 1.14.0, defaults | 33 | 33,210 | about 8,300 |
+| Chrome DevTools MCP `--slim` | 3 | 1,201 | about 300 |
+
+Three things stand out. First, agent-browser's own MCP mode is not lighter than Playwright MCP's default set (28,030 characters against 21,199), so the agent-browser advantage, if there is one, comes from the CLI-plus-skill route, not from its MCP server. Second, every server lets you shrink the footprint: Playwright MCP with fewer capability groups, agent-browser with a narrower `--tools` profile, Chrome DevTools MCP with `--slim`. Third, our Playwright figure (21,199 characters for 25 tools at 0.0.86) is higher than the 17.9k characters the Stagehand team reported for the same 25 tool definitions in its September 2026 post, so schema size drifts between releases. Re-measure on the version you install.
+
+For the CLI route, the schema cost is not zero but it is shifted: the agent pays for the shell tool it already carries, and the skill text loads only on demand. `agent-browser skills get core` printed 18,292 characters on our run (default output, without `--full`), which the agent reads once when it first needs the browser. The Stagehand team made a similar point about Playwright CLI: they put its skill file at 15.2k characters, loaded on first use, and said they had not yet run full tasks through the CLI.
+
+### What a neutral benchmark measured
+
+The WebdriverIO project publishes a browser-agent benchmark (repository `webdriverio/benchmark`, site `benchmark.webdriver.io`). It runs a fixed sample of tasks from Online-Mind2Web on live websites, with the same model, the same Claude Agent SDK harness and the same prompt for every tool, and a judge from a different model family (WebJudge with o4-mini). Its README states that the project builds two of the tools under test (`wdio-mcp` and `wdio-session`), which is why code, prompts, raw data and judgments are published. The README also says 100 tasks with one run each gives intervals about plus or minus 10 points wide, so close results are ties, and that blocked sites count as failures for every tool.
+
+The two published tables from the README, with versions as listed there. Tokens include cache reads and writes. Figures are medians per task except success.
+
+**Claude Sonnet 5, run of October 5, 2026 (50 tasks):**
+
+| Setup | Tokens per task | Cost per task | Success | Time per task | Tool calls per task |
+| --- | --- | --- | --- | --- | --- |
+| playwright-mcp (0.0.83, default) | 363k | $0.177 | 32% (16/50) | 74 s | 16 |
+| playwright-mcp-tuned (`--snapshot-mode none --codegen none`) | 284k | $0.165 | 36% (18/50) | 76 s | 14 |
+| stagehand (4.1.0 Claude Code facade) | 549k | $0.216 | 60% (30/50) | 105 s | 26 |
+| agent-browser (0.38.2, shell plus skill) | 1,116k | $0.355 | 48% (24/50) | 127 s | 32.5 |
+| playwright-cli (0.1.22, shell plus skill) | 680k | $0.259 | 40% (20/50) | 119 s | 26.5 |
+
+**DeepSeek V4.1 Flash, run of October 9, 2026 (100 tasks):**
+
+| Setup | Tokens per task | Cost per task | Success | Time per task | Tool calls per task |
+| --- | --- | --- | --- | --- | --- |
+| playwright-mcp | 652k | $0.028 | 48% (48/100) | 123 s | 28 |
+| playwright-mcp-tuned | 574k | $0.029 | 50% (50/100) | 106 s | 27.5 |
+| stagehand | 354k | $0.022 | 56% (56/100) | 91 s | 22 |
+| agent-browser | 735k | $0.036 | 50% (50/100) | 157 s | 36.5 |
+| playwright-cli | 641k | $0.029 | 57% (57/100) | 149 s | 33 |
+
+(The README's tables also list `wdio-mcp` and `wdio-session`; we omit them here to stay on the products in this post.)
+
+What this does and does not show:
+
+- In both runs agent-browser used the most total tokens per task of the setups we list, and made more tool calls. That cuts against the idea that a CLI with ref snapshots is automatically cheaper in a real agent loop. The benchmark's token counts include cache reads, so they measure total re-sent context across turns, which grows with the number of calls.
+- On success rate the differences among Playwright MCP, Playwright CLI and agent-browser are mostly inside the stated margin of error. The one gap that looks larger than noise in the 50-task Sonnet 5 run is Stagehand's 60% against Playwright MCP's 32%, and even that is one run of 50 tasks.
+- These runs used older versions (agent-browser 0.38.2, current is 0.45.0; Playwright MCP 0.0.83, current is 0.0.86). Both tools have shipped changes since, including agent-browser's `snapshot --delta`. The benchmark's own site was JavaScript-rendered when we fetched it, so our numbers come from the README, which cites them.
+
+### What other vendors and creators claim
+
+- **Stagehand (Browserbase), vendor-reported, September 29, 2026:** across 8 sites with 3 runs each using Claude Sonnet 5, Playwright MCP's default used a median 97k tokens per task at $0.051 and 75% success (18/24), a tuned configuration used 105k at 88% (21/24), and Stagehand's Claude Code facade used 32k at $0.026 and 100% (24/24). The post also says Playwright MCP's snapshots accumulate in history and that per-step input was 12.9k to 14.1k tokens for Playwright against 6.9k for Stagehand. Browserbase sells the product it is comparing, so read it as a vendor study. It is also a different harness and task set from the neutral benchmark above, and the two disagree on which setup is cheapest.
+- **Dejo (a competing browser MCP), post published November 13, 2026, runs dated October 22, 2026 with `@playwright/mcp` 0.0.80:** in 19 Claude Code tasks the first turn alone was about 39,700 tokens before any page content, snapshots had a median of 12,777 characters, and cost followed the number of model turns more than snapshot size. The author discloses the competing product. The point, which also fits the WebdriverIO numbers, is that each tool call is a turn that re-sends the conversation, so call count matters as much as payload size.
+- **Chris Tate (agent-browser maintainer), vendor-reported:** `snapshot --delta` "returns only what changed since the last snapshot, instead of the whole page", with a claim of "73x fewer tokens filling a form". The post shows a best-case demo, and replies on the thread point out typical pages will compress less.
+- **A YouTube Short** titled "Claude can now browse the web without using context" claims agent-browser "uses 93% less tokens than the Playwright MCP for the same job". The description gives no methodology and we could not verify it, and it sits awkwardly beside the benchmark above. We did not use it for any ranking.
+
+{% x id="2111930462176432333" /%}
+
+Putting it together: the CLI-plus-skill pattern removes the fixed schema tax and keeps stale pages out of history, which should help when the agent only needs the browser occasionally in a long coding session. It does not reduce the number of turns a task takes, and turns dominate cost in the published measurements. The savings are real for "check my app once" workflows and unproven for long multi-page browsing.
+
+## The 10 tools, one by one
+
+### 1. Vercel agent-browser (CLI and skill)
+
+{% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-browser-mcp-servers-and-skills-2026/logos/agent-browser.png" name="agent-browser" size=40 /%}
+
+**What it is.** A native Rust CLI from Vercel Labs that gives an agent a browser one command at a time. `snapshot` returns the page as compact text with a ref (`@e1`) per element; the agent acts on a ref, re-snapshots, and repeats. A background daemon holds the browser open and drives it over the Chrome DevTools Protocol. As of November 29, 2026 the repository has 54,615 stars, Apache-2.0 licence, latest release 0.45.0 (November 25, 2026), and 2,760,193 npm downloads in the week of November 22 to 28. Chris Tate said on February 11, 2026 that the project launched and open-sourced one month earlier and had crossed 500,000 weekly downloads.
+
+{% x id="2021602572864241672" /%}
+
+**Who it is for.** Developers whose coding agent has a shell and who want a small, scriptable browser layer for testing their own app, filling forms, scraping, or driving Electron apps.
+
+**Key features.**
+- Snapshot filters: `-i` (interactive only), `-c` (compact), `-d` (depth), `-s` (scope to a selector), `-u` (include link URLs). The docs recommend `-i`.
+- `snapshot --delta` returns only what changed since the last snapshot.
+- Semantic locators as an alternative to refs, for example `agent-browser find role button click --name "Submit"`.
+- A click fails instead of falsely succeeding when the target is hidden, disabled, off-screen or covered, for example by a consent banner.
+- `screenshot --annotate` overlays numbered labels that map to refs, for icons, canvas and layout checks.
+- Engines and providers: Chrome for Testing by default; attach with `--cdp` or `--auto-connect`; Lightpanda or Obscura via `--engine`; iOS Simulator; cloud providers Browserbase, Browserless, Browser Use, Kernel and AgentCore.
+- A skill system: `core`, `dogfood`, `derive-client`, `electron`, `slack`, `vercel-sandbox`, `vercel`, `webmcp-gen`, `modern-web-guidance` and `agentcore`.
+- Safety controls: `--allowed-domains`, `--content-boundaries`, `--action-policy` and `--confirm-actions`. The docs warn the allowlist is rejected with attach modes, saved profiles and some providers, and that WebSocket blocking is best effort.
+- `agent-browser mcp` for MCP clients, with a `core` profile by default and `--tools all` for full parity.
+
+**Pros.**
+- Skill is version-matched: the stub points at `skills get core`, so instructions follow the installed CLI.
+- Ref-based actions are compact and the failure messages for stale refs are explicit.
+- Strong security knobs for a free tool, including domain allowlists and action policy.
+- Works with any agent that can run a shell command, with documented skill support for Cursor, Claude Code and Codex.
+
+**Cons.**
+- In the neutral benchmark above it used the most tokens per task of the listed setups, with more tool calls.
+- Refs are invalidated by navigation or DOM replacement, so agents must re-snapshot (this is documented, and the tool errors rather than clicking the wrong thing).
+- One reviewer (Cole Medin, in the video above) reported it did not work well on native Windows and ran it in WSL. We did not test Windows.
+- Its MCP mode is not a lighter alternative to Playwright MCP, per our schema measurement.
+
+**Benefits for this use case.** The agent pays no schema tax until it loads the skill, the browser persists between commands, and the same CLI can later point at a cloud provider without changing the agent's instructions.
+
+**Pricing (as of November 29, 2026).** Free and open source. You pay only for any cloud browser provider you attach.
+
+**Free tier.** Everything is free.
+
+**Limits.** Daemon closes an idle headless browser after one hour by default; allowlist does not combine with attach modes or saved profiles.
+
+**Standout use case.** Telling a coding agent to start your dev server, open it, take a snapshot, click through the login flow and attach a screenshot to the pull request.
+
+**Skip it if** your client has no shell tool, or you need Firefox or WebKit coverage (Playwright MCP covers those).
+
+```bash
+npm install -g agent-browser
+agent-browser install
+agent-browser open example.com
+agent-browser snapshot -i      # - link "Learn more" [ref=e1]
+agent-browser click @e1
+agent-browser snapshot --delta # only what changed
+agent-browser close
+```
+
+### 2. Playwright MCP
+
+{% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-browser-mcp-servers-and-skills-2026/logos/playwright-mcp.png" name="Playwright MCP" size=40 /%}
+
+**What it is.** Microsoft's MCP server that lets an LLM drive a browser through Playwright's accessibility snapshots, with no vision model required. As of November 29, 2026: 40,296 stars, Apache-2.0, `@playwright/mcp` 0.0.86 (published November 18, 2026), 9,134,497 npm downloads for the week of November 22 to 28, Node.js 20 or newer. Its sibling `microsoft/playwright-cli` (15,540 stars, `@playwright/cli` 0.1.25, 1,649,991 weekly downloads) is the CLI-plus-skill version.
+
+**Who it is for.** Teams already on Playwright, anyone who needs cross-browser coverage, and agent loops that benefit from a persistent browser and rich introspection.
+
+**Key features.**
+- 25 core tools by default in our measurement; optional groups via `--caps` (vision, pdf, devtools, plus network, storage and config groups that the README lists as opt-in).
+- `browser_snapshot` with `depth`, `filename` (save to a file instead of returning inline) and `target`; `browser_find` to search the snapshot for text.
+- `--snapshot-mode full|none` (default `full`), `--codegen` for the code-generation language, `--image-responses`, `--headless` (headed by default), `--isolated`, `--storage-state`, `--user-data-dir`.
+- `--extension` to connect to a running Chrome or Edge with the Playwright Extension, plus `--browser` for Chrome, Firefox, WebKit or Edge.
+- `browser_run_code_unsafe` as an escape hatch, which the Stagehand study saw agents use to get past closed shadow DOM.
+
+**Pros.**
+- The broadest browser and client support in this list, with documented install paths for many clients.
+- The tuning flags are real and documented; you can cut snapshot spam.
+- Maintained by the Playwright team, with Playwright's wait and locator machinery behind each call.
+
+**Cons.**
+- Default config returns a full snapshot after actions, and history accumulates.
+- Its own README steers coding agents to the CLI for token efficiency.
+- A persistent profile supports only one browser instance at a time, so parallel clients conflict unless you pass `--isolated` or separate `--user-data-dir` values.
+
+**Benefits for this use case.** One config block works across clients, you keep Firefox and WebKit, and the extension mode lets the agent use your signed-in browser.
+
+**Pricing (as of November 29, 2026).** Free and open source.
+
+**Free tier.** Everything is free.
+
+**Limits.** Headed by default; one persistent profile per running instance.
+
+**Standout use case.** Long exploratory sessions where the agent needs to keep tabs, cookies and page state across many steps.
+
+**Skip it if** you run a coding agent with a shell and only need quick checks. Use Playwright CLI or agent-browser, as Microsoft itself suggests.
+
+```bash
+ # Lighter configuration: no automatic snapshot after every action
+claude mcp add playwright -- npx @playwright/mcp@latest --headless --snapshot-mode none --codegen none
+```
+
+### 3. Chrome DevTools MCP
+
+{% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-browser-mcp-servers-and-skills-2026/logos/chrome-devtools-mcp.png" name="Chrome DevTools MCP" size=40 /%}
+
+**What it is.** Google's Chrome DevTools for agents: an MCP server, a CLI and agent skills that let a coding agent control and inspect a live Chrome. It reached a stable 1.0 on May 19, 2026, per the Chrome team's announcement. As of November 29, 2026: 59,813 stars, Apache-2.0, `chrome-devtools-mcp` 1.14.0 (November 24, 2026), 2,941,333 weekly npm downloads. It drives Chrome through Puppeteer under the hood.
+
+**Who it is for.** Front-end developers debugging real pages: slow loads, failing requests, layout issues, memory leaks, accessibility.
+
+**Key features.**
+- Performance traces and insights (`performance_start_trace`, `performance_analyze_insight`), Lighthouse audits, heap snapshots, network and console inspection with source-mapped stack traces.
+- Emulation: resizing, geolocation, network and CPU throttling.
+- `--auto-connect` hand-over of your current browser session, per the 1.0 announcement.
+- Extension debugging and WebMCP debugging (WebMCP is an origin trial, and the Chrome 149 post says it is not enabled by default).
+- `--slim`, which exposes a reduced tool set. In our measurement, 3 tools and 1,201 characters.
+- Install paths: Claude Code plugin, Gemini CLI extension, bundled in Antigravity 2.0.
+
+**Pros.**
+- Capabilities no generic browser driver matches: traces, Lighthouse, heap snapshots.
+- Official, with a CLI that lets agents batch actions into scripts.
+- A slim mode that makes it one of the cheapest MCP servers to carry.
+
+**Cons.**
+- 33 tools by default in our measurement, about 8,300 estimated tokens of schema, the largest default set among the three servers we measured.
+- Officially supports Google Chrome and Chrome for Testing only.
+- Google collects usage statistics by default (opt out with `--no-usage-statistics`) and performance tools may send trace URLs to the CrUX API (opt out with `--no-performance-crux`). Collection is disabled if `CI` or `CHROME_DEVTOOLS_MCP_NO_USAGE_STATISTICS` is set.
+- The README warns it exposes browser content to the MCP client and advises against sharing sensitive information.
+
+**Benefits for this use case.** If the job is "why is my page slow" or "what is failing in the network panel", it answers questions generic drivers cannot.
+
+**Pricing (as of November 29, 2026).** Free and open source.
+
+**Free tier.** Everything is free.
+
+**Limits.** Chrome-centric; some tool groups need flags.
+
+**Standout use case.** Asking the agent to record a trace for a page, read the insights, make a fix and re-measure.
+
+**Skip it if** you need cross-browser automation or just want a lightweight way to click through a form.
+
+```json
+{
+  "mcpServers": {
+    "chrome-devtools": {
+      "command": "npx",
+      "args": ["-y", "chrome-devtools-mcp@latest", "--slim", "--no-usage-statistics", "--no-performance-crux"]
+    }
+  }
+}
+```
+
+### 4. Browserbase and Stagehand
+
+{% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-browser-mcp-servers-and-skills-2026/logos/browserbase-stagehand.png" name="Browserbase / Stagehand" size=40 /%}
+
+**What it is.** Browserbase runs cloud browsers; Stagehand is its open-source SDK that adds `act`, `extract` and `observe` primitives on top of Playwright-style control. Browserbase's pricing FAQ says Stagehand is created and maintained by Browserbase. As of November 29, 2026: Stagehand has 26,182 stars, MIT licence, `@browserbasehq/stagehand` 4.5.0 (November 27, 2026). The `browserbase/skills` repository has 3,761 stars and ships skills including `browser`, `functions`, `browser-trace`, `browser-to-api` and `autobrowse`.
+
+**Who it is for.** Teams that need browsers at scale, with CAPTCHA solving, proxies and session replay, and developers who want a coding-agent route (the Stagehand README says to install the `browse` CLI and skill with `npx skills add browserbase/stagehand --skill browse`; no LLM key or Browserbase account is needed for local use).
+
+**Key features.**
+- Stagehand v4 primitives plus a Claude Code facade with three tools (`run`, `snapshot`, `screenshot`); the neutral benchmark notes that facade was not yet on npm at the time.
+- Hybrid accessibility snapshots that, per the Stagehand team, include nested and cross-origin iframes and closed shadow DOM.
+- Browserbase Agents, announced as generally available on June 30, 2026: a managed browser agent created from a natural-language goal and run with one API call.
+- Hosted MCP server at `mcp.browserbase.com/mcp`. The self-hostable `browserbase/mcp-server-browserbase` repo (3,398 stars) is archived, and its README recommends the hosted version.
+
+**Pros.**
+- The strongest result among the setups in the 50-task Sonnet 5 benchmark run (60%), although a single run.
+- A real path from a local `browse` skill to managed cloud sessions.
+- Pricing page lists concrete limits per plan.
+
+**Cons.**
+- The best-known Stagehand token study is vendor-authored.
+- The cloud product is closed source and usage-metered beyond plan allowances.
+- The old self-hosted MCP server is archived, so check which Browserbase MCP you are installing.
+
+**Benefits for this use case.** The same agent instructions work locally for free and remotely when you need stealth, proxies or parallelism.
+
+**Pricing (as of November 29, 2026, from browserbase.com/pricing).**
+- Free: $0/mo, 3 concurrent browsers, 1 browser hour, 3 agent runs, 15 minute sessions.
+- Developer: $20/mo, 25 concurrent browsers, 100 browser hours then $0.12 per hour, captcha solving, 1 GB proxies then $12/GB.
+- Startup: $99/mo, 100 concurrent browsers, 500 browser hours then $0.10 per hour, 5 GB proxies then $10/GB.
+- Scale: custom, 250+ concurrent browsers.
+
+**Free tier.** Yes, with the limits above and 7-day data retention.
+
+**Limits.** Free sessions end at 15 minutes; large and X-large browsers cost more per hour on paid plans.
+
+**Standout use case.** Production data collection from sites without APIs, with session replay for debugging.
+
+**Skip it if** you only need a local browser for testing your own app. A local CLI is simpler.
+
+```bash
+npx skills add browserbase/stagehand --skill browse
+```
+
+### 5. browser-use
+
+{% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-browser-mcp-servers-and-skills-2026/logos/browser-use.png" name="browser-use" size=40 /%}
+
+**What it is.** The most-starred project in this list: 122,342 stars, MIT licence, as of November 29, 2026. It began as a Python agent library. Its 1.0 release (changelog dated November 27, 2026) replaces the engine: the agent now writes Python in a persistent REPL with browser helpers and raw CDP instead of choosing one action per step from a DOM dump. The changelog says the rewrite scores up to 33 points higher, costs 2.7 to 5.2 times less and runs 2 to 3 times faster on the same models. That is vendor-reported and we did not reproduce it.
+
+**Who it is for.** Python teams building browser agents, and coding-agent users who want an agent that can write arbitrary CDP code against their own Chrome.
+
+**Key features.**
+- Three paths in the README: the hosted agent, the CLI, and the open-source Python library.
+- `browser-use skill install` writes the skill to `~/.agents` and to each supported agent found: Claude, Codex, Copilot, Cursor, Gemini, OpenClaw and OpenCode (per the CLI docs).
+- `--cli-mcp` serves `browser_exec`, `browser_screenshot`, `browser_login` and `browser_feedback` tools, per the migration guide. The old `--mcp` tool set was removed.
+- Attaches to your Chrome when remote debugging is on, or starts its own Chromium.
+- Cloud browsers with stealth, proxies and CAPTCHA solving.
+
+**Pros.**
+- A tiny MCP surface (the exec-style tool), which keeps schema cost small.
+- Largest community by stars.
+- Pay-as-you-go cloud pricing with no subscription.
+
+**Cons.**
+- The 1.0 rewrite broke the old action API and the old MCP tool names; the README tells you to pin exact versions because "releases move fast".
+- Anonymized telemetry is on by default (disable with `ANONYMIZED_TELEMETRY=false` or `browser-use telemetry disable`).
+- Free-form Python execution means it needs the same permission discipline as shell access.
+
+**Benefits for this use case.** One exec tool replaces dozens of typed ones, and the agent can recover by writing code, which is the pattern coding agents are already good at.
+
+**Pricing (as of November 29, 2026, from browser-use.com/pricing).** No subscription. Browsers $0.06 per browser hour (projects created before November 13, 2026 05:30 UTC keep $0.02 per hour for US browsers). Home-IP proxy $5 per GB; direct or your own proxy $0.20 per GB; CAPTCHA solving included. Credits start at $5 and do not expire. Concurrency unlocks with total paid: 10 at start, 50 at $100, 250 at $1,000, 500 at $5,000, 1,000 at $25,000. Agent models are listed per million tokens, for example BU 4.0 Mini at $0.20 input and $1.00 output.
+
+**Free tier.** The library and CLI are free; a $1 signup credit is one-time.
+
+**Limits.** Concurrency tied to cumulative spend; cloud default browser in 1.0.
+
+**Standout use case.** A coding agent that needs to script a browser in code, reusing its own logged-in Chrome.
+
+**Skip it if** you want typed, individual click and type tools, or you cannot tolerate API churn.
+
+```bash
+uv tool install 'browser-use==1.0.9'
+browser-use skill install
+browser-use --doctor
+```
+
+### 6. Browser MCP
+
+{% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-browser-mcp-servers-and-skills-2026/logos/browser-mcp.png" name="Browser MCP" size=40 /%}
+
+**What it is.** An MCP server plus a Chrome extension that lets AI apps use your own Chrome profile in tabs of their own. The README says everything runs on your computer. As of November 29, 2026: 7,430 stars, Apache-2.0, `@browsermcp/mcp` 2.5.0 (November 12, 2026), last push November 12, 2026.
+
+**Who it is for.** Anyone who wants the agent to work inside already signed-in sites without exporting cookies or running a separate browser.
+
+**Key features.**
+- A daemon per user drives tabs with Playwright through a thin `chrome.debugger` relay extension that talks only to `127.0.0.1`.
+- Pairing: you click Allow once per computer after checking that a six-digit code matches the one the AI app shows.
+- The extension refuses incognito tabs unless you enable it, browser or extension pages, and anything while you have pressed Stop.
+
+**Pros.**
+- Real profile, real logins, nothing uploaded to a third-party browser cloud.
+- The pairing and Stop button are thoughtful guardrails for a tool with this much reach.
+- Free.
+
+**Cons.**
+- Requires installing a browser extension and keeping your desktop Chrome open.
+- Not meant for headless CI, servers or parallel sessions.
+- Fewer published benchmarks than Playwright MCP; we found none.
+
+**Benefits for this use case.** It removes the login problem, which is the most common reason agent browser tasks fail.
+
+**Pricing (as of November 29, 2026).** Free; we found no paid tier.
+
+**Free tier.** Everything is free.
+
+**Limits.** One user's Chrome; refuses internal pages.
+
+**Standout use case.** Letting a coding agent check an authenticated admin dashboard you are already logged into.
+
+**Skip it if** you want headless, repeatable runs on a server. Use a local CLI or a cloud browser.
+
+```json
+{
+  "mcpServers": {
+    "browsermcp": {
+      "command": "npx",
+      "args": ["@browsermcp/mcp@latest"]
+    }
+  }
+}
+```
+
+### 7. Puppeteer MCP (the archived reference server)
+
+{% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-browser-mcp-servers-and-skills-2026/logos/puppeteer-mcp.png" name="Puppeteer MCP" size=40 /%}
+
+**What it is.** The Puppeteer server from the original Model Context Protocol reference set. It now lives in `modelcontextprotocol/servers-archived`, whose README states the repository is archived and no longer maintained and that no security guarantees are provided for the archived servers. The npm package `@modelcontextprotocol/server-puppeteer` (version 2025.5.12) carries the deprecation message "Archived and unmaintained; no security guarantees." The archived repository's last push was May 28, 2025 and it has 307 stars as of November 29, 2026.
+
+**Who it is for.** Nobody starting fresh. It is listed because it still appears in older tutorials and config snippets.
+
+**Pros.**
+- Historically simple, useful as a teaching example for how an MCP browser server is shaped.
+- MIT licence, free.
+
+**Cons.**
+- Archived, deprecated on npm, no security guarantees.
+- No ongoing fixes for browser, Node or MCP protocol changes.
+
+**Benefits for this use case.** None beyond reading the code. If you want Puppeteer semantics, Chrome DevTools MCP drives Chrome through Puppeteer and is actively maintained.
+
+**Pricing (as of November 29, 2026).** Free.
+
+**Free tier.** Free.
+
+**Limits.** Unmaintained.
+
+**Standout use case.** Reference reading.
+
+**Skip it if** you are choosing a tool for real work. Replace it with Chrome DevTools MCP, Playwright MCP or one of the CLIs.
+
+### 8. Hyperbrowser
+
+{% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-browser-mcp-servers-and-skills-2026/logos/hyperbrowser.png" name="Hyperbrowser" size=40 /%}
+
+**What it is.** A cloud browser and web data platform with browser sessions, sandboxes, a fetch and search API, and agents (HyperAgent, Browser Use, computer-use models). Its MCP server (`hyperbrowserai/mcp`, 795 stars, MIT) provides tools to scrape, extract structured data and crawl pages, and access browser agents like OpenAI's CUA, Anthropic's Claude Computer Use and Browser Use.
+
+**Who it is for.** Teams that want scraping, crawling and agent runs from one pooled-credit account.
+
+**Key features.**
+- One credit pool across browsers, sandboxes, web data and agents (1,000 credits = $1).
+- Automatic CAPTCHA solving, stealth levels and residential proxies by plan.
+- Install via `npx hyperbrowser-mcp <API-KEY>` or an `mcp.json` entry.
+
+**Pros.**
+- Transparent unit rates on the pricing page.
+- A free plan with 5,000 credits, which the page says is enough for 50 browser hours or 5,000 fetched pages at base rates.
+
+**Cons.**
+- The MCP package looks stale: the npm package `hyperbrowser-mcp` shows version 1.0.25 last modified April 13, 2025, and the GitHub repo's last push was November 20, 2025. Check that its tools match the current API before relying on it.
+- Plan credits reset on renewal and do not carry over; bought credits expire after 12 months.
+- The Scale plan's price did not render on the pricing page when we fetched it, so we do not quote one.
+
+**Benefits for this use case.** An easy hosted fallback when a local browser gets blocked, and one API key for fetch, crawl and agent steps.
+
+**Pricing (as of November 29, 2026, from hyperbrowser.ai/pricing).** Free: $0 to start, 5,000 credits. Startup: $30 per month, 25 concurrent sessions, 30 days retention. Scale: price not shown in our fetch. Enterprise: custom, 1,000+ sessions. Usage: browser $0.10 per hour; proxy data $10 per GB; fetch $0.001 per page; search $0.005 per query; HyperAgent and Browser Use $0.02 per step.
+
+**Free tier.** Yes, 5,000 credits.
+
+**Limits.** Concurrency by plan; credits expire as described above.
+
+**Standout use case.** Crawling a handful of protected sites into markdown for an agent's context.
+
+**Skip it if** you want a maintained, first-party MCP server or a purely local workflow.
+
+```json
+{
+  "mcpServers": {
+    "hyperbrowser": {
+      "command": "npx",
+      "args": ["-y", "hyperbrowser-mcp"],
+      "env": { "HYPERBROWSER_API_KEY": "YOUR-API-KEY" }
+    }
+  }
+}
+```
+
+### 9. Steel
+
+{% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-browser-mcp-servers-and-skills-2026/logos/steel.png" name="Steel" size=40 /%}
+
+**What it is.** An open-source browser API for agents (`steel-dev/steel-browser`: 8,031 stars, Apache-2.0, last pushed November 28, 2026) with a hosted cloud, and a separate MCP server (`steel-dev/steel-mcp-server`, 3.0.0). The browser server manages sessions, pages and processes, and you can connect with Puppeteer, Playwright or Selenium.
+
+**Who it is for.** Teams that want to self-host the browser infrastructure, or rent it with the option to move in-house later.
+
+**Key features.**
+- Session management with cookies and local storage, proxy chains, extension loading, request logging and a UI to watch and replay sessions.
+- The MCP server's README says you can hand the browser to a person when a login or CAPTCHA needs one.
+- Claude Code install: `claude mcp add steel -e STEEL_API_KEY=your-steel-api-key -- npx -y github:steel-dev/steel-mcp-server`. The README says it is not published to npm and that `mcp.steel.dev` is not live yet.
+
+**Pros.**
+- Real self-hosting path with the same API as the cloud.
+- Clear pricing table with per-hour, proxy, CAPTCHA and scrape rates.
+- A $0 plan with $30 one-time credits and no credit card needed.
+
+**Cons.**
+- The MCP server is distributed from GitHub, not npm, and the first run builds from source (the README says about a minute).
+- Launch sessions cap at 15 minutes.
+- Stealth browser is Enterprise only per the pricing page.
+
+**Benefits for this use case.** You can start free in the cloud, and if usage or data rules change, run the open-source server yourself.
+
+**Pricing (as of November 29, 2026, from steel.dev/pricing).** Launch: $0 per month plus usage, $30 one-time credits, 10 concurrent sessions, 15 minute sessions, 60 requests per minute. Scale: $250 per month plus usage, $100 credits each month, 100 concurrent sessions, 1 hour sessions. Enterprise: custom, 1,000+ sessions, up to 24 hour sessions. Rates: browser hours $0.10 (Launch) or $0.08 (Scale); proxy bandwidth $10/GB or $6/GB; CAPTCHA solves $3 or $1 per 1,000.
+
+**Free tier.** Yes, the Launch plan.
+
+**Limits.** 7-day retention on Launch; 14 days on Scale.
+
+**Standout use case.** Running a private browser fleet for an internal agent with the option of renting burst capacity.
+
+**Skip it if** you only need a local browser for development testing.
+
+```bash
+claude mcp add steel -e STEEL_API_KEY=your-steel-api-key -- npx -y github:steel-dev/steel-mcp-server
+```
+
+### 10. Kernel
+
+{% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-browser-mcp-servers-and-skills-2026/logos/kernel.png" name="Kernel" size=40 /%}
+
+**What it is.** A cloud browser platform with a hosted, OAuth-protected remote MCP server at `https://mcp.onkernel.com/mcp` (repository `onkernel/kernel-mcp-server`, 40 stars, MIT). Its README lists tools to launch and control Chromium sessions, execute Playwright code, run persistent JavaScript browser REPL cells with Patchright, Playwright and raw CDP, and record MP4 replays.
+
+**Who it is for.** Teams that want managed browsers with idle-time billing and built-in auth handling, and an agent that can run Playwright code remotely.
+
+**Key features.**
+- Standby mode: usage charges stop while a browser is idle, and idle browsers in a pool incur no usage charges.
+- Managed Auth connections and vaults, included on all plans with no per-connection fees according to the pricing FAQ.
+- Browser pools, live view and replays; regional browsers at the same rates on the Start-Up plan.
+- Machine payments: an agent can buy one stealth, headful browser for 30 minutes for $0.50 without an account.
+
+**Pros.**
+- Pay-for-active-seconds billing is easy to reason about.
+- Managed stealth, live view and extended timeouts are on every plan, including free.
+- Remote MCP means no local install for clients that support it.
+
+**Cons.**
+- The MCP server repository is small and the useful part is the hosted service.
+- A browser pool counts toward your concurrency limit even when idle.
+- Proxy configuration and BYO proxies sit on higher plans.
+
+**Benefits for this use case.** An agent can get a stealth browser without managing a fleet, and you do not pay for idle waits.
+
+**Pricing (as of November 29, 2026, from kernel.sh/docs/info/pricing).** Developer: free plus usage, $5 credits per month. Hobbyist: $30 plus usage, $10 credits. Start-Up: $200 plus usage, $50 credits. Enterprise: custom. Usage rates per second: headless browser $0.0000166667 (about $0.06 per hour by our arithmetic), headful $0.0001333336 (about $0.48 per hour), headful with GPU $0.0008000016 (about $2.88 per hour). Included credits apply to usage only.
+
+**Free tier.** Yes, the Developer plan, with 1 day of replays and 3 managed auth connections.
+
+**Limits.** Concurrency limits by plan; Start-Up can add scaling packs of 25 browsers for $100 per month.
+
+**Standout use case.** Short-lived, stealth browser tasks triggered by an agent that otherwise sits idle.
+
+**Skip it if** you want a free, fully local setup or an OSS-only stack.
+
+```bash
+npx -y mcp-remote https://mcp.onkernel.com/mcp
+```
+
+{% figure src="https://browsermcp.io/og/index.png" alt="Browser MCP social card from browsermcp.io" caption="Browser MCP's site card. Source: Browser MCP (browsermcp.io)" /%}
+
+## Other alternatives worth considering
+
+The record for this topic names ten products, and we gave each a full section above. A few adjacent options came up repeatedly in our research and deserve a short mention.
+
+- **Playwright CLI** (`@playwright/cli`): Microsoft's own agent-browser analogue. In the neutral benchmark it performed about like agent-browser and slightly cheaper in tokens. Pick it if your team already lives in Playwright.
+- **WebdriverIO MCP and `wdio session`:** part of the benchmark and strong in cost, but the benchmark is maintained by the same project, so verify independently.
+- **agent-desktop:** from the same Vercel Labs author, introduced on October 31, 2026 as computer use for desktop apps via accessibility trees on macOS, Windows and Linux. Outside this post's browser scope, but relevant if your agent must drive native apps.
+
+{% x id="2116323148706771302" /%}
+- **Dev Browser** (SawyerHood): a catalog skill for persistent-page browser automation, with 53 installs in the agentskills catalog as of this writing.
+
+{% figure src="https://cdn.sanity.io/images/yd6zslid/production/150f4783739729cce34cd1a71ecbd63e0a4de5a9-1824x960.png?rect=0,4,1824,953&w=1200&h=627&fit=crop" alt="Browserbase site social card" caption="Browserbase's site card, used here to identify the vendor. Source: Browserbase (browserbase.com)" /%}
+
+## Pricing table (as of November 29, 2026)
+
+All numbers come from each vendor's pricing page fetched on this date. Local tools are free; only the cloud services below charge.
+
+| Service | Entry paid plan | Free plan | Browser time rate | Proxy rate | Notable limit |
+| --- | --- | --- | --- | --- | --- |
+| agent-browser, Playwright MCP, Chrome DevTools MCP, Browser MCP, Puppeteer MCP | None | Yes, fully free | n/a | n/a | You supply the browser and the model |
+| Browserbase | Developer $20/mo | $0: 3 concurrent, 1 browser hour, 15 min sessions | $0.12/hr (Developer), $0.10/hr (Startup) after included hours | $12/GB (Developer), $10/GB (Startup) | Startup $99/mo for 100 concurrent |
+| Browser Use Cloud | None (pay as you go) | $1 signup credit; library free | $0.06/hr (older US projects $0.02/hr) | $5/GB home IP, $0.20/GB direct | Concurrency unlocks by total paid |
+| Hyperbrowser | Startup $30/mo | 5,000 credits | $0.10/hr | $10/GB | Scale price not shown in our fetch |
+| Steel | Scale $250/mo plus usage | Launch $0 plus $30 one-time | $0.10/hr (Launch), $0.08/hr (Scale) | $10/GB (Launch), $6/GB (Scale) | 15 min sessions on Launch |
+| Kernel | Hobbyist $30/mo plus usage | Developer free plus usage, $5 credits | About $0.06/hr headless, about $0.48/hr headful (per-second rates on the pricing page) | Configurable proxies on Hobbyist and up | Pool counts toward concurrency |
+
+## Feature matrix
+
+"Partial" means the capability exists with caveats noted in the section for that tool.
+
+| Capability | agent-browser | Playwright MCP | Chrome DevTools MCP | Browserbase / Stagehand | browser-use | Browser MCP | Puppeteer MCP | Hyperbrowser | Steel | Kernel |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Skill or CLI route for coding agents | Yes | Partial (separate Playwright CLI) | Yes | Yes | Yes | No | No | No | No | No |
+| MCP server | Yes | Yes | Yes | Yes (hosted) | Yes (`--cli-mcp`) | Yes | Yes (archived) | Yes | Yes | Yes (remote) |
+| Ref-based accessibility snapshots | Yes | Yes | Yes | Yes (hybrid) | No (agent writes code) | Partial | No | No | No | No |
+| Firefox or WebKit | Partial (Firefox guide, iOS Simulator) | Yes | No | No | No | No | No | No | No | No |
+| Attach to your own Chrome | Yes (`--cdp`, `--auto-connect`) | Yes (`--extension`) | Yes (`--auto-connect`) | No | Yes | Yes | No | No | No | No |
+| Performance traces and Lighthouse | No | No | Yes | No | No | No | No | No | No | No |
+| Hosted cloud browsers | Via providers | No | No | Yes | Yes | No | No | Yes | Yes | Yes |
+| CAPTCHA solving | Via providers | No | No | Yes (paid plans) | Yes | No | No | Yes | Yes (paid) | Partial (stealth) |
+| Domain allowlist or action policy | Yes | Partial | No | No | Partial | Partial | No | No | No | No |
+| Telemetry on by default | Not found in docs | Not found in README | Yes (opt out) | Not checked | Yes (anonymized, opt out) | Not found | Not checked | Not checked | Not checked | Not checked |
+| Actively maintained (Nov 2026) | Yes | Yes | Yes | Yes | Yes | Yes | No | Partial | Yes | Yes |
+
+## Head-to-head: which to pick
+
+### agent-browser vs Playwright MCP
+
+Choose **agent-browser** if your agent has a shell, you mostly test your own app, and you want the browser to stay out of context until it is needed. Its snapshot filters and `--delta` mode are designed for small payloads, and its allowlist and policy flags are the best-documented guardrails in this list.
+
+Choose **Playwright MCP** if you need Firefox or WebKit, your client cannot run shell commands, or the loop is long and benefits from a server that holds state. Start it with `--snapshot-mode none` and use `browser_find` and depth-limited snapshots.
+
+Evidence summary: Microsoft recommends the CLI for coding agents; our schema measurement favors Playwright MCP's default set over agent-browser's MCP mode; the neutral benchmark shows agent-browser costing more tokens but similar success. No source shows agent-browser clearly cheaper or clearly better in a full agent loop.
+
+### Playwright MCP vs Chrome DevTools MCP
+
+Choose **Chrome DevTools MCP** when the goal is diagnosis: traces, Lighthouse, network, memory. Choose **Playwright MCP** when the goal is driving flows across browsers or writing tests. Both build on the accessibility tree and a snapshot-pick-act loop, and both can attach to your own browser. If context is tight, `--slim` makes Chrome DevTools MCP three tools.
+
+### agent-browser vs browser-use
+
+Choose **agent-browser** for a typed, command-per-action tool with documented safety flags. Choose **browser-use** if you want the agent to write Python against CDP in one exec tool, or you need cloud browsers priced by the hour with no subscription. Expect more version churn with browser-use and pin exact versions as its README insists.
+
+## Skills and MCP servers that work with these tools
+
+These are real entries in the agentskills.codes catalog (each page returned HTTP 200 when we checked on November 29, 2026). Install counts are the catalog's numbers on that date and are small, so judge by the skill's source and instructions, not by popularity.
+
+- [agent-browser](https://agentskills.codes/skills/agent-browser) (author vercel-labs, 30 installs): the catalog entry for the Vercel Labs skill itself. Start here for the CLI route.
+- [playwright-mcp](https://agentskills.codes/skills/playwright-mcp) (author sfc-gh-dflippo, 33 installs): a community skill for browser testing, scraping and UI validation with Playwright MCP. It is not Microsoft's, so read it before using.
+- [chrome-devtools](https://agentskills.codes/skills/chrome-devtools) (author mrgoonie, 41 installs): browser automation, debugging and performance analysis using Puppeteer CLI scripts. A community skill, not Google's Chrome DevTools MCP package.
+- [browser-automation](https://agentskills.codes/skills/browser-automation) (author browserbase, 39 installs): natural-language browser actions through CLI commands, from Browserbase.
+- [browser-use](https://agentskills.codes/skills/browser-use) (author browser-use, 64 installs): the browser-use skill for navigating sites, filling forms, screenshots and extraction.
+- [dev-browser](https://agentskills.codes/skills/dev-browser) (author SawyerHood, 53 installs): browser automation with persistent page state.
+- [playwright-browser-automation](https://agentskills.codes/skills/playwright-browser-automation) (29 installs): a Playwright skill that auto-detects dev servers and writes custom scripts, per its catalog description.
+
+Related reading on this site: our roundup of [the best MCP servers for developers](https://agentskills.codes/blog/best-mcp-servers-for-developers-2026) puts browser servers next to docs, database and Git servers, and [best Claude Code skills for developers](https://agentskills.codes/blog/best-claude-code-skills-for-developers-2026) covers the skills side. If you are budgeting context across several MCP servers, see [the best memory MCP servers for Claude Code](https://agentskills.codes/blog/best-memory-mcp-servers-for-claude-code-2026) and [Context7 and the best docs MCP servers](https://agentskills.codes/blog/context7-and-best-docs-mcp-servers-2026).
+
+{% figure src="https://raw.githubusercontent.com/browser-use/browser-use/main/static/readme/which-product-light.svg" alt="browser-use README diagram of its three product paths: hosted agent, CLI and open-source library" caption="browser-use's own diagram of its three paths. Source: browser-use README" /%}
+
+## Best for X: decision table
+
+| If you need | Pick | Why |
+| --- | --- | --- |
+| Quick UI checks inside a coding session with a shell | agent-browser or Playwright CLI | No schema tax, skill loads on demand |
+| MCP-only client (no shell tool) | Playwright MCP, tuned | Broadest client support, tuning flags |
+| Page performance, Lighthouse, memory leaks | Chrome DevTools MCP | Only option here with traces and heap snapshots |
+| Firefox or WebKit coverage | Playwright MCP | Documented browser choice |
+| Signed-in sites with your own profile | Browser MCP, or attach modes | Reuses your Chrome session |
+| Hosted browsers with replay and CAPTCHA solving | Browserbase, Browser Use Cloud, Steel or Kernel | Managed infrastructure |
+| Self-hostable browser API | Steel | Open source server with the same API as the cloud |
+| Pay only for active seconds | Kernel | Standby mode stops usage charges |
+| Agent that writes its own browser code | browser-use | Exec-style tool on raw CDP |
+
+## Common mistakes
+
+- **Installing an MCP server and a CLI skill for the same browser.** The agent may pick either, and you pay the schema cost of the MCP server anyway. Choose one route per project.
+- **Leaving Playwright MCP at its defaults in a long session.** Full snapshots after every action accumulate. Use `--snapshot-mode none`, `browser_find` and depth limits, or switch to a CLI.
+- **Trusting the "93% fewer tokens" style of claim.** In the neutral benchmark the tool with the leanest snapshots made more calls and used more total tokens. Measure your own task.
+- **Using the archived Puppeteer MCP server because an old tutorial does.** It is deprecated on npm. Swap it for a maintained server.
+- **Combining `--allowed-domains` with attach modes in agent-browser.** The docs say it is rejected with `--cdp`, `--auto-connect`, `--profile` and others.
+- **Forgetting telemetry defaults.** Chrome DevTools MCP and browser-use send usage statistics unless you opt out, so set the flags before pointing them at internal pages.
+- **Pointing an agent at pages with secrets.** Page content flows into the model's context. The agent-browser security docs call out prompt injection through page content, and recommend `--content-boundaries`.
+- **Pinning nothing.** All of these projects release weekly, and two of them (browser-use and Playwright MCP) are on pre-1.0 or fast-moving version lines. Pin versions in CI.
+
+## Setup checklist
+
+1. Decide whether your client can run shell commands. If yes, try a CLI plus skill first. If no, use an MCP server.
+2. Install one tool, load its skill or add its MCP entry, and run a three-step task: open your dev server, snapshot, click one thing.
+3. Check what loads into context. For MCP, run the server's `tools/list` (or look at your client's MCP panel) and count the tools. For a skill, check how large the skill text is.
+4. Turn on guardrails: domain allowlists, action policy, or the client's permission prompts for shell and MCP calls.
+5. Pin the version in your project docs (`agent-browser@0.45.0`, `@playwright/mcp@0.0.86`, and so on) and recheck monthly.
+6. For cloud browsers, set a spending cap before running anything unattended (Kernel documents organization and project caps).
+7. Opt out of telemetry where you need to (`--no-usage-statistics`, `ANONYMIZED_TELEMETRY=false`).
+
+## How we evaluated
+
+**Sources.** We read primary sources first: each project's GitHub README, the agent-browser docs (introduction, snapshots, skills, security, commands, changelog), the Playwright MCP and Playwright CLI READMEs, the Chrome DevTools MCP README and Chrome team blog posts, and each vendor's pricing page. For comparative numbers we used the WebdriverIO benchmark README, the Stagehand and Dejo blog posts (labeled vendor-authored), and the YouTube and X material linked in the sources list. GitHub star counts came from the GitHub API on November 29, 2026; npm versions, publish dates and weekly downloads from the npm registry and download API on the same date.
+
+**What we ran.** On November 29, 2026 we installed `agent-browser@0.45.0`, `@playwright/mcp@0.0.86` and `chrome-devtools-mcp@1.14.0` from npm in a scratch directory, started each as a stdio MCP server, requested `tools/list` with the configurations listed in the token section, and measured the JSON size of the results. We also ran `agent-browser --version` and `agent-browser skills get core` to measure the core skill output length. The script and raw output are saved with this post's working files.
+
+**What we did not run.** We did not open a browser page with any of these tools, did not run any agent task, did not reproduce any benchmark or vendor claim, did not test cloud services with live accounts, and did not test Windows. Qualitative statements about reliability come from the cited sources and are attributed. Rankings in the quick picks are our judgment from that evidence, and they could change when the benchmark is rerun on current versions.
+
+**Neutrality.** No affiliate links, no sponsorships. Several sources are vendors comparing themselves to Playwright MCP, and we label them.
+
+## FAQ
+
+### What is agent-browser and who makes it?
+
+agent-browser is a native Rust command-line browser for AI agents, published by Vercel Labs under the Apache-2.0 licence. It exposes commands such as `open`, `snapshot`, `click`, `fill` and `screenshot`, controls Chrome over the Chrome DevTools Protocol through a background daemon, and ships skills so coding agents know how to use it. Its lead maintainer is Chris Tate. As of November 29, 2026 the GitHub repository has 54,615 stars and the npm package is at 0.45.0.
+
+### Is agent-browser an MCP server or a skill?
+
+Primarily a CLI that is taught to agents through a skill. The skill installed by `npx skills add vercel-labs/agent-browser` is a thin stub that tells the agent to run `agent-browser skills get core`. There is also an MCP mode, `agent-browser mcp`, with a default `core` tool profile and `--tools all` for 161 tools in the version we measured. In our measurement the default MCP profile (33 tools, 28,030 characters) was heavier than Playwright MCP's default (25 tools, 21,199 characters), so the CLI-plus-skill route is where its design advantage lies.
+
+### Is agent-browser the same as Playwright?
+
+No. agent-browser is its own Rust CLI that talks to Chrome over CDP. One reviewer in the video we embedded said it uses Playwright under the hood, but the project's README describes a native Rust CLI that controls the browser over the Chrome DevTools Protocol, and we did not find Playwright named as a dependency in the documentation we read. Playwright MCP and Playwright CLI are Microsoft's tools. The two families use similar ideas (accessibility snapshot, refs, element actions) but are separate codebases.
+
+### Does agent-browser use fewer tokens than Playwright MCP?
+
+The evidence is mixed. The design removes the up-front tool schema cost, and Microsoft's own README says the CLI approach is more token-efficient for coding agents. But in the independent WebdriverIO benchmark, agent-browser used more total tokens per task than Playwright MCP on both Claude Sonnet 5 (1,116k against 363k) and DeepSeek V4.1 Flash (735k against 652k), with more tool calls per task, using agent-browser 0.38.2. Our own schema measurement favors Playwright MCP's default tool set over agent-browser's MCP mode. For single quick checks the CLI route likely costs less, but we found no neutral measurement proving it.
+
+### Which has the better success rate, agent-browser or Playwright MCP?
+
+In the benchmark's 50-task Claude Sonnet 5 run, agent-browser scored 48% (24/50) against 32% (16/50) for Playwright MCP default and 36% (18/50) for the tuned configuration. In the 100-task DeepSeek run, agent-browser scored 50% against 48% and 50%. The benchmark says intervals are about plus or minus 10 points with this many tasks, so treat the Sonnet gap as suggestive and the DeepSeek result as a tie. These were older versions of both tools.
+
+### How do I add Playwright MCP to Claude Code, Codex or Cursor?
+
+For Claude Code run `claude mcp add playwright npx @playwright/mcp@latest`. For Codex run `codex mcp add playwright npx "@playwright/mcp@latest"`. For Cursor and most other clients, add the standard `mcpServers` JSON block with `command: npx` and `args: ["@playwright/mcp@latest"]`. The Playwright MCP README lists install steps for many other clients.
+
+### Should I use Playwright CLI instead of Playwright MCP?
+
+If you use a coding agent with a shell and do not need a persistent, introspective loop, Microsoft's README says CLI plus skills is the better fit and describes MCP as better for specialized loops where continuous browser context outweighs token cost. Install with `npm install -g @playwright/cli@latest` and `playwright-cli install --skills`. If your client cannot run shell commands, stay with MCP.
+
+### How can I cut Playwright MCP's token usage?
+
+Per the README and the Stagehand study: use `--snapshot-mode none` so snapshots are not returned automatically after actions, pass `depth` or `filename` to `browser_snapshot`, use `browser_find` to retrieve only matching nodes, set `--codegen none`, and leave optional `--caps` groups off. In the vendor study the tuned configuration used slightly more total tokens but cached better, so measure on your task.
+
+### Is the Puppeteer MCP server still maintained?
+
+No. The reference implementation was moved to `modelcontextprotocol/servers-archived`, whose README says the repository is archived with no security guarantees, and the npm package `@modelcontextprotocol/server-puppeteer` is marked deprecated. For Puppeteer-based tooling today, Chrome DevTools MCP uses Puppeteer and is actively maintained.
+
+### Do Chrome DevTools MCP and browser-use collect telemetry?
+
+Yes, by default, according to their READMEs. Chrome DevTools MCP collects usage statistics such as tool success rates, latency and environment information (opt out with `--no-usage-statistics`, or set `CI` or `CHROME_DEVTOOLS_MCP_NO_USAGE_STATISTICS`), and performance tools may send trace URLs to the CrUX API (opt out with `--no-performance-crux`). browser-use collects anonymized telemetry (opt out with `ANONYMIZED_TELEMETRY=false`). We did not find a default telemetry statement in the Playwright MCP README or agent-browser docs we read.
+
+### Which browser tool is best for testing my own web app?
+
+For a coding agent with a shell, agent-browser or Playwright CLI. For performance and network debugging, Chrome DevTools MCP. For cross-browser checks, Playwright MCP. If the app sits behind login on your machine, attach to your own browser (Browser MCP, agent-browser `--auto-connect`, Playwright MCP `--extension`, or Chrome DevTools MCP `--auto-connect`).
+
+### Do I need a cloud browser like Browserbase, Steel or Kernel?
+
+Only if you need scale, stealth, proxies, replays or browsers that outlive your laptop. For testing your own app locally, a free local tool is enough. When you do need the cloud, compare the pricing table above: Browserbase and Hyperbrowser use plan tiers, Browser Use is pay as you go, Steel and Kernel bill usage on top of plans, and Kernel charges only for active browser seconds.
+
+### What does the agentskills.codes catalog have for browser automation?
+
+Several relevant skills, including the agent-browser skill from vercel-labs, a browser-use skill from the browser-use organization, Browserbase's `browser-automation` skill, and community skills for Playwright MCP and Chrome DevTools-style workflows. Links are in the skills section above.
+
+## Sources
+
+All sources were fetched on November 29, 2026 unless a different date is shown.
+
+- [vercel-labs/agent-browser README and docs](https://github.com/vercel-labs/agent-browser) and [agent-browser.dev](https://agent-browser.dev), including [snapshots](https://agent-browser.dev/snapshots), [skills](https://agent-browser.dev/skills), [commands](https://agent-browser.dev/commands) and [security](https://agent-browser.dev/security)
+- [microsoft/playwright-mcp README](https://github.com/microsoft/playwright-mcp) and [microsoft/playwright-cli README](https://github.com/microsoft/playwright-cli)
+- [ChromeDevTools/chrome-devtools-mcp README](https://github.com/ChromeDevTools/chrome-devtools-mcp) and [Chrome DevTools for agents 1.0 (May 19, 2026)](https://developer.chrome.com/blog/devtools-for-agents-v1)
+- [WebdriverIO browser agent benchmark README](https://github.com/webdriverio/benchmark) and [benchmark.webdriver.io](https://benchmark.webdriver.io) (runs of October 5 and October 9, 2026)
+- [Stagehand: Why Playwright MCP uses so many tokens (September 29, 2026)](https://www.stagehand.dev/blog/playwright-mcp-token-usage)
+- [Dejo: Why Playwright MCP uses so many tokens (November 13, 2026)](https://dejo.run/blog/why-playwright-mcp-uses-so-many-tokens), written by the maker of a competing product
+- [Browserbase pricing](https://www.browserbase.com/pricing), [Stagehand repository](https://github.com/browserbase/stagehand), [browserbase/skills](https://github.com/browserbase/skills), [archived mcp-server-browserbase](https://github.com/browserbase/mcp-server-browserbase), [Introducing Browserbase Agents (June 30, 2026)](https://www.browserbase.com/blog/introducing-browserbase-agents)
+- [browser-use repository](https://github.com/browser-use/browser-use), [browser-use pricing](https://browser-use.com/pricing), [browser-use changelog](https://browser-use.com/changelog), [browser-use CLI docs](https://docs.browser-use.com/open-source/browser-use-cli), [migration guide](https://docs.browser-use.com/open-source/migrating)
+- [BrowserMCP/mcp README](https://github.com/BrowserMCP/mcp) and [browsermcp.io](https://browsermcp.io)
+- [modelcontextprotocol/servers-archived](https://github.com/modelcontextprotocol/servers-archived) and the npm deprecation notice for `@modelcontextprotocol/server-puppeteer` (via `npm view`)
+- [Hyperbrowser pricing](https://www.hyperbrowser.ai/pricing) and [hyperbrowserai/mcp](https://github.com/hyperbrowserai/mcp)
+- [Steel pricing](https://steel.dev/pricing), [steel-dev/steel-browser](https://github.com/steel-dev/steel-browser) and [steel-dev/steel-mcp-server](https://github.com/steel-dev/steel-mcp-server)
+- [Kernel pricing](https://www.kernel.sh/docs/info/pricing) and [onkernel/kernel-mcp-server](https://github.com/onkernel/kernel-mcp-server)
+- npm registry and download API for `agent-browser`, `@playwright/mcp`, `@playwright/cli`, `chrome-devtools-mcp`, `@browsermcp/mcp`, `hyperbrowser-mcp` and `@browserbasehq/stagehand` (November 29, 2026); GitHub API star counts (November 29, 2026)
+- YouTube: [Your AI Coding Workflow NEEDS This New Agent Browser CLI (Cole Medin)](https://www.youtube.com/watch?v=7aEQnTsI6zs); [Claude Code Can Now Control Your Browser (Better Stack, January 13, 2026)](https://www.youtube.com/watch?v=P7JrP57AxR0); [Claude can now browse the web without using context](https://www.youtube.com/watch?v=u2ojNxlkoBE) (claim not verified)
+- X: [Chris Tate on snapshot --delta (October 18, 2026)](https://x.com/ctatedev/status/2111930462176432333), [agent-desktop launch (October 31, 2026)](https://x.com/ctatedev/status/2116323148706771302), [new agent-browser.dev (November 16, 2026)](https://x.com/ctatedev/status/2122476614286008392), [500,000 weekly downloads (February 11, 2026)](https://x.com/ctatedev/status/2021602572864241672)
+- agentskills.codes catalog: [agent-browser](https://agentskills.codes/skills/agent-browser), [playwright-mcp](https://agentskills.codes/skills/playwright-mcp), [chrome-devtools](https://agentskills.codes/skills/chrome-devtools), [browser-automation](https://agentskills.codes/skills/browser-automation), [browser-use](https://agentskills.codes/skills/browser-use), [dev-browser](https://agentskills.codes/skills/dev-browser), [playwright-browser-automation](https://agentskills.codes/skills/playwright-browser-automation)
