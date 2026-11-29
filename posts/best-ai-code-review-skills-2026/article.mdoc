@@ -1,0 +1,682 @@
+A code review skill is a folder with a SKILL.md that tells Claude Code, Codex or another agent how to review a diff: what to read first, what to flag, how to rank it and what format to answer in. The agentskills.codes catalog indexes 11,524 skills as of November 29, 2026. A plain search for "review" returns 1,022 of them and "code review" returns 117, and the install counts are tiny (the highest in our shortlist is 39). Popularity tells you almost nothing here, so the only way to choose is to read the files.
+
+We read the catalog page for 19 candidates and the upstream GitHub source for the 13 we shortlisted, kept ten, and ranked them on four things: how concrete the review procedure is, how recently the source changed, how portable it is across agents, and how it behaves when the diff is clean. **Differential Review** from Trail of Bits wins for security-sensitive changes. **Code Reviewer** from Gemini CLI is the best free general starter. **Requesting Code Review** from Superpowers is the best way to review your own agent's work, and **Dyad Swarm PR Review** is the most ambitious multi-agent option. This post is about skills only; for hosted review products such as CodeRabbit, see AgentPedia's separate [roundup of AI code review tools](https://agentpedia.codes/blog/best-ai-code-review-tools-2026).
+
+{% youtube id="HwbSWVg5Ln4" title="Automatic code reviews with OpenAI Codex" /%}
+
+*OpenAI's own video on automatic code reviews with Codex. We did not verify its publish date or check it claim by claim; the OpenAI docs linked in the sources are the authority for everything below.*
+
+## Short answer: which review skill to install first
+
+- **Best overall:** [Differential Review](https://agentskills.codes/skills/differential-review). Seven phases, a blast-radius step, a rationalizations table that blocks "it's a small PR" shortcuts, and a mandatory report file. Heavy, but the most rigorous procedure we found.
+- **Best free general starter:** [Code Reviewer](https://agentskills.codes/skills/code-reviewer). One 3 KB file, Apache-2.0, reviews either local changes or a remote PR. Edit one line (`npm run preflight`) for your own project.
+- **Best for reviewing your own agent's work:** [Requesting Code Review](https://agentskills.codes/skills/requesting-code-review). Dispatches a fresh reviewer subagent with a git SHA range and your requirements, not your session history.
+- **Best quick pre-PR pass:** [Find Bugs](https://agentskills.codes/skills/find-bugs). A five-phase, read-only bug and security check on the current branch with a pre-conclusion audit.
+- **Best multi-agent review:** [Dyad Swarm PR Review](https://agentskills.codes/skills/dyadswarm-pr-review). Three specialist reviewers debate, then post a verdict and inline comments to GitHub. Claude Code only.
+- **Best design to copy:** [PyTorch PR Review](https://agentskills.codes/skills/pr-review). Fan-out reviewers, dedupe, fact-check, "only report problems". The catalog copy is a stub, so install it from GitHub.
+- **Best open source:** every pick is public on GitHub. MIT: Requesting Code Review, Find Bugs, Code Review Excellence, Multi-Reviewer Patterns. Apache-2.0: Code Reviewer. CC-BY-SA-4.0: Differential Review. Details in the license column below.
+- **Best free option:** all ten skills cost $0. The only cost is the model usage on your Claude, ChatGPT or API plan.
+- **Biggest trap:** the catalog's hosted zip contains only `SKILL.md`. Six of the ten need extra files from their upstream folder (references, templates, shared rules) that the zip leaves out, so a zip install leaves them half working. See the install section.
+
+## Start with the built-in review commands
+
+Before you install anything, know what your agent already does. We read the Claude Code command reference, the Claude Code Code Review page, the Codex slash-commands page, the Codex CLI reference and the Codex GitHub review page on November 29, 2026.
+
+| Command | Client | What the docs say it does |
+| :-- | :-- | :-- |
+| `/code-review` | Claude Code | Checks the current diff for correctness bugs, can apply findings with `--fix`, and takes a PR number (for example `/code-review high 1234`). `/review` is an alias. |
+| `/code-review ultra` | Claude Code | Runs a multi-agent review in the cloud. |
+| `/security-review` | Claude Code | Analyzes the changes on your branch against origin's default branch for injection, auth issues and data exposure. Needs an origin remote. |
+| `/simplify [target]` | Claude Code | A bundled skill: four review agents in parallel look at reuse, simplification, efficiency and abstraction level, then apply fixes. |
+| Code Review (managed) | Claude, GitHub | Reviews each pull request with several agents plus a verification step. Team and Enterprise plans, GitHub repositories only. Tuned with `REVIEW.md` and `CLAUDE.md`. |
+| `/review` | Codex CLI | "Ask Codex to review your working tree." |
+| `codex review` | Codex CLI | Non-interactive review of uncommitted changes (`--uncommitted`), a base branch diff (`--base`), a commit (`--commit`), or custom instructions. |
+| `@codex review` | Codex, GitHub | Posts a standard GitHub review on a PR. Flags only P0 and P1 issues, follows `AGENTS.md` review rules. `@codex security review` is a research preview. |
+
+{% figure src="https://claude.com/resources/articles/code-review-is-now-generally-available/opengraph-image/og" alt="Social card for Anthropic's Code Review is now generally available article" caption="Anthropic's announcement of Code Review general availability. Source: Anthropic" /%}
+
+The ClaudeDevs account announced on October 15, 2026 that Code Review is generally available for Team and Enterprise plans, with Quick, Standard and Deep levels per repository. Anthropic reports most reviews now finish in 6 to 10 minutes, down from about 20 during the preview (vendor-reported). Its docs add a caveat worth repeating: a review with no findings does not mean the code is error-free or secure.
+
+{% x id="2110866210573386065" /%}
+
+{% x id="2111158313463525518" /%}
+
+The second post is from Boris Cherny (@bcherny) and is a personal endorsement, not a measurement. The Claude docs also list "your own reviewer, as a subagent or skill" as one of the supported ways to get a review. That is the gap the skills below fill.
+
+On the Codex side, OpenAI's custom rules post says repository rules in `AGENTS.md` made Code Review recover 98% of required custom findings in its test suite, against 58.3% for the baseline control (vendor-reported, OpenAI's own eval, not independently reproduced).
+
+{% x id="2079627776722981348" /%}
+
+{% figure src="https://learn.chatgpt.com/og/docs/third-party/github.png" alt="Social card for OpenAI's Review GitHub pull requests with Codex documentation" caption="OpenAI's documentation for Codex code review on GitHub pull requests. Source: OpenAI" /%}
+
+So where do skills fit? The built-ins give you a generic reviewer. A skill lets you swap in a specific procedure (Trail of Bits' blast-radius analysis), your team's standards (Metabase's TypeScript rules), or a workflow (a fresh subagent after every task). A third-party walkthrough of the Codex terminal command is below if you want to see `/review` in motion.
+
+{% youtube id="0sbKPKtin6E" title="OpenAI Codex CLI Course #12: /review" /%}
+
+*A third-party lesson from the Standarity channel on Codex `/review`. We did not check its publish date or fact-check it; the Codex CLI docs are the authority.*
+
+## Master comparison table
+
+Installs and views come from the agentskills.codes API on November 29, 2026. Last commit is the most recent commit touching the skill's folder in its upstream repository, read with the GitHub API the same day. All ten skills are free to install.
+
+| Skill | Author | Catalog installs | Price and free tier | Open source | License (GitHub API) | Last folder commit | Key limit | Standout |
+| :-- | :-- | --: | :-- | :-- | :-- | :-- | :-- | :-- |
+| {% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-ai-code-review-skills-2026/logos/differential-review.png" name="Differential Review" size=24 /%} Differential Review | Trail of Bits | 31 | Free, no paid tier | Yes | CC-BY-SA-4.0 | Sep 16, 2026 | Heavy, slow, wants a report file | Blast radius plus adversarial modeling |
+| {% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-ai-code-review-skills-2026/logos/requesting-code-review.png" name="Requesting Code Review" size=24 /%} Requesting Code Review | obra (Superpowers) | 5 | Free, no paid tier | Yes | MIT | Oct 10, 2026 | Needs subagent support, reviews a SHA range | Fresh-context reviewer template |
+| {% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-ai-code-review-skills-2026/logos/code-reviewer.png" name="Code Reviewer" size=24 /%} Code Reviewer | Google Gemini CLI | 24 | Free, no paid tier | Yes | Apache-2.0 | Jan 21, 2026 | Hard-codes `npm run preflight` | Local changes or remote PR in one flow |
+| {% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-ai-code-review-skills-2026/logos/find-bugs.png" name="Find Bugs" size=24 /%} Find Bugs | davila7 templates | 5 | Free, no paid tier | Yes | MIT | Jan 6, 2026 | Hard-codes `master` as base branch | Pre-conclusion audit, read-only |
+| {% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-ai-code-review-skills-2026/logos/dyad-swarm-pr-review.png" name="Dyad Swarm PR Review" size=24 /%} Dyad Swarm PR Review | Dyad | 4 | Free, no paid tier | Yes | NOASSERTION | Feb 11, 2026 | Claude Code agent teams only | Three reviewers debate, then post to GitHub |
+| {% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-ai-code-review-skills-2026/logos/pytorch-pr-review.png" name="PyTorch PR Review" size=24 /%} PyTorch PR Review | PyTorch | 6 | Free, no paid tier | Yes | NOASSERTION | Nov 20, 2026 | Catalog copy is a stub, PyTorch-specific rules | Fan-out, dedupe, fact-check pipeline |
+| {% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-ai-code-review-skills-2026/logos/code-review-excellence.png" name="Code Review Excellence" size=24 /%} Code Review Excellence | wshobson | 19 | Free, no paid tier | Yes | MIT | Oct 15, 2026 | Handbook, few hard commands | Feedback tone and process templates |
+| {% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-ai-code-review-skills-2026/logos/multi-reviewer-patterns.png" name="Multi-Reviewer Patterns" size=24 /%} Multi-Reviewer Patterns | wshobson | 1 | Free, no paid tier | Yes | MIT | Feb 5, 2026 | Coordinates reviewers, does not spawn them | Dedupe and severity calibration rules |
+| {% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-ai-code-review-skills-2026/logos/typescript-review.png" name="TypeScript Review" size=24 /%} TypeScript Review | Metabase | 39 | Free, no paid tier | Yes | NOASSERTION | Oct 27, 2026 | Depends on Metabase's own rules | "Blind spots" checklist pattern |
+| {% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-ai-code-review-skills-2026/logos/security-best-practices.png" name="Security Best Practices" size=24 /%} Security Best Practices | OpenAI | 7 | Free, no paid tier | Yes | none reported, LICENSE.txt in folder | Feb 2, 2026 | Ten Go, JavaScript and Python reference files | Stack-specific security guidance and report |
+
+"NOASSERTION" means the GitHub API could not map the repository to a single SPDX license. It does not mean "no license"; read the repo's LICENSE files before you copy anything into your own project.
+
+## 1. Differential Review (Trail of Bits)
+
+{% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-ai-code-review-skills-2026/logos/differential-review.png" name="Differential Review" size=40 /%}
+
+**What it is.** A security-focused review procedure for pull requests, commits and diffs, published by Trail of Bits in `trailofbits/skills` (8,487 GitHub stars as of November 29, 2026). The plugin README credits Omar Inuwa as author. [Catalog page](https://agentskills.codes/skills/differential-review), 31 installs, 15 views, category Security.
+
+**Who it is for.** Teams that merge changes to auth, crypto, payments, permissions or anything where a regression is expensive. Also anyone reviewing agent-written code on a high-risk path.
+
+**How it works.** The SKILL.md describes a pipeline: pre-analysis, then Phase 0 triage, Phase 1 code analysis, Phase 2 test coverage, Phase 3 blast radius, Phase 4 deep context, Phase 5 adversarial modeling, Phase 6 report. It scales the strategy by codebase size (under 20 files is DEEP, 20 to 200 is FOCUSED, over 200 is SURGICAL) and classifies each file by risk (HIGH for auth, crypto, external calls, value transfer and removed validation; LOW for comments, tests, UI and logging). It insists on `git blame` for removed security code and on concrete attack scenarios with line numbers and commits.
+
+The most useful part is a rationalizations table. "Small PR, quick review" is answered with "Heartbleed was 2 lines: classify by RISK, not size." "Just a refactor, no security impact" becomes "Analyze as HIGH until proven LOW." That table is the skill's way of stopping the agent from skipping steps, and it works as a pattern you can copy into your own skills.
+
+**Pros**
+- The most evidence-driven procedure in this list: every finding must cite git history, line numbers and an attack scenario.
+- Targets a regression class that generic reviewers skip: removed security code, which it checks with `git blame`.
+- The folder ships four reference files (`methodology.md` 6,738 bytes, `adversarial.md` 5,062, `patterns.md` 6,999, `reporting.md` 7,006), and Phase 5 can hand off to an optional `differential-review:adversarial-modeler` agent, so the SKILL.md stays short and loads details on demand.
+- Honest by design: it tells the agent to state coverage limits and confidence rather than claim a full review.
+
+**Cons**
+- Slow. The skill's own examples estimate about 30 minutes for a five-file PR, 3 to 4 hours for an 80-file change and 6 to 8 hours for a 450-file rewrite. Those are the skill's figures, not our measurements.
+- It always writes a markdown report file. That is right for audits and noisy for a daily PR.
+- Explicitly not for greenfield code, documentation-only changes or formatting.
+- CC-BY-SA-4.0 is a share-alike license; read it before copying text into a product.
+
+**Benefits for your workflow.** Use it as the second pass on risky changes, after a fast general reviewer. It fits the `/security-review` gap: the built-in command scans a branch diff for injection, auth and data exposure, while this skill adds blast radius and history.
+
+**Pricing, as of November 29, 2026.** $0 to install. You pay for model usage on your Claude or ChatGPT plan, or API billing. **Free tier:** the skill is free, and whether your plan includes enough usage for a deep review depends on your plan limits. **Standout use case:** auth rewrite or dependency-upgrade PRs where a missing check is the risk.
+
+**Skip it if** your changes are mostly UI and content, or you want a three-minute review before every commit.
+
+```bash
+  # The catalog zip contains only SKILL.md (7,337 bytes). The four reference files are not in it.
+  # Install the whole folder from GitHub instead (we tested this sparse checkout):
+git clone --depth 1 --filter=blob:none --sparse https://github.com/trailofbits/skills.git ~/src/tob-skills
+cd ~/src/tob-skills && git sparse-checkout set plugins/differential-review/skills/differential-review
+cp -r plugins/differential-review/skills/differential-review ~/.claude/skills/
+  # Claude Code plugin route from the README:
+  # /plugin install trailofbits/skills/plugins/differential-review
+```
+
+{% x id="2099819318028452343" /%}
+
+That post from Trail of Bits (September 15, 2026) announces two newer skills, `post-patch-validation` and `review-walkthrough`, in the same repository. We searched the catalog for both on November 29 and found no entries, so they are not ranked here.
+
+{% figure src="https://opengraph.githubassets.com/1/trailofbits/skills" alt="GitHub social card for the trailofbits/skills repository" caption="The trailofbits/skills repository, home of Differential Review. Source: GitHub" /%}
+
+## 2. Requesting Code Review (Superpowers)
+
+{% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-ai-code-review-skills-2026/logos/requesting-code-review.png" name="Requesting Code Review" size=40 /%}
+
+**What it is.** A skill from the Superpowers collection (`obra/superpowers`, 329,729 GitHub stars as of November 29, 2026, MIT) that dispatches a code reviewer subagent. [Catalog page](https://agentskills.codes/skills/requesting-code-review), 5 installs. The folder's last commit was the v7.0.0 release on October 10, 2026.
+
+**Who it is for.** Anyone running an agent through multi-task plans who wants a second opinion after each task, before the mistakes compound.
+
+**How it works.** You get two git SHAs (`BASE_SHA` and `HEAD_SHA`), then dispatch a `general-purpose` subagent using the template in `code-reviewer.md` (6,449 bytes), filling `{DESCRIPTION}`, `{PLAN_OR_REQUIREMENTS}`, `{BASE_SHA}` and `{HEAD_SHA}`. The reviewer gets the work product and the requirements, never your session history. Findings come back as Critical, Important and Minor. The core principle in the file is "Review early, review often."
+
+The template has a few design choices worth stealing:
+- **"The spec is a vision document."** For behavior the spec does not mention, the reviewer judges by what a reasonable user would expect; a spec's silence is not permission.
+- **"Declined to judge."** Before its verdict the reviewer lists every behavior it set aside as out of scope, one line each with a reason, so nothing is dropped silently.
+- **Read-only.** The reviewer must not change the working tree, index or branch state.
+- **No sub-subagents.** The reviewer does the whole review itself.
+
+**Pros**
+- Cheap to understand: a 3 KB SKILL.md plus one template.
+- Keeps the coordinating agent's context clean, because the diff and the evaluation live in the reviewer's context and only findings return.
+- It tells the agent to push back, with reasoning and tests, when the reviewer is wrong.
+
+**Cons**
+- It reviews a SHA range against a plan, so it works best if you already write plans or task descriptions.
+- It needs a client that can dispatch subagents; the wording ("general-purpose subagent") is Claude Code vocabulary.
+- No security checklist of its own.
+
+**Benefits.** Closes the loop on agent-written code. Pair it with a stricter skill such as Differential Review for risky tasks.
+
+**Pricing, as of November 29, 2026.** $0, MIT. Each review is an extra subagent run, so it adds token usage on your plan. **Free tier:** n/a (free skill). **Standout use case:** a review after every task in a long agent-driven build.
+
+**Skip it if** you review by hand, or your client cannot spawn subagents.
+
+```bash
+git clone --depth 1 --filter=blob:none --sparse https://github.com/obra/superpowers.git ~/src/superpowers
+cd ~/src/superpowers && git sparse-checkout set skills/requesting-code-review
+cp -r skills/requesting-code-review ~/.claude/skills/
+```
+
+{% figure src="https://opengraph.githubassets.com/1/obra/superpowers" alt="GitHub social card for the obra/superpowers repository" caption="The obra/superpowers repository that contains Requesting Code Review. Source: GitHub" /%}
+
+## 3. Code Reviewer (Gemini CLI)
+
+{% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-ai-code-review-skills-2026/logos/code-reviewer.png" name="Code Reviewer" size=40 /%}
+
+**What it is.** The review skill bundled in the Gemini CLI repository (`google-gemini/gemini-cli`, 109,369 stars, Apache-2.0, as of November 29, 2026). [Catalog page](https://agentskills.codes/skills/code-reviewer), 24 installs, 62 views. The folder's last commit is "feat(skills): add code-reviewer skill (#17187)" on January 21, 2026. It also appears in our [best Codex skills](https://agentskills.codes/blog/best-codex-skills-2026) roundup.
+
+**Who it is for.** Anyone who wants a competent default reviewer for both local changes and remote PRs, and is willing to edit one line.
+
+**How it works.** Step one decides the target: a PR number or URL (remote) or "review my changes" (staged and unstaged local changes). For a remote PR it runs `gh pr checkout <PR_NUMBER>`, then the project's `npm run preflight`, then reads the PR description and comments. For local changes it reads `git status`, `git diff` and `git diff --staged`. It then analyzes seven pillars: correctness, maintainability, readability, efficiency, security, edge cases and error handling, and testability. Output is a summary, findings grouped as Critical, Improvements and Nitpicks, and a conclusion of Approved or Request Changes. It ends by asking whether to switch back to the default branch.
+
+**Pros**
+- One self-contained file (3,183 bytes upstream), so the catalog zip installs cleanly.
+- Handles both local diff and remote PR in one flow.
+- Sets a tone rule: constructive, explains why, acknowledges the specific value of an approved contribution.
+- Asks before running preflight on local changes and before switching branches back.
+
+**Cons**
+- `npm run preflight` is Gemini CLI's own script. In another project, replace it with your test and lint command or the skill will fail at the preflight step.
+- `gh pr checkout` changes your working tree. Commit or stash first.
+- Seven pillars, one pass: security is one line item, not a procedure.
+
+**Benefits.** The fastest way to get a structured, severity-ranked review into Claude Code, Codex or Gemini CLI with almost no setup.
+
+**Pricing, as of November 29, 2026.** $0, Apache-2.0. **Free tier:** n/a (free skill). **Standout use case:** "Review PR #123" on a repo with a standard verification command.
+
+**Skip it if** your project has no single preflight command and you do not want to edit the skill.
+
+```bash
+curl -L https://agentskills.codes/api/skills/download/527 -o skill.zip \
+  && unzip skill.zip -d ~/.claude/skills/code-reviewer
+  # Then edit the "npm run preflight" lines to your own verification command.
+```
+
+## 4. Find Bugs
+
+{% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-ai-code-review-skills-2026/logos/find-bugs.png" name="Find Bugs" size=40 /%}
+
+**What it is.** A read-only bug and security review for the changes on your current branch. It lives in `davila7/claude-code-templates` (34,275 stars, MIT, as of November 29, 2026) under a `sentry` folder next to five other skills (`code-review`, `commit`, `create-pr`, `deslop`, `iterate-pr`). The folder's last commit is "feat: Add 6 Sentry engineering skills (#253)" on January 6, 2026. We did not verify who wrote the skill beyond that commit message. [Catalog page](https://agentskills.codes/skills/find-bugs), 5 installs, 29 views.
+
+**Who it is for.** Developers who want a thorough pre-PR pass that proves it read every changed line.
+
+**How it works.** Five phases. Phase 1 gets the full diff (`git diff master...HEAD`) and keeps reading files until every changed line is seen. Phase 2 maps the attack surface: user inputs, database queries, auth checks, session operations, external calls, crypto. Phase 3 is a security checklist to apply to every file (injection, XSS, authentication, IDOR, CSRF, race conditions, session handling, cryptography, information disclosure, DoS, business logic). Phase 4 verifies each candidate against the surrounding code and tests. Phase 5 is a mandatory pre-conclusion audit that lists every file reviewed, every checklist item and every area it could not verify.
+
+Output is prioritized: security vulnerabilities, then bugs, then code quality, skipping style. Each issue has File:Line, severity, problem, evidence, fix and references. The file ends with two good rules: "If you find nothing significant, say so" and "Do not make changes, just report findings."
+
+**Pros**
+- The pre-conclusion audit is the best anti-hallucination device in the list: the agent has to list what it did not verify.
+- Explicit instruction not to invent issues on clean diffs.
+- Single file, installs from the catalog zip.
+- Read-only by design.
+
+**Cons**
+- `git diff master...HEAD` is hard-coded. If your default branch is `main`, edit it or tell the agent.
+- A full checklist for every file makes it slow on large branches.
+- No remote-PR mode and no GitHub posting.
+
+**Benefits.** Gets you most of a security review for free before a human sees the PR.
+
+**Pricing, as of November 29, 2026.** $0, MIT. **Free tier:** n/a (free skill). **Standout use case:** feature branch touching request handlers or database code.
+
+**Skip it if** you want style feedback; it skips that on purpose.
+
+```bash
+curl -L https://agentskills.codes/api/skills/download/1429 -o skill.zip \
+  && unzip skill.zip -d ~/.claude/skills/find-bugs
+sed -i 's/master\.\.\.HEAD/main...HEAD/' ~/.claude/skills/find-bugs/SKILL.md   # if your default branch is main
+```
+
+## 5. Dyad Swarm PR Review
+
+{% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-ai-code-review-skills-2026/logos/dyad-swarm-pr-review.png" name="Dyad Swarm PR Review" size=40 /%}
+
+**What it is.** A team-based PR review from the Dyad project (`dyad-sh/dyad`, 22,486 stars as of November 29, 2026). Upstream the folder is `.claude/skills/swarm-pr-review`; the catalog slug is `dyadswarm-pr-review`. [Catalog page](https://agentskills.codes/skills/dyadswarm-pr-review), 4 installs, 31 views. The folder's last commit is "Switch CI PR review to swarm-pr-review and fix /tmp file access (#2623)" on February 11, 2026, which tells you it runs in Dyad's CI.
+
+**Who it is for.** Maintainers who want a review that behaves like three colleagues arguing, and who use Claude Code's agent team feature.
+
+**How it works.** It creates a team of three specialists: `correctness-reviewer` (bugs, edge cases, control flow, security, error handling), `code-health-reviewer` (dead code, duplication, complexity, abstractions) and `ux-reviewer` (consistency, accessibility, error states). Each gets the full PR diff inline plus existing comments to avoid duplicates, and sends structured findings back to the lead. The lead then shares findings so reviewers can endorse, challenge or add context. Consensus findings become a summary comment and inline comments for HIGH and MEDIUM issues, with a three-level merge verdict: YES (ready to merge), NOT SURE (medium issues that should probably be addressed) or NO (high-severity issues, do not merge). A finding is confirmed when a second reviewer endorses it or nobody challenges it, and dropped when two reviewers challenge it with valid reasoning. An unusual rule from CI use: save diffs to the working directory, never `/tmp`, because CI only exposes the repo folder.
+
+**Pros**
+- The debate step is a real filter for false positives: reviewers must endorse or challenge each other's findings.
+- Produces something you can act on directly: a verdict plus inline comments.
+- Reads existing PR comments first so it does not repeat people.
+- Three role files in `references/` (`code-health-reviewer.md`, `correctness-reviewer.md`, `ux-reviewer.md`) are easy to rewrite for your own roles.
+
+**Cons**
+- Tied to Claude Code's team tools (`TeamCreate`, `Task`, `SendMessage`). Other clients will not run it as written.
+- Three teammates plus discussion costs more tokens than a single pass. We did not measure how much.
+- It posts to GitHub. Run it on a test PR first.
+- The catalog zip is only the 10.7 KB SKILL.md; the role files are missing.
+
+**Benefits.** Best fit when your problem is false positives and review fatigue, not coverage.
+
+**Pricing, as of November 29, 2026.** $0 skill, license reported as NOASSERTION by the GitHub API. Claude Code needs a paid Claude plan: Claude's pricing page lists Claude Code from Pro ($17 per month with annual billing, $20 billed monthly), with Max at $100 and Ultra at $200, and no Claude Code on Free. **Free tier:** the skill is free; Claude Code is not on the free plan. **Standout use case:** CI review of open-source PRs.
+
+**Skip it if** you are on Codex, Cursor or Gemini CLI, or you want local-only output.
+
+```bash
+git clone --depth 1 --filter=blob:none --sparse https://github.com/dyad-sh/dyad.git ~/src/dyad
+cd ~/src/dyad && git sparse-checkout set .claude/skills/swarm-pr-review
+cp -r .claude/skills/swarm-pr-review ~/.claude/skills/
+```
+
+## 6. PyTorch PR Review
+
+{% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-ai-code-review-skills-2026/logos/pytorch-pr-review.png" name="PyTorch PR Review" size=40 /%}
+
+**What it is.** The PR review skill used in the PyTorch repository (`pytorch/pytorch`, 105,743 stars as of November 29, 2026). [Catalog page](https://agentskills.codes/skills/pr-review), 6 installs, 38 views. It is the largest review skill we found: a 24,638-byte SKILL.md (about 93 KB with the supporting files) plus `review-checklist.md` (39,636 bytes), `bc-guidelines.md` (6,188), `ci-dependencies.md` (3,790) and `ci-runner-naming.md` (18,739). The last commit to the folder is "Report only maintainer comments that ask the author for something (#205877)" on November 20, 2026.
+
+**Two catalog problems.** First, the catalog's source link points at `.claude/skills/pr-review`, which returns 404 on GitHub today. The commit "Move skills to the Agent Skills location .agents/skills (#199554)" from October 5, 2026 moved it to `.agents/skills/pr-review`. Second, the catalog zip is a 591-byte stub that restates the description and nothing else. Install it from GitHub.
+
+**Who it is for.** Maintainers of large projects with strong conventions, and anyone designing their own review skill. PyTorch-specific rules (dispatch keys, dtypes, device guards, backward-compatibility policy) will not transfer; the structure will.
+
+**How it works.** Review the PR for what CI cannot check. Nine philosophy rules include "Only report problems" (no praise, no "looks good"), "Investigate, don't guess" (spawn a sub-agent to read code rather than assume) and "Separate blocking from non-blocking". It runs in three modes: local PR (`/pr-review 12345`, `detailed` for line-by-line), local branch (`/pr-review branch`) and GitHub Actions (`@claude /pr-review`). The workflow fans out four parallel reviewers (correctness and security, tests, API and compatibility, conventions and infrastructure), consolidates duplicates by root cause, then fact-checks the consolidated list. It reads per-directory `REVIEW.md` rules, checks whether maintainers' requests have been addressed, and on re-reviews it settles earlier findings first so rounds converge rather than finding new nits each time.
+
+**Pros**
+- The pipeline (fan out, dedupe by root cause, fact-check) is the clearest answer to AI review noise we found.
+- Directory-level `REVIEW.md` is a good way to scope rules; Claude's managed Code Review and Codex also read repository guidance files.
+- "Re-reviews converge" addresses a real annoyance: new blocking comments on every push.
+- Actively maintained: the folder was last touched on November 20, nine days before we checked.
+
+**Cons**
+- Large (about 93 KB across files) and very PyTorch-specific.
+- The catalog install does not work as an actual install.
+- Fan-out and fact-check mean many agent runs per PR.
+
+**Benefits.** A template for a mature review process. Copy the structure and replace the checklist.
+
+**Pricing, as of November 29, 2026.** $0, license NOASSERTION per the GitHub API. **Free tier:** n/a. **Standout use case:** a repo with a long review checklist that you want enforced consistently.
+
+**Skip it if** you want something that works on your repo today without editing.
+
+```bash
+git clone --depth 1 --filter=blob:none --sparse https://github.com/pytorch/pytorch.git ~/src/pytorch
+cd ~/src/pytorch && git sparse-checkout set .agents/skills/pr-review
+  # Study it, then adapt. Do not drop it in unedited on a non-PyTorch repo.
+cp -r .agents/skills/pr-review ~/.claude/skills/pytorch-pr-review-template
+```
+
+## 7. Code Review Excellence
+
+{% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-ai-code-review-skills-2026/logos/code-review-excellence.png" name="Code Review Excellence" size=40 /%}
+
+**What it is.** A handbook-style skill from `wshobson/agents` (43,056 stars, MIT, as of November 29, 2026), in the `developer-essentials` plugin. [Catalog page](https://agentskills.codes/skills/code-review-excellence), 19 installs, 58 views. The folder's last commit is "docs(skills): split 8 oversized skills and correct their content (#771)" on October 15, 2026. SKILL.md is 6,804 bytes with two reference files (`review-patterns.md` 4,530, `review-techniques.md` 2,192).
+
+**Who it is for.** Teams that want AI feedback to sound like a good human reviewer, and reviewers who want a process to follow.
+
+**How it works.** It frames review as knowledge sharing, not gatekeeping. It gives example rewrites ("This is wrong" becomes a specific, actionable comment with a reason), says what not to review manually (formatting, import order, lint violations, simple typos), and defines four phases: context gathering (2 to 3 minutes: read the description, check PR size and ask to split above 400 lines, check CI), high-level review (5 to 10 minutes), line-by-line (10 to 20 minutes) and summary and decision (2 to 3 minutes). The comment template has Summary, Strengths, Required Changes, Suggestions, Questions and Verdict.
+
+**Pros**
+- The clearest guidance on feedback tone and priority labels such as "[nit]" and blocking versus non-blocking.
+- Self-contained enough to be useful from the catalog zip alone.
+- Useful for onboarding humans, not just agents.
+
+**Cons**
+- It is guidance, not a command-driven procedure: few git or gh commands, no verification step.
+- The strengths section adds praise, which a strict "only report problems" setup would not want.
+- The review minute counts are written for humans.
+
+**Benefits.** Use it to set the style of reviews, then layer a procedural skill on top.
+
+**Pricing, as of November 29, 2026.** $0, MIT. **Free tier:** n/a. **Standout use case:** setting a shared review standard for a mixed human and agent team.
+
+**Skip it if** you want a skill that fetches the PR and verifies findings for you.
+
+```bash
+curl -L https://agentskills.codes/api/skills/download/741 -o skill.zip \
+  && unzip skill.zip -d ~/.claude/skills/code-review-excellence
+```
+
+## 8. Multi-Reviewer Patterns
+
+{% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-ai-code-review-skills-2026/logos/multi-reviewer-patterns.png" name="Multi-Reviewer Patterns" size=40 /%}
+
+**What it is.** A coordination skill from the `agent-teams` plugin in `wshobson/agents` (MIT). [Catalog page](https://agentskills.codes/skills/multi-reviewer-patterns), 1 install, 1 view, the least-used skill here. The folder's last commit is "chore(agent-teams): bump to v1.0.2" on February 5, 2026. SKILL.md is 5,192 bytes plus `review-dimensions.md` (4,107).
+
+**Who it is for.** People already running several reviewers in parallel who need rules for merging their output.
+
+**How it works.** It lists review dimensions (Security, Performance, Architecture, Testing, Accessibility) and when to include each, with recommended combinations (for example, API endpoint changes get Security, Performance and Architecture). It defines merge rules for duplicate findings (same file and line plus same issue: merge and credit all; same line, different issue: keep both; conflicting severity: use the higher one) and severity calibration (externally exploitable vulnerabilities are always Critical or High; hot-path performance at least Medium; missing tests on critical paths at least Medium). It ends with a consolidated report template with a per-dimension severity table.
+
+**Pros**
+- Turns "reviewers disagree" into a fixed rule set.
+- Directly reusable alongside Dyad's swarm or any parallel-subagent setup.
+- Short and readable.
+
+**Cons**
+- The file we read contains rules and a template, not spawn instructions; it does not create reviewers.
+- One install and one view in the catalog, so little community signal.
+- "Use the higher severity" can inflate severity over time.
+
+**Benefits.** The merge and severity rules make multi-agent review output comparable between runs.
+
+**Pricing, as of November 29, 2026.** $0, MIT. **Free tier:** n/a. **Standout use case:** a custom team of reviewer subagents that needs one consolidated report.
+
+**Skip it if** you run a single reviewer.
+
+```bash
+curl -L https://agentskills.codes/api/skills/download/4415 -o skill.zip \
+  && unzip skill.zip -d ~/.claude/skills/multi-reviewer-patterns
+```
+
+## 9. TypeScript Review (Metabase)
+
+{% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-ai-code-review-skills-2026/logos/typescript-review.png" name="TypeScript Review" size=40 /%}
+
+**What it is.** Metabase's review skill for TypeScript and JavaScript changes (`metabase/metabase`, 50,668 stars as of November 29, 2026, license reported as NOASSERTION). [Catalog page](https://agentskills.codes/skills/typescript-review), 39 installs and 178 views, the highest in this shortlist. The folder's last commit is "Move agent instructions to AGENTS.md (#85499)" on October 27, 2026. SKILL.md is 3,951 bytes, with `allowed-tools: Read, Grep, Bash, Glob, Skill` in its frontmatter.
+
+**Who it is for.** Teams that want to see how a large product team encodes its own style rules into a review skill, and TypeScript teams that can adapt it.
+
+**How it works.** It loads a companion authoring skill (`typescript-write`) and ranks findings in a fixed order: violations of that skill's rules first (including a no-`any` hard rule), then compliance with the frontend `AGENTS.md`, then readability, then test coverage. Its best section is "Blind spots: act as the missing reviewer", which raises topics that human reviewers rarely cover: accessibility (keyboard support, focus, accessible names), performance (unmemoized scaling issues, inline objects passed to memoized children), security, bundle size, analytics events for new flows and public API surface for the embedding SDK.
+
+**Pros**
+- A clean example of tying a review skill to a writing skill so both enforce the same rules.
+- The blind-spots list is easy to lift into any front-end review prompt.
+- Sensible restraint: do not request tests for inputs the type system already excludes.
+
+**Cons**
+- It pulls in two shared files (`_shared/typescript-commands.md`, `_shared/react-redux-patterns.md`) and a companion skill, `typescript-write`. The catalog zip holds none of them, so outside Metabase's repo the references point at nothing.
+- Rules are Metabase's, not yours.
+- No report file or GitHub posting.
+
+**Benefits.** Treat it as a template. Replace the two linked files with your own standards and keep the priority order.
+
+**Pricing, as of November 29, 2026.** $0. Check the repository's license files before copying. **Free tier:** n/a. **Standout use case:** a TypeScript monorepo with documented conventions.
+
+**Skip it if** you want a drop-in reviewer for a project that is not Metabase.
+
+```bash
+git clone --depth 1 --filter=blob:none --sparse https://github.com/metabase/metabase.git ~/src/metabase
+cd ~/src/metabase && git sparse-checkout set .claude/skills/typescript-review .claude/skills/typescript-write .claude/skills/_shared
+cp -r .claude/skills/typescript-review .claude/skills/typescript-write .claude/skills/_shared ~/.claude/skills/
+```
+
+## 10. Security Best Practices (OpenAI)
+
+{% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-ai-code-review-skills-2026/logos/security-best-practices.png" name="Security Best Practices" size=40 /%}
+
+**What it is.** OpenAI's curated security skill from `openai/skills` (29,213 stars as of November 29, 2026, folder `skills/.curated/security-best-practices`). [Catalog page](https://agentskills.codes/skills/security-best-practices), 7 installs, 32 views, category Security. The folder's last commit is "Add security best-practices, ownership-map, and threat-model skills (#83)" on February 2, 2026. The GitHub API reports no license for the repo; the skill folder ships a `LICENSE.txt` (10,776 bytes). Also covered in our [best Codex skills](https://agentskills.codes/blog/best-codex-skills-2026) roundup.
+
+**Who it is for.** Teams on Go, JavaScript or TypeScript (Express, Next.js, React, Vue, jQuery) or Python (Django, FastAPI, Flask) who want review guidance keyed to their stack.
+
+**How it works.** It first detects the languages and frameworks in the project, then loads only the matching reference files from `references/`: ten files covering Go general backend, JavaScript Express, JavaScript general front end, jQuery, Next.js, React, Vue, Django, FastAPI and Flask. It has three modes: write secure-by-default code, passively flag critical issues while working, or produce a full report written to `security_best_practices_report.md` with an executive summary, severity sections and line numbers. When fixing, it handles one finding at a time and warns about regressions. A note says to be careful about reporting missing TLS in dev environments.
+
+**Pros**
+- Stack-specific references, not generic OWASP lists.
+- Explicit report format with line numbers.
+- Fix-one-finding-at-a-time guidance reduces risky bulk changes.
+- The folder includes an `agents/` subfolder alongside `references/`, which suggests Codex-style packaging (we did not inspect its contents).
+
+**Cons**
+- Triggers only on an explicit request for security guidance or a report, so it will not run during an ordinary review.
+- Does not cover languages outside the ten files; it falls back to the model's own knowledge and says so in reports.
+- Not diff-centric: it audits the codebase against guidance, so it complements `/security-review` rather than replacing it.
+- The catalog zip omits the ten reference files, which are the point of the skill.
+
+**Benefits.** Use it for a one-off audit of a stack, then use diff-based skills for ongoing review.
+
+**Pricing, as of November 29, 2026.** $0 skill. Codex is included in ChatGPT Free, Go, Plus, Pro, Business, Edu and Enterprise plans according to OpenAI's pricing page, which lists Pro at $100, $200 or $500 per month; API-key sessions are billed at API rates and do not include cloud features such as GitHub code review. **Free tier:** Codex is included on ChatGPT Free, with limits set by OpenAI. **Standout use case:** a full-stack web app audit before launch.
+
+**Skip it if** your stack is outside the ten reference files.
+
+```bash
+git clone --depth 1 --filter=blob:none --sparse https://github.com/openai/skills.git ~/src/openai-skills
+cd ~/src/openai-skills && git sparse-checkout set skills/.curated/security-best-practices
+mkdir -p ~/.agents/skills && cp -r skills/.curated/security-best-practices ~/.agents/skills/
+```
+
+{% figure src="https://opengraph.githubassets.com/1/openai/skills" alt="GitHub social card for the openai/skills repository" caption="The openai/skills repository that contains Security Best Practices. Source: GitHub" /%}
+
+## What we left out
+
+| Skill | Why it was dropped |
+| :-- | :-- |
+| [Codex Code Review](https://agentskills.codes/skills/codex-code-review) (tyrchen) | Wraps a headless Codex CLI run from Claude Code. Its SKILL.md says headless runs must use `--full-auto`; that flag does not appear in the Codex CLI reference page we fetched on November 29, so check `codex --help` before trusting it. The repo has 45 stars and its last commit to the folder is December 16, 2025. Codex now has native `codex review`. |
+| [Review](https://agentskills.codes/skills/review) (parcadei) | A parallel critic, plan-reviewer and synthesis workflow that depends on agents defined elsewhere in Continuous Claude v3. MIT, 3,954 stars, folder last changed January 10, 2026. Not standalone. |
+| [Reviewing Code](https://agentskills.codes/skills/reviewing-code) (CaptainCrouton89) | Source folder is named `skills.archive`; the commit message is "Archive unused skill definitions" (November 24, 2025). Its sequential-versus-parallel idea is good, but it assumes the author's `docs/feature-spec` layout. |
+| [Code Review](https://agentskills.codes/skills/code-review) (agno-agi) | A sample skill in Agno's cookbook that calls `get_skill_script` helpers from the Agno framework. Fine as a demo, not portable. |
+| [Frontend Code Review](https://agentskills.codes/skills/frontend-code-review) (langgenius) | Dify's UI review rules. The catalog source path (`.agents/skills/frontend-code-review`) did not resolve through the GitHub contents API on November 29, so we could not read the upstream file. |
+| [Security Threat Model](https://agentskills.codes/skills/security-threat-model) | Threat modeling, not review. Mentioned in the catalog block below. |
+
+## Pricing table (as of November 29, 2026)
+
+The skills are free. What you pay for is the agent that runs them. We read both vendors' pricing pages on November 29, 2026.
+
+| Item | Cost | What it gets you for code review |
+| :-- | :-- | :-- |
+| All ten skills | $0 | Open files on GitHub; the catalog install is free |
+| Claude Free | $0 | No Claude Code on the Free plan per Claude's pricing page |
+| Claude Pro | $17 per month billed annually ($200 up front), $20 monthly | Claude Code, so every skill here that targets Claude Code |
+| Claude Max | $100 per month | 5x Pro usage per the pricing page, useful for swarm and fan-out reviews |
+| Claude Ultra | $200 per month | 10x Pro weekly usage, no 5-hour limit for verified accounts |
+| Claude managed Code Review | Team and Enterprise plans | Automatic PR review; billing and spend limits are on a separate "costs and usage" docs page we did not read, so we give no per-review price |
+| Codex Free and Go | $0 for Free; Go price not listed in the text we read | GPT-6 Luna in the desktop app, subject to rollout, for quick and lightweight tasks |
+| Codex Plus | Dollar price not shown in the page text we fetched | Web, CLI, IDE extension and iOS, plus cloud integrations such as automatic code review |
+| Codex Pro | $100, $200 or $500 per month | Higher usage, no five-hour limit currently |
+| Codex with an API key | Pay at API rates | CLI and SDK only; no cloud GitHub code review |
+
+Claude Code's price comes from the Claude pricing page and Codex's from OpenAI's Codex pricing page; both say plans and prices can change. Where the fetched text omitted a figure we left it out rather than guess.
+
+## Feature matrix
+
+"Yes" means we saw it in the SKILL.md or the upstream folder. "Partial" means it is mentioned but not enforced.
+
+| Skill | Local diff | Remote PR | Security checklist | Verification step | Spawns subagents | Posts to GitHub | Needs extra files |
+| :-- | :-- | :-- | :-- | :-- | :-- | :-- | :-- |
+| Differential Review | Yes | Yes | Yes | Partial (confidence and coverage statements) | Partial (optional adversarial agent) | No | Yes (4 references) |
+| Requesting Code Review | Yes (SHA range) | No | No | No | Yes | No | Yes (template) |
+| Code Reviewer | Yes | Yes | Partial (one pillar) | Partial (preflight) | No | No | No |
+| Find Bugs | Yes | No | Yes | Yes | No | No | No |
+| Dyad Swarm PR Review | No | Yes | Partial | Yes (reviewer debate) | Yes | Yes | Yes (3 role files) |
+| PyTorch PR Review | Yes | Yes | Yes | Yes (fact-check) | Yes | Partial (Actions mode) | Yes (4 files) |
+| Code Review Excellence | Partial | Partial | Partial | No | No | No | Optional (2 references) |
+| Multi-Reviewer Patterns | No | No | Partial | No | No | No | Optional (1 reference) |
+| TypeScript Review | Yes | Yes | Partial | No | No | No | Yes (shared rules, authoring skill) |
+| Security Best Practices | Partial | No | Yes | No | No | No | Yes (10 references) |
+
+## Head-to-head: the pairs you will actually choose between
+
+### Differential Review vs Find Bugs: which to pick for security
+
+Pick **Differential Review** when the change touches something expensive to get wrong (auth, payments, permissions) and you will accept a slow review with a report file. Pick **Find Bugs** when you want a thorough pass on every feature branch that finishes in one sitting and writes nothing to disk. Find Bugs has the better checklist-per-file habit and the pre-conclusion audit; Differential Review has git history, blast radius and attacker modeling. Using both, Find Bugs first and Differential Review on the risky files, is reasonable.
+
+### Code Reviewer vs Requesting Code Review: which to pick for everyday work
+
+**Code Reviewer** is a prompt you give your main agent: it reviews and answers in the same session. **Requesting Code Review** hands the diff to a separate subagent with no session history and brings back only findings. If you are reviewing someone else's PR, take Code Reviewer. If you are reviewing what your own agent just built, take Requesting Code Review, because a reviewer who was not in the room is less likely to agree with the author's assumptions.
+
+### Dyad Swarm PR Review vs PyTorch PR Review: which multi-agent design to copy
+
+Both fan work out to several agents. **Dyad** uses three role-based teammates who debate and vote, then post a verdict and inline comments. **PyTorch** uses four topic-based reviewers who overlap on purpose, then dedupes by root cause and runs a separate fact-check on the consolidated list. Dyad is closer to a drop-in because it only needs Claude Code's team tools. PyTorch is the better design reference, and the better answer if your pain is repeat findings across re-reviews. Neither has an independent benchmark we could find, so treat the false-positive claims as design intent.
+
+## Skills and MCP servers that work with these tools
+
+These catalog entries sit next to the ten above and each page returned HTTP 200 on November 29, 2026.
+
+| Skill | Install count | Why it fits |
+| :-- | --: | :-- |
+| [GH Address Comments](https://agentskills.codes/skills/gh-address-comments) | 10 | The other half of review: pulls the review threads on your PR and lets you pick which to fix. |
+| [GH Fix CI](https://agentskills.codes/skills/gh-fix-ci) | 12 | Reviewers should not argue about failing checks; this diagnoses GitHub Actions failures first. |
+| [Security Threat Model](https://agentskills.codes/skills/security-threat-model) | 3 | A threat-modeling skill (author davila7 in the catalog), useful before review so the reviewer knows what to protect. |
+| [Security Ownership Map](https://agentskills.codes/skills/security-ownership-map) | 2 | Added to openai/skills in the same commit as Security Best Practices (#83); we did not read it in depth, so check it before relying on it. |
+| [Code Review (Agno)](https://agentskills.codes/skills/code-review) | 26 | A small style and checklist sample if you want a minimal starting file. |
+| [Frontend Code Review](https://agentskills.codes/skills/frontend-code-review) | 11 | Dify's front-end review rules. Its upstream folder did not resolve on GitHub when we checked, so read it before installing. |
+| [Codex Code Review](https://agentskills.codes/skills/codex-code-review) | 1 | Wraps the Codex CLI as a second reviewer; check its flags against `codex --help` first. |
+
+For wider context see our [best Claude Code skills for developers](https://agentskills.codes/blog/best-claude-code-skills-for-developers-2026), our [best Codex skills](https://agentskills.codes/blog/best-codex-skills-2026) roundup and the [agent swarm tools comparison](https://agentskills.codes/blog/best-agent-swarm-tools-2026) for the multi-agent side.
+
+## Install commands and where each client loads skills
+
+The catalog hosts a zip for every skill. For all ten, the zip contains only `SKILL.md` (we downloaded and unzipped ten on November 29; each held one file). Skills marked "GitHub" below need their upstream folder to work fully.
+
+| Skill | Catalog id | Catalog zip is enough? | Command |
+| :-- | :-- | :-- | :-- |
+| Differential Review | 4623 | No, GitHub | `curl -L https://agentskills.codes/api/skills/download/4623 -o skill.zip && unzip skill.zip -d ~/.claude/skills/differential-review` (SKILL.md only) |
+| Requesting Code Review | 630 | No, GitHub | `curl -L https://agentskills.codes/api/skills/download/630 -o skill.zip && unzip skill.zip -d ~/.claude/skills/requesting-code-review` (no template) |
+| Code Reviewer | 527 | Yes | `curl -L https://agentskills.codes/api/skills/download/527 -o skill.zip && unzip skill.zip -d ~/.claude/skills/code-reviewer` |
+| Find Bugs | 1429 | Yes | `curl -L https://agentskills.codes/api/skills/download/1429 -o skill.zip && unzip skill.zip -d ~/.claude/skills/find-bugs` |
+| Dyad Swarm PR Review | 1471 | No, GitHub | `curl -L https://agentskills.codes/api/skills/download/1471 -o skill.zip && unzip skill.zip -d ~/.claude/skills/dyadswarm-pr-review` |
+| PyTorch PR Review | 929 | No, stub | `curl -L https://agentskills.codes/api/skills/download/929 -o skill.zip && unzip skill.zip -d ~/.claude/skills/pr-review` (591-byte stub) |
+| Code Review Excellence | 741 | Mostly | `curl -L https://agentskills.codes/api/skills/download/741 -o skill.zip && unzip skill.zip -d ~/.claude/skills/code-review-excellence` |
+| Multi-Reviewer Patterns | 4415 | Mostly | `curl -L https://agentskills.codes/api/skills/download/4415 -o skill.zip && unzip skill.zip -d ~/.claude/skills/multi-reviewer-patterns` |
+| TypeScript Review | 45 | No, GitHub | `curl -L https://agentskills.codes/api/skills/download/45 -o skill.zip && unzip skill.zip -d ~/.claude/skills/typescript-review` |
+| Security Best Practices | 1431 | No, GitHub | `curl -L https://agentskills.codes/api/skills/download/1431 -o skill.zip && unzip skill.zip -d ~/.claude/skills/security-best-practices` |
+
+We ran the download for Differential Review (id 4623) and unzipped it; it produced one file, `SKILL.md`. We also ran a sparse `git clone` of the same folder from `trailofbits/skills` and got the full set: `SKILL.md`, `adversarial.md`, `methodology.md`, `patterns.md`, `reporting.md`, `agents/openai.yaml` and `assets/trail-of-bits-mark.svg`. We did not install any skill into a live agent or run a review with it.
+
+### Works-with matrix
+
+Based on each client's documented skill locations, read on November 29, 2026. This says the client can load a SKILL.md folder; it does not say a particular skill works there (Dyad's swarm review needs Claude Code team tools).
+
+| Client | Documented skill locations | Can load these skills | Caveat |
+| :-- | :-- | :-- | :-- |
+| Claude Code | `~/.claude/skills/<name>/SKILL.md`, `.claude/skills/` | Yes | Dyad Swarm and subagent skills assume Claude Code tools |
+| Codex | `.agents/skills`, `$HOME/.agents/skills` | Yes | Copy into `~/.agents/skills`, not `~/.claude/skills`; claude-specific tool names will not exist |
+| Cursor | `.agents/skills/`, `.cursor/skills/`, `.claude/skills/`, `.codex/skills/` | Yes | Subagent-dependent skills need verifying |
+| Gemini CLI | `~/.gemini/skills/` or `~/.agents/skills/`; workspace `.gemini/skills/` or `.agents/skills/` | Yes | Code Reviewer is its own bundled skill |
+| OpenCode | `.opencode/skills`, also reads `.claude/skills` and `.agents/skills` | Yes | Tool names differ |
+| Hermes | `~/.hermes/skills/`, other directories such as a shared `~/.agents/skills/` configurable | Yes | Add shared directories with `external_dirs` in `~/.hermes/config.yaml` |
+
+## Best for X: decision table
+
+| If you want... | Pick | Why |
+| :-- | :-- | :-- |
+| One review skill to try today, no edits | [Code Reviewer](https://agentskills.codes/skills/code-reviewer) (after one line edit) | Single file, local and PR |
+| Review for risky security changes | [Differential Review](https://agentskills.codes/skills/differential-review) | History and blast radius |
+| A fast branch check before opening a PR | [Find Bugs](https://agentskills.codes/skills/find-bugs) | Read-only, pre-conclusion audit |
+| A reviewer for your own agent's output | [Requesting Code Review](https://agentskills.codes/skills/requesting-code-review) | Fresh context, SHA range |
+| Fewer false positives | [Dyad Swarm PR Review](https://agentskills.codes/skills/dyadswarm-pr-review) | Debate and consensus |
+| A mature process to copy | [PyTorch PR Review](https://agentskills.codes/skills/pr-review) | Fan-out, dedupe, fact-check |
+| Kinder comment style | [Code Review Excellence](https://agentskills.codes/skills/code-review-excellence) | Feedback templates |
+| Consistent severity across reviewers | [Multi-Reviewer Patterns](https://agentskills.codes/skills/multi-reviewer-patterns) | Merge and severity rules |
+| TypeScript standards enforcement | [TypeScript Review](https://agentskills.codes/skills/typescript-review) | Priority order, blind spots |
+| Stack-specific security audit | [Security Best Practices](https://agentskills.codes/skills/security-best-practices) | Ten framework references |
+
+## An example AI code review prompt
+
+Skills do not remove the need to write a good prompt. A prompt that works with or without a skill states four things: scope, what to ignore, how to rank, and what to do when nothing is wrong. The structure below borrows from the skills above (Find Bugs' "say so if nothing significant", PyTorch's "only report problems", Requesting Code Review's SHA range).
+
+```text
+Review the changes between origin/main and HEAD. Read every changed file in full, not just the diff.
+
+Scope: correctness bugs, security issues, and missing tests for new behavior.
+Ignore: formatting, naming, and anything a linter or CI already catches.
+
+For each finding give: file:line, severity (Critical, High, Medium, Low), what is wrong,
+what triggers it, and a concrete fix. Do not praise. Do not repeat a finding.
+
+Before you answer, list the files you read and anything you could not verify.
+If you find nothing significant, say so. Do not invent issues. Do not edit any files.
+```
+
+To pull in a skill instead, name it. In Claude Code, a skill with a `name` becomes a slash command, for example `/find-bugs`. In Codex you can mention it with `$find-bugs` or choose it with `/skills`, according to OpenAI's skills docs. For the Codex GitHub review, put review rules in `AGENTS.md` under a `## Code Review Rules` heading and keep them short and scoped, as OpenAI's custom rules post advises.
+
+```md
+## Code Review Rules
+
+### Public API compatibility
+
+- Do not rename or remove fields in `api/v1/` responses. Safe path: add a new field and keep the old one.
+```
+
+## Common mistakes
+
+1. **Installing the catalog zip for a skill that needs its folder.** Six of the ten (Differential Review, Requesting Code Review, Dyad, PyTorch, TypeScript Review, Security Best Practices) need files the zip omits. Check the upstream folder first.
+2. **Using a skill that hard-codes someone else's commands.** Code Reviewer expects `npm run preflight`; Find Bugs expects `master`.
+3. **Treating a clean review as proof.** Anthropic's own docs say a review with no findings does not mean the code is error-free or secure.
+4. **Asking for style feedback from an AI.** Keep formatting and lint in CI. OpenAI's guidance says the same: leave mechanical checks out of review rules.
+5. **Running a swarm on every commit.** Multi-agent skills multiply token use. Reserve them for PRs.
+6. **Letting the author's agent review its own work in the same context.** Use a fresh reviewer.
+7. **Letting a skill post to GitHub before you have read its output once.** Dyad's skill writes comments for real.
+8. **Reviewing from the PR's own instructions.** Claude's managed Code Review reads `REVIEW.md` from the base or default branch, never the PR's changes. Do the same in your own setup so a PR cannot rewrite its reviewer.
+
+## Setup checklist
+
+- [ ] Pick one general reviewer (Code Reviewer or Find Bugs) and one specialist (Differential Review for security).
+- [ ] Install from GitHub where the folder has extra files; read every file before you trust it.
+- [ ] Edit hard-coded commands and branch names to match your repo.
+- [ ] Run it on an old PR where you know the bugs, and count what it finds and invents.
+- [ ] Keep lint, format and tests in CI; keep review rules for judgment calls.
+- [ ] Add `REVIEW.md` or `AGENTS.md` review rules for two or three repeated comments.
+- [ ] Decide who runs it: you locally, or CI on every PR.
+- [ ] Keep a human approver. None of these skills replaces one.
+
+## How we evaluated
+
+**What we did.** On November 29, 2026 we queried the agentskills.codes API for "code review", "review", "pr review", "security review", "lint", "pull request", "differential review", "security audit", "find bugs", "reviewer", "audit", "static analysis", "semgrep", "codeql", "code quality", "adversarial review" and "second opinion". We read the markdown page for 19 candidates and downloaded the catalog zip for ten. We fetched the upstream SKILL.md, file listing, stars, license and folder-level last commit from GitHub for the shortlisted skills. We read the Claude Code, Codex, Gemini CLI, OpenCode, Cursor and Hermes skills docs, both vendors' code review docs and both pricing pages. We verified every YouTube and X embed and every internal link.
+
+**What we did not do.** We did not run any of these skills on a real pull request, so we make no claims about review quality, false-positive rates, speed or cost. There is no neutral benchmark that ranks review skills, so the ranking is our reading of the procedures, source freshness, portability and failure handling. Vendor numbers (Anthropic's review times, OpenAI's 98% versus 58.3% rule recall) are labeled vendor-reported. Catalog installs are tiny (1 to 39), so we did not use them to rank.
+
+**Ranking logic.** Concrete, verifiable steps beat general advice; recently maintained beats stale; installable beats stub; and a skill that tells the agent to say "nothing found" beats one that always produces findings.
+
+## FAQ
+
+### What is an AI code review skill?
+
+It is a SKILL.md folder that gives an agent a reusable review procedure. The agent loads its name and description at startup, and reads the full instructions when the task matches or when you invoke it. Claude Code, Codex, Cursor, Gemini CLI, OpenCode and Hermes all document SKILL.md support, at different paths.
+
+### Does Claude Code already have a code review command?
+
+Yes. Per the Claude Code command reference we read on November 29, 2026, `/code-review` checks the current diff for correctness bugs, accepts a PR number, and `/review` is an alias. `/security-review` checks the branch diff against origin's default branch for security issues. Team and Enterprise organizations can also turn on managed Code Review for GitHub pull requests.
+
+### Does Codex have a built-in review command?
+
+Yes. `/review` in the Codex CLI reviews your working tree, and `codex review` runs a non-interactive review of uncommitted changes, a base branch diff or a commit. For GitHub, `@codex review` on a pull request posts a review, and research-preview Security Review is `@codex security review`.
+
+### What is the best AI code review skill?
+
+For security-sensitive changes, Differential Review. For a general default, Code Reviewer. For reviewing your own agent's work, Requesting Code Review. There is no single winner because the skills solve different problems.
+
+### What is a good AI code review prompt?
+
+State the scope, what to ignore, how to rank findings, and what to do when nothing is wrong. Ask the agent to list what it did not verify. See the example prompt above.
+
+### Can I use these skills with GitHub pull requests?
+
+Yes, with `gh`. Code Reviewer, Dyad Swarm PR Review and PyTorch PR Review all use the GitHub CLI to fetch a PR. Dyad's skill also posts a summary and inline comments. For an AI review that runs automatically on every PR, use Claude's managed Code Review or Codex's GitHub review rather than a local skill.
+
+### Do AI code review skills replace human reviewers?
+
+No. Anthropic says a review with no findings does not mean code is error-free or secure. OpenAI describes Codex Code Review as an additional reviewer and says tests, branch protections and required approvals continue to provide hard enforcement.
+
+### Why did my skill install but do nothing?
+
+Most often because it was placed in the wrong directory for your client (Codex reads `.agents/skills`, Claude Code reads `.claude/skills`), because the zip lacked reference files, or because its description did not match your request. Invoke it by name to test.
+
+### Are the catalog install counts a good quality signal?
+
+Not here. The highest install count in our shortlist is 39 and the lowest is 1. We ranked on file content and upstream freshness instead.
+
+### How do I make an AI reviewer less noisy?
+
+Four tactics from the skills above: report only problems (PyTorch), require evidence for every finding (Differential Review, Find Bugs), have reviewers challenge each other (Dyad), and write short scoped repo rules (OpenAI's `AGENTS.md` guidance). Keep style checks in CI.
+
+### Are these skills safe to run?
+
+Read them first. They are instructions that tell an agent to run commands (`gh pr checkout`, `git diff`, `npm run preflight`) and, in Dyad's case, post to GitHub. Run unfamiliar skills on a throwaway branch.
+
+### Which skills here work with Codex?
+
+All ten are plain SKILL.md folders, so Codex can load them from `.agents/skills`. Skills that reference Claude Code tools (Dyad Swarm, Requesting Code Review's subagent dispatch) need adapting. Code Reviewer, Find Bugs, Differential Review and Security Best Practices are the most portable.
+
+## Sources
+
+All sources fetched November 29, 2026 unless noted.
+
+- [Claude Code commands reference](https://code.claude.com/docs/en/commands)
+- [Claude Code, Code Review](https://code.claude.com/docs/en/code-review)
+- [Claude Code skills docs](https://code.claude.com/docs/en/skills)
+- [Anthropic: Code Review is now generally available](https://claude.com/resources/articles/code-review-is-now-generally-available)
+- [Claude pricing](https://claude.com/pricing)
+- [Codex CLI slash commands](https://developers.openai.com/codex/cli/slash-commands)
+- [Codex CLI reference](https://developers.openai.com/codex/cli/reference)
+- [Codex skills docs](https://developers.openai.com/codex/skills)
+- [Codex pricing](https://developers.openai.com/codex/pricing)
+- [Review GitHub pull requests with Codex](https://learn.chatgpt.com/docs/third-party/github)
+- [OpenAI: Custom Code Review rules for Codex](https://developers.openai.com/blog/custom-code-review-rules-for-codex)
+- [Gemini CLI skills docs](https://geminicli.com/docs/cli/skills/), [OpenCode skills docs](https://opencode.ai/docs/skills/), [Cursor skills docs](https://cursor.com/docs/skills), [Hermes docs](https://hermes-agent.nousresearch.com/docs)
+- [agentskills.codes catalog API](https://agentskills.codes/api/v1/skills?q=code%20review&limit=50), queried November 29, 2026
+- GitHub: [trailofbits/skills](https://github.com/trailofbits/skills), [obra/superpowers](https://github.com/obra/superpowers), [google-gemini/gemini-cli](https://github.com/google-gemini/gemini-cli), [davila7/claude-code-templates](https://github.com/davila7/claude-code-templates), [dyad-sh/dyad](https://github.com/dyad-sh/dyad), [pytorch/pytorch](https://github.com/pytorch/pytorch/tree/main/.agents/skills/pr-review), [wshobson/agents](https://github.com/wshobson/agents), [metabase/metabase](https://github.com/metabase/metabase), [openai/skills](https://github.com/openai/skills/tree/main/skills/.curated/security-best-practices)
+- X posts: [ClaudeDevs, Oct 15, 2026](https://x.com/ClaudeDevs/status/2110866210573386065), [bcherny, Oct 16, 2026](https://x.com/bcherny/status/2111158313463525518), [OpenAIDevs, Jul 21, 2026](https://x.com/OpenAIDevs/status/2079627776722981348), [trailofbits, Sep 15, 2026](https://x.com/trailofbits/status/2099819318028452343)
+- Videos: [OpenAI, Automatic code reviews with OpenAI Codex](https://www.youtube.com/watch?v=HwbSWVg5Ln4), [Standarity, Codex CLI Course #12: /review](https://www.youtube.com/watch?v=0sbKPKtin6E)
+- Related: [AgentPedia, best AI code review tools](https://agentpedia.codes/blog/best-ai-code-review-tools-2026) (hosted products, not skills)
