@@ -1,0 +1,16 @@
+{
+  "title": "Claude Code Subagents vs Agent Teams: Examples and Best Practices",
+  "slug": "claude-code-subagents-vs-agent-teams",
+  "category": "Guides",
+  "description": "Claude Code subagents vs agent teams: working .md examples, model per subagent, documented limits, costs and when to pick each, checked against Anthropic docs.",
+  "publishedDate": "2026-11-30",
+  "author": "Agent Skills",
+  "keywords": [
+    "claude code subagents",
+    "claude code subagents vs agent teams",
+    "claude code subagents examples",
+    "claude code subagents model selection"
+  ],
+  "draft": false,
+  "hero": "https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/claude-code-subagents-vs-agent-teams/hero.png"
+}

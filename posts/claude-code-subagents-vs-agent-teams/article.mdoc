@@ -1,0 +1,724 @@
+Claude Code can split work across several Claude instances, and it gives you two main ways to do it that look similar and behave very differently. Subagents are workers inside one session: they do a side task in their own context window and hand back a summary. Agent teams are separate Claude Code sessions that share a task list and message each other, with one session acting as lead. Pick the wrong one and you either flood your main conversation with logs, or burn several times the tokens for work a single subagent would have finished.
+
+Short version, as of November 30, 2026: use subagents by default, because they are cheap, stable and configurable with a Markdown file. Reach for agent teams only when the workers genuinely need to talk to each other (competing debugging hypotheses, a multi-angle review, parallel modules with clear file ownership), and accept that the feature is still experimental and off by default. This guide covers both, with working examples, a model-per-subagent strategy, the limits Anthropic documents, and the mistakes that cost the most tokens.
+
+{% youtube id="Pif98jOScYc" title="Claude Code Subagents Tutorial: Build a Team of Specialized AI Agents" /%}
+
+*A community tutorial on building custom subagents (Leon van Zyl). We confirmed the title and channel through YouTube's oEmbed endpoint; every technical claim in this article comes from Anthropic's docs, not from the video.*
+
+## Short answer: subagents or agent teams?
+
+| If you want to... | Use | Why |
+| :- | :- | :- |
+| Keep test output, logs or search results out of your main chat | Subagent | Only the summary returns to your conversation |
+| Run a read-only reviewer with a restricted toolset | Subagent | `tools` and `disallowedTools` in the file's frontmatter |
+| Run the cheapest model on a mechanical job | Subagent with `model: haiku` | Per-subagent model field |
+| Research three modules in parallel and merge the results | Subagents | One lead collects all results |
+| Have workers challenge each other's findings | Agent team | Teammates message each other directly |
+| Build separate modules in parallel with a shared task list | Agent team | Shared task list with dependencies and self-claiming |
+| Edit overlapping files in parallel | Worktree-isolated subagents | Agent teams do not isolate teammates in worktrees, and the docs warn that two teammates on one file overwrite each other |
+| Run dozens or hundreds of agents with cross-checking | Dynamic workflows | A script holds the plan, not Claude's context |
+| Fire off several independent tasks and check back later | Agent view (`claude agents`) | Background sessions, one screen, research preview |
+
+Our default advice: start with one or two custom subagents (a reviewer and a test runner), set a model on each, and only enable agent teams after you have hit a task where workers need to debate or coordinate.
+
+## At a glance: every way Claude Code runs agents in parallel
+
+Anthropic's "Run agents in parallel" page lists five approaches. Two are the subject of this guide; the other three are the alternatives you should rule in or out first.
+
+| Approach | What it is | Who coordinates | Status (per docs, Nov 30, 2026) |
+| :- | :- | :- | :- |
+| Subagents | Delegated workers inside one session, each with its own context window | Claude, turn by turn | Stable, built in |
+| Agent view | One screen (`claude agents`) to dispatch and monitor background sessions | You | Research preview |
+| Agent teams | Multiple coordinated sessions with a shared task list and messaging, managed by a lead | The lead session | Experimental, disabled by default |
+| Dynamic workflows | A script that runs many subagents and cross-checks results | The script | Documented separately |
+| Projects | One ongoing conversation at claude.ai/code that starts parallel cloud threads | Claude | Public beta on Pro, Max and Ultra |
+
+{% figure src="https://mintcdn.com/claude-code/nsvRFSDNfpSU5nT7/images/subagents-vs-agent-teams-light.png" alt="Diagram from Anthropic's agent teams documentation comparing Claude Code subagents with agent teams" caption="Anthropic's own subagents vs agent teams comparison graphic. Source: Anthropic Claude Code docs." /%}
+
+In every approach the workers are Claude sessions. If you want a different tool in the loop, the docs say to expose it to Claude as an MCP server.
+
+## Claude Code subagents
+
+
+A subagent is a specialized assistant defined by a Markdown file with YAML frontmatter. Each one runs in its own context window with its own system prompt, tool access and permissions, and it returns only a summary to the conversation that spawned it. The docs list five reasons to use them: preserve context, enforce constraints by limiting tools, reuse configuration across projects, specialize behavior with focused prompts, and control cost by routing work to faster, cheaper models like Haiku.
+
+**Who it is for:** any Claude Code user. Individuals get cleaner main conversations; teams get a reviewable, version-controlled library of specialists in `.claude/agents/`.
+
+### Built-in subagents
+
+You get several without writing anything.
+
+| Built-in | Model (per docs) | Tools | Used for |
+| :- | :- | :- | :- |
+| Explore | The parent conversation's model. When the parent runs Fable, it runs on Opus or stays on Fable depending on how you connect | Read-only (Write and Edit denied) | File discovery, code search, codebase exploration |
+| Plan | Inherits the parent's model unless `CLAUDE_CODE_SUBAGENT_MODEL` is forced | Read-only | Research during plan mode |
+| General-purpose | Parent's model by default | Every tool available to subagents | Multi-step tasks that need exploration and action |
+| statusline-setup | Sonnet | n/a | `/statusline` configuration |
+| claude-code-guide | Haiku | n/a | Questions about Claude Code features |
+| web-fetch | Haiku, or the conversation's model if Haiku is not usable | n/a | Reading web pages |
+
+Explore and Plan start without your CLAUDE.md files and the git status snapshot to keep research fast and cheap. A user or project subagent named `Explore` overrides the built-in and keeps its own `model` field, which is the documented way to run exploration on Haiku.
+
+### Where subagent files live
+
+When two subagents share a name, the higher-priority location wins.
+
+| Location | Scope | Priority |
+| :- | :- | :- |
+| Managed settings | Organization-wide | 1 (highest) |
+| `--agents` CLI flag (JSON) | Current session only | 2 |
+| `.claude/agents/` | Current project | 3 |
+| `~/.claude/agents/` | All your projects | 4 |
+| A plugin's `agents/` directory | Wherever the plugin is enabled | 5 (lowest) |
+
+Claude Code watches the two agent directories, so a new or edited file is picked up within a few seconds without a restart. Directories added with `--add-dir` are not watched and need a restart.
+
+### Frontmatter fields
+
+Only `name` and `description` are required. Field names are camelCase and must match exactly: Claude Code silently ignores a field it does not recognize.
+
+| Field | What it does |
+| :- | :- |
+| `name`, `description` | Identity, and when Claude should delegate (required) |
+| `tools`, `disallowedTools` | Allowlist and denylist of tools. Omit `tools` and the subagent inherits every tool available to subagents |
+| `model` | `sonnet`, `opus`, `haiku`, `fable`, a full model ID such as `claude-opus-5-5`, or `inherit` |
+| `effort` | `low`, `medium`, `high`, `xhigh` or `max`; available levels depend on the model |
+| `permissionMode` | `default`, `acceptEdits`, `auto`, `dontAsk`, `bypassPermissions`, `plan` (ignored for plugin subagents) |
+| `maxTurns` | Stops the subagent after N agentic turns and marks its output partial |
+| `skills` | Skills whose full content is preloaded into the subagent's context at startup |
+| `mcpServers` | MCP servers scoped to this subagent (ignored for plugin subagents) |
+| `hooks` | Lifecycle hooks scoped to this subagent (ignored for plugin subagents) |
+| `memory` | Persistent memory scope: `user`, `project` or `local` |
+| `background` | Keep this subagent in the background even when Claude asks to wait |
+| `isolation` | `worktree` runs it in a temporary git worktree |
+| `omitClaudeMd` | Start without your CLAUDE.md files (needs Claude Code v2.1.271 or later) |
+| `color` | Display color in the task list and transcript |
+
+### Key behaviors to know
+
+- **Fresh context.** A non-fork subagent sees its system prompt, the task message Claude writes, your CLAUDE.md files, a git status snapshot and any preloaded skills. It does not see your conversation history, so rules that matter must be restated in the delegation prompt.
+- **Background by default.** With nothing configured, a subagent other than `web-fetch` that Claude spawns from your main conversation starts in the background. Boris Cherny flagged the change ahead of its release:
+
+{% x id="2071647677591466098" /%}
+- **Nesting.** A subagent can spawn its own subagents up to three layers below the main conversation by default. `CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH` changes the depth, and `1` turns nesting off.
+- **Concurrency cap.** When 20 subagents are running, spawning another fails with `Concurrent subagent limit reached`. `CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS` changes the limit (v2.1.217 or later). There is no cap on the total number spawned over a session.
+- **Forks.** A fork is a subagent that inherits your whole conversation. Start one with `/subtask`. It shares the parent's prompt cache, so the docs say it costs less than a fresh subagent when the task needs the same context.
+- **Resume.** Each invocation creates a new instance; to continue one, ask Claude to resume it. A resumed subagent keeps its full history.
+- **Output scanning.** Claude Code scans each subagent's final report before Claude reads it. The scan never removes or rewords anything: it inserts a backslash into text that imitates Claude Code's own output (such as a `<system-reminder>` tag) and can prepend a marker line when a report looks like it carries instructions aimed at the main conversation.
+
+**Pros**
+
+- Cheapest way to parallelize: results come back as summaries into one context.
+- Per-subagent tools, permissions, hooks, MCP servers and model.
+- Checked into git, so a team shares one reviewed set of specialists.
+- Stable and built in, with no feature flag.
+
+**Cons**
+
+- Subagents report only to their caller, so they cannot debate each other (unless Claude has named them, covered below).
+- Each subagent spends tokens of its own while it runs, on top of what returns to your main conversation.
+- Many subagents returning long reports still fill the main context.
+- No per-subagent extended thinking setting: they inherit the main conversation's configuration.
+
+**Benefits for your workflow:** your main chat stays focused on the decision you are making while verbose work (test runs, doc fetches, log reading) happens elsewhere.
+
+**Pricing:** the docs list no separate price for subagents; they are part of Claude Code, and their tokens count toward your usage like any other work. We did not scrape Anthropic's plan pricing for this guide, so check the pricing page for current plan prices.
+
+**Skip it if:** the task needs frequent back-and-forth, shares heavy context across phases (plan, implement, test), or is a quick targeted change. The docs say to stay in the main conversation in those cases.
+
+## Claude Code subagent examples
+
+Each of these is a complete file you can drop into `.claude/agents/`. The frontmatter fields all come from the documented reference above; the prompts are our own. We did not execute these files, so treat them as starting points.
+
+### 1. Read-only code reviewer (Sonnet)
+
+```markdown
+---
+name: code-reviewer
+description: Reviews recent code changes for bugs, security issues and missing tests. Use proactively after any non-trivial edit.
+tools: Read, Grep, Glob, Bash
+model: sonnet
+maxTurns: 25
+color: blue
+---
+
+You are a senior reviewer. When invoked:
+1. Run `git diff` and `git status` to see what changed.
+2. Read only the modified files and their direct callers.
+3. Report findings grouped as Critical, Warning, Suggestion.
+4. For each finding give file, line, why it matters, and a concrete fix.
+Do not edit files. If the diff is clean, say so in one line.
+```
+
+Note that the docs warn a reviewer without Edit and Write can still change files through Bash. If that matters, add a hook (example 5).
+
+### 2. Test runner that keeps logs out of your chat (Haiku)
+
+```markdown
+---
+name: test-runner
+description: Runs the project's test suite and reports only failing tests with their error messages. Use whenever tests need to be run.
+tools: Bash, Read, Grep
+model: haiku
+maxTurns: 15
+---
+
+Run the test command from the project's CLAUDE.md. If none is documented, look in
+package.json, Makefile or pyproject.toml. Return:
+- pass or fail count
+- for each failure: test name, one-line error, file and line
+Never paste full logs. Never modify code.
+```
+
+This matches the pattern the docs recommend for isolating high-volume operations, with the model dropped to Haiku because the job is mechanical.
+
+### 3. Planner on the strongest model (Opus)
+
+```markdown
+---
+name: architect
+description: Designs an implementation plan for a multi-file change before any code is written. Use for refactors, migrations and new modules.
+tools: Read, Grep, Glob
+model: opus
+effort: high
+---
+
+Read the relevant code, then return a plan: files to change, order of changes,
+risks, and how to verify each step. Do not write code.
+```
+
+### 4. Isolated worker for large batched edits
+
+```markdown
+---
+name: migration-worker
+description: Applies one well-defined mechanical change to one directory and runs its tests. Use for codebase-wide migrations, one directory per invocation.
+tools: Read, Edit, Write, Bash, Grep, Glob
+model: sonnet
+isolation: worktree
+maxTurns: 40
+---
+
+You will be given a directory and a precise transformation. Apply it, run the tests
+for that directory, and return a summary of files changed and test results.
+Touch nothing outside the assigned directory.
+```
+
+`isolation: worktree` gives the subagent a temporary git worktree, so parallel workers do not overwrite each other. By default the copy branches from your default branch rather than the parent session's `HEAD`, which is worth remembering before you launch it. Boris Cherny, who created Claude Code, announced this support when worktrees reached the CLI:
+
+{% x id="2025007393290272904" /%}
+
+### 5. Database reader with a hook as a backstop
+
+This one is Anthropic's own documented pattern: allow Bash, then validate each command with a `PreToolUse` hook.
+
+```markdown
+---
+name: db-reader
+description: Execute read-only database queries. Use when analyzing data or generating reports.
+tools: Bash
+hooks:
+  PreToolUse:
+    - matcher: "Bash"
+      hooks:
+        - type: command
+          command: "./scripts/validate-readonly-query.sh"
+---
+
+You are a database analyst with read-only access. Run SELECT queries only.
+If asked to modify data or schema, explain that you only have read access.
+```
+
+The validation script reads the hook's JSON from stdin and exits with code 2 to block write statements. See our [Claude Code hooks guide](https://agentskills.codes/blog/claude-code-hooks-examples) for the hook model in depth.
+
+### Defining a subagent without a file
+
+For a one-off session or a CI script, pass JSON on the command line. These exist only for that session.
+
+```bash
+claude --agents '{
+  "code-reviewer": {
+    "description": "Expert code reviewer. Use proactively after code changes.",
+    "prompt": "You are a senior code reviewer. Focus on code quality, security, and best practices.",
+    "tools": ["Read", "Grep", "Glob", "Bash"],
+    "model": "sonnet"
+  }
+}'
+```
+
+### Invoking a subagent
+
+Three escalating options, all from the docs: name it in your prompt (Claude decides whether to delegate), @-mention it (`@"code-reviewer (agent)" look at the auth changes`), or run the whole session as that subagent with `claude --agent code-reviewer` or the `agent` key in `.claude/settings.json`. To make Claude delegate more eagerly, put phrases like "use proactively" in the `description`.
+
+## Subagent model selection: which model for which job
+
+The `model` field is the single biggest cost lever you have on subagents, so it is worth getting right.
+
+### How Claude Code picks a subagent's model
+
+When several sources set a model, the first of these wins (from the sub-agents docs):
+
+1. The per-invocation `model` parameter Claude can pass (an alias only, not a full ID or `inherit`).
+2. The `model` field in the subagent definition, including `inherit`.
+3. The `CLAUDE_CODE_SUBAGENT_MODEL` environment variable.
+4. The main conversation's model (or the spawning subagent's model for a nested one).
+
+With no `model` field, a subagent you define runs on the same model as the conversation that starts it. A nested subagent runs on its parent subagent's model unless you set one. Two details trip people up:
+
+- **Family aliases follow the parent's version.** If your main conversation runs `claude-opus-4-7`, a subagent with `model: opus` runs that same version. To pin another version, use a full model ID such as `claude-opus-5-5` or `claude-sonnet-5`.
+- **An `availableModels` allowlist can override you.** If the allowlist blocks the model you set, Claude Code substitutes the newest permitted version of that family where supported, then `CLAUDE_CODE_SUBAGENT_MODEL`, then the main conversation's model, and shows a warning for top-level subagents.
+
+### Recommended mapping
+
+Anthropic's cost guidance is short: Sonnet handles most coding tasks well and costs less than Opus, Opus is for complex architectural decisions or multi-step reasoning, and for simple subagent tasks you specify `model: haiku`. The table below applies that guidance to common roles. The role-to-model mapping is our judgment, not an Anthropic benchmark.
+
+| Subagent role | Suggested `model` | Suggested `effort` | Reasoning |
+| :- | :- | :- | :- |
+| Test runner, log summarizer, file finder | `haiku` | leave default | Mechanical, output is a short summary |
+| Docs fetcher, changelog reader | `haiku` | leave default | The built-in web-fetch agent already uses Haiku |
+| Code reviewer | `sonnet` | `medium` or `high` | Needs real judgment but runs often |
+| Debugger that edits code | `sonnet`, or `inherit` | `high` | Reasoning quality matters; edits are risky |
+| Architect or planner for risky refactors | `opus` | `high` | Few invocations, high value per call |
+| Security reviewer | `opus` or `sonnet` | `high` | Missed findings cost more than tokens |
+| Bulk migration workers | `sonnet` | default | Many parallel copies, so cost multiplies |
+
+### Forcing one model everywhere
+
+To apply one model to every subagent, teammate and workflow agent, set two variables (Claude Code v2.1.257 or later):
+
+```json
+{
+  "env": {
+    "CLAUDE_CODE_SUBAGENT_MODEL": "haiku",
+    "CLAUDE_CODE_SUBAGENT_MODEL_FORCE": "1"
+  }
+}
+```
+
+While the force flag is on, Claude Code ignores the `model` field in subagent definitions and Claude cannot pass a model when it starts one. Forks and skills that run in a subagent with `model: inherit` still follow the parent. Verify what actually ran with `/tasks`, which names the model (and effort level, if set) on each subagent's row (v2.1.242 or later).
+
+### Effort and thinking
+
+Subagents inherit the main conversation's extended-thinking configuration; there is no per-subagent thinking switch. You can set `effort` in the definition, and Claude can pass an `effort` parameter per invocation (v2.1.292 or later). `CLAUDE_CODE_EFFORT_LEVEL` beats both. For model comparisons by task, see our [Opus 5.5 vs Sonnet 5.5 post](https://agentskills.codes/blog/opus-5-5-vs-sonnet-5-5-for-agent-skills).
+
+## Claude Code agent teams
+
+
+Agent teams coordinate multiple Claude Code instances. One session is the team lead; teammates are separate sessions, each with its own context window, that message each other directly and share a task list. You can also talk to any teammate yourself without going through the lead.
+
+Anthropic announced the feature on February 5, 2026 as a research preview:
+
+{% x id="2019467383191011698" /%}
+
+The creator of Claude Code was blunt about the cost in his launch post:
+
+{% x id="2019472394696683904" /%}
+
+As of November 30, 2026 the docs still describe agent teams as experimental and disabled by default, with known limitations around session resumption, task coordination and shutdown behavior.
+
+### Enable agent teams
+
+Set the environment variable to `1`, in your shell or in `settings.json`:
+
+```json
+{
+  "env": {
+    "CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS": "1"
+  }
+}
+```
+
+Two consequences the docs call out:
+
+- **Enabling teams changes ordinary delegation.** Claude may name a subagent on its own, and while teams are enabled a subagent Claude names launches as a teammate. A team can therefore form when you did not ask for one. Claude Code does not ask you to confirm the launch. Set the variable to `0` to switch this off; no new session is needed.
+- **Interactive sessions only.** In non-interactive mode (`-p`, including Agent SDK sessions) Claude does not spawn teammates, and a named subagent runs as an ordinary subagent.
+
+### Start a team
+
+Describe the task and the teammates in plain language. This is the docs' own first example:
+
+```text
+I'm designing a CLI tool that helps developers track TODO comments across
+their codebase. Spawn three teammates to explore this from different angles:
+one on UX, one on technical architecture, one playing devil's advocate.
+```
+
+The docs add that Claude may sometimes use subagents instead of creating a team, and the agent panel looks the same either way, so if you wanted a team, ask again and say "agent team" explicitly.
+
+### How a team is built
+
+| Component | Role |
+| :- | :- |
+| Team lead | The main session; it spawns teammates and coordinates. It is fixed for the session's lifetime |
+| Teammates | Separate Claude Code instances working on assigned tasks |
+| Task list | Shared work items with pending, in progress and completed states, plus dependencies. Claiming uses file locking to avoid races |
+| Mailbox | Messaging between agents, stored as JSON files under `~/.claude/teams/{team-name}/inboxes/` |
+
+The team config lives at `~/.claude/teams/{team-name}/config.json` and is removed when the session ends. The task list under `~/.claude/tasks/{team-name}/` stays on disk (retention follows `cleanupPeriodDays`). The docs say not to hand-edit or pre-author the team config because it is overwritten on the next state update, and that there is no project-level team config file. To define reusable roles, use subagent definitions.
+
+### Display modes and controls
+
+- **In-process** (default): all teammates run in your terminal. Use the arrow keys in the agent panel to select a teammate, Enter to open it, and `x` to stop one. Ctrl+T toggles the task list.
+- **Split panes**: each teammate gets its own pane. Requires tmux or iTerm2 with the `it2` CLI. Set `"teammateMode": "auto"` in `~/.claude/settings.json` and run Claude Code inside tmux or iTerm2. The values `"tmux"` and `"iterm2"` force a specific backend.
+- **Per-session flag**: `claude --teammate-mode auto`. The docs note this flag is experimental and does not appear in `claude --help`.
+
+### Reuse subagent definitions as teammates
+
+Name a subagent type when you ask Claude to spawn the teammate. The docs list exactly what carries over:
+
+| Subagent field | Applied to a teammate? |
+| :- | :- |
+| `tools` | Yes. For in-process teammates `SendMessage` (and the Task tools in sessions that have them) are added |
+| `model` | Yes, when your spawn prompt does not name one |
+| `disallowedTools`, `effort`, `autoCompactWindow` | Yes for in-process teammates (`autoCompactWindow` is ignored by split-pane teammates) |
+| Body (system prompt) | Appended as extra instructions in-process; replaces the default prompt in split panes |
+| `skills` | No. Teammates load skills from your project and user settings |
+| `mcpServers` | Split-pane only; in-process teammates load MCP servers from project and user settings |
+
+### Choosing teammate models
+
+Claude Code uses the first source that applies: the model your spawn prompt names, then the subagent definition's `model`, then `CLAUDE_CODE_SUBAGENT_MODEL` (when not `inherit`), then the lead's current model. A teammate's model is fixed at spawn, and `/model` while viewing a teammate changes the lead's model, not the teammate's. The cost page's advice is to use Sonnet for teammates, which balances capability and cost for coordination tasks.
+
+```text
+Spawn 4 teammates to refactor these modules in parallel. Use Sonnet for each teammate.
+```
+
+### Plan approval, permissions and hooks
+
+- **Plan first.** Switch the lead into plan mode before asking for a teammate and that teammate also plans before implementing. The docs flag a gotcha: unless you changed the teammate's permission mode, Claude Code approves its plan automatically as soon as the request arrives, without the lead reviewing it.
+- **Permissions inherit from the lead.** You cannot set per-teammate permission modes at spawn time. A new teammate starts in the lead's mode, including `bypassPermissions` if the lead was started with `--dangerously-skip-permissions`. Teammate permission prompts appear in the lead's session.
+- **Quality gates.** Three hook events apply: `TeammateIdle` (exit 2 sends feedback and keeps the teammate working), `TaskCreated` (exit 2 blocks creation) and `TaskCompleted` (exit 2 blocks completion).
+
+The hook lifecycle diagram from Anthropic's hooks docs shows where these events sit alongside `SubagentStart` and `SubagentStop`:
+
+{% figure src="https://mintcdn.com/claude-code/IWhl7FXSx6ARoVoo/images/hooks-lifecycle.svg?fit=max&auto=format&n=IWhl7FXSx6ARoVoo&q=85&s=a8adf56a3d13b8a8ba9c446bbd7171f8" alt="Claude Code hook lifecycle diagram listing events including SubagentStart, SubagentStop, TeammateIdle and TaskCompleted" caption="The hook lifecycle, including the subagent and team events. Source: Anthropic Claude Code docs." /%}
+
+A minimal gate that refuses to mark a task complete while tests fail (we adapted the standard hook config shape to the documented event; we did not run it):
+
+```json
+{
+  "hooks": {
+    "TaskCompleted": [
+      {
+        "hooks": [
+          { "type": "command", "command": "./scripts/require-green-tests.sh" }
+        ]
+      }
+    ]
+  }
+}
+```
+
+The script below exits with code 2 to block completion; whatever it writes to stderr goes back to the teammate.
+
+```bash
+#!/bin/bash
+if ! npm test --silent >/tmp/test-out.txt 2>&1; then
+  tail -n 40 /tmp/test-out.txt >&2
+  echo "Tests failing: fix them before marking this task complete." >&2
+  exit 2
+fi
+exit 0
+```
+
+### Agent team limitations (documented)
+
+| Limitation | What it means |
+| :- | :- |
+| No resume for in-process teammates | `/resume` and `/rewind` do not restore them; tell the lead to spawn new ones |
+| Task status can lag | A teammate may not mark a task done, blocking dependents |
+| Slow shutdown | Teammates finish their current tool call first |
+| One team per session | No extra named teams, no sharing across sessions |
+| No nested teams | Teammates cannot spawn teammates |
+| No background subagents from in-process teammates | A teammate's own subagents run in the foreground |
+| Lead is fixed | You cannot transfer leadership |
+| No per-teammate permission modes at spawn | They start with the lead's mode |
+| Split panes need tmux or iTerm2 | In-process works in any terminal |
+
+**Pros**
+
+- Teammates can challenge each other, which the docs say beats sequential investigation for root-cause hunts because it avoids anchoring on the first theory.
+- A shared task list with dependencies and self-claiming.
+- You can message any teammate directly.
+- Reuses your subagent definitions as roles.
+
+**Cons**
+
+- Significantly higher token use: each teammate is a full Claude instance.
+- Experimental, off by default, with the limitations above.
+- No worktree isolation for teammates, so you must partition files yourself.
+- Can start by accident once enabled, because named subagents become teammates.
+
+**Cost number to know:** the costs page says agent teams use approximately 7x more tokens than standard sessions when teammates run in plan mode. It is an Anthropic estimate tied to that configuration, not a guarantee for every team.
+
+**Skip it if:** the work is sequential, edits the same files, or has many dependencies. The docs say a single session or subagents are more effective there.
+
+## Agent team setup examples
+
+These come from the use cases in Anthropic's agent teams docs, rewritten as full setups. Enable the flag first.
+
+### Example A: parallel code review
+
+```text
+Spawn three teammates to review PR #142:
+- One focused on security implications
+- One checking performance impact
+- One validating test coverage
+Name them security, perf and tests. Have each review and report findings.
+Use Sonnet for each teammate.
+```
+
+The docs' rationale: a single reviewer gravitates toward one type of issue at a time, so splitting criteria into independent lenses gives each real attention. The lead synthesizes the reports at the end. Naming the teammates in your prompt gives you predictable names to message later.
+
+### Example B: debugging with competing hypotheses
+
+```text
+Users report the app exits after one message instead of staying connected.
+Spawn 5 agent teammates to investigate different hypotheses. Have them talk to
+each other to try to disprove each other's theories, like a scientific
+debate. Update the findings doc with whatever consensus emerges.
+```
+
+This is the case where teams earn their cost: independent investigators trying to disprove each other, versus one agent anchoring on its first plausible explanation.
+
+### Example C: parallel build with file ownership
+
+```text
+Create a team to add a notifications feature. Spawn three teammates:
+- api: owns src/api/notifications/ only
+- ui: owns src/components/notifications/ only
+- tests: owns tests/notifications/ only
+Break the work into 5 or 6 tasks per teammate with dependencies (tests depend on
+api contracts). No teammate edits files outside its directory. Wait for all
+teammates to finish before you start any implementation yourself.
+```
+
+Every constraint in that prompt maps to a documented practice: file ownership (two teammates editing one file leads to overwrites), 5 to 6 tasks per teammate, and telling the lead to wait because it sometimes starts implementing itself.
+
+### Example D: reuse a subagent as a teammate
+
+```text
+Spawn a teammate using the code-reviewer agent type to review the auth module.
+```
+
+Claude Code applies the definition's `tools`, `model` and body as described in the table above, so one `code-reviewer.md` serves both as a delegated subagent and a team role.
+
+### Team prompts that work
+
+Teammates load CLAUDE.md, MCP servers and skills, but they do not inherit the lead's conversation. Put task-specific facts in the spawn prompt (the docs' example includes the path to review, what to focus on, and the auth scheme in use). Keep spawn prompts focused, since everything in them adds to the teammate's context from the start.
+
+## Subagents vs agent teams: head-to-head
+
+| | Subagents | Agent teams |
+| :- | :- | :- |
+| Process | Inside one session | Separate Claude Code sessions |
+| Context | Own window; result returns to caller | Own window; fully independent |
+| Communication | Report back to the caller. Subagents Claude has named can also message each other | Teammates message each other directly |
+| Coordination | Main agent manages everything | Self-coordination via messages plus a shared task list |
+| You can talk to the worker | Open its transcript from the panel or `/tasks` and message it | Yes, directly, in-process or in a pane |
+| Defined by | Markdown file, `--agents` JSON, plugin | Natural-language prompt; roles can reuse subagent files |
+| Model per worker | Frontmatter `model`, per-call alias, env var | Spawn prompt, subagent definition, env var, lead's model |
+| Tool restrictions | `tools` and `disallowedTools` | Inherited from a named subagent definition, plus lead's permissions |
+| Permissions | Own `permissionMode` | Lead's mode at spawn |
+| File isolation | `isolation: worktree` | None; partition files yourself |
+| Token cost | Lower: summaries return to one context | Higher: each teammate is a full instance |
+| Nesting | Up to three layers by default | No nested teams |
+| Concurrency | 20 running by default | No hard limit documented; 3 to 5 teammates recommended |
+| Stability | Built in | Experimental, off by default |
+
+### Subagents vs agent teams: which to pick
+
+- **Pick subagents** when only the result matters, when the workers do not need each other, when you need tight tool restrictions, or when cost matters. This is most work.
+- **Pick agent teams** when the value comes from workers sharing and challenging findings: multi-lens reviews, competing hypotheses, cross-layer changes where each teammate owns a layer.
+- **If unsure, start with subagents.** The agent teams page itself opens by telling you to check whether a lighter option does the job.
+
+### Subagents vs forks
+
+A fork inherits your whole conversation, a normal subagent starts fresh. Use a fork when a fresh subagent would need too much background; use a normal subagent when you want an isolated, restricted worker. A fork cannot spawn further forks.
+
+### Agent teams vs dynamic workflows
+
+Anthropic's workflows page frames the difference as who holds the plan. With subagents, skills and agent teams, Claude orchestrates turn by turn. With a workflow, a script holds the loop and intermediate results, so Claude's context holds only the final answer. The docs put scale at a handful of long-running peers for teams versus dozens to hundreds of agents per run for workflows. If you are tempted to spawn 15 teammates, that is the signal to look at workflows instead.
+
+### Subagents vs skills
+
+Skills are instructions that run in your main conversation context. Subagents isolate. If you want a reusable prompt that benefits from seeing the conversation, the docs point you to skills. If you want to keep noise out, use a subagent. You can combine them: the `skills` frontmatter field preloads full skill content into a subagent.
+
+{% figure src="https://mintcdn.com/claude-code/H7YQo-xfDxC94ETh/images/agent-view-light.png" alt="Screenshot from Anthropic's agent view documentation, the claude agents screen for dispatching and monitoring background Claude Code sessions" caption="Agent view (`claude agents`) is a third option: background sessions you dispatch yourself. Research preview. Source: Anthropic Claude Code docs." /%}
+
+## Cost and limits (as of November 30, 2026)
+
+| Item | Documented value | Source |
+| :- | :- | :- |
+| Concurrent subagents | 20 by default, adjustable with `CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS` | Sub-agents docs |
+| Subagent nesting | 3 layers by default, adjustable with `CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH` | Sub-agents docs |
+| Total subagents per session | No limit | Sub-agents docs |
+| Subagent description budget | Warning at startup above 15,000 tokens of combined custom descriptions | Sub-agents docs |
+| Teammates per team | No hard limit; start with 3 to 5 | Agent teams docs |
+| Tasks per teammate | 5 to 6 recommended | Agent teams docs |
+| Teams per session | 1 | Agent teams docs |
+| Agent team token use | About 7x a standard session with teammates in plan mode | Costs docs |
+| Average enterprise Claude Code cost | About $13 per developer per active day, $150 to $250 per month, under $30 per active day for 90% of users | Costs docs |
+
+Two cost mechanics beyond the table. First, the `/usage` plan breakdown attributes recent usage to skills, subagents, plugins and MCP servers as percentages, so you can see what your subagents actually cost you. Second, a teammate keeps consuming tokens until it exits or the session ends, so shut teammates down when their work is done (ask the lead to shut one down by name).
+
+## Best practices
+
+**For subagents**
+
+1. **One job per subagent.** The docs recommend focused subagents that excel at a single task.
+2. **Write routing descriptions.** Claude uses the description to decide when to delegate. Make each one specific enough to route to exactly one subagent, add "use proactively" where you want eager delegation, and keep the combined set under the 15,000-token budget. Move detail into the body, which loads only when the subagent runs.
+3. **Grant the minimum tools.** Remember Bash can still write files; add a `PreToolUse` hook when a read-only guarantee matters.
+4. **Pick a model deliberately.** Set `model` on every subagent you write instead of inheriting Opus by accident. The costs page lists "Opus left as the default model" among the usual causes of unexpectedly high spend on API and cloud plans.
+5. **Cap turns.** `maxTurns` stops runaway work and flags the output as partial so Claude can resume it.
+6. **Check subagents into git** under `.claude/agents/` so the team reviews and shares them.
+7. **Return summaries, not dumps.** Many subagents each returning long reports will still fill your main context.
+8. **Use worktree isolation for parallel writers.** `isolation: worktree` keeps parallel edits apart.
+
+**For agent teams**
+
+1. **Start with research and review.** The docs recommend new users begin with PR review, library research or bug investigation, which avoid the coordination problems of parallel code writing.
+2. **Keep teams to 3 to 5 members.** Three focused teammates often beat five scattered ones.
+3. **Size tasks right.** Too small and coordination overhead wins; too large and teammates drift without check-ins.
+4. **Assign file ownership.** One owner per file set.
+5. **Pre-approve common permissions** in settings before spawning, because teammate prompts bubble up to the lead.
+6. **Watch and steer.** Letting a team run unattended too long raises the risk of wasted effort.
+7. **Add quality gates** with `TeammateIdle`, `TaskCreated` and `TaskCompleted` hooks.
+
+## Common mistakes
+
+- **Enabling agent teams globally and forgetting it.** Named subagents then become teammates, silently raising cost. Set the flag to `0` when you do not need teams.
+- **Assuming a team formed.** Subagents and teammates share the agent panel. If Claude used subagents, ask again and say "agent team".
+- **Two teammates on one file.** Overwrites. Partition by directory.
+- **Trusting plan approval.** Auto-approval of a teammate's plan happens unless you changed its permission mode.
+- **Forgetting subagents have no conversation history.** Restate rules like "ignore `vendor/`" in the delegation prompt.
+- **Misspelled frontmatter.** Claude Code ignores unrecognized fields without an error; run `claude --debug` and search the debug log for `does not recognize or apply` (v2.1.296 or later).
+- **A `name` collision.** Two files in one directory with the same name load only one. `/doctor` reports it.
+- **Expecting `/resume` to restore a team.** In-process teammates do not come back.
+- **Using Opus everywhere.** Haiku and Sonnet cover most subagent work.
+- **Using agent teams in headless runs.** Teammates are not spawned with `-p`.
+
+## Skills and MCP servers that work with these tools
+
+These are real entries in the agentskills.codes catalog, each confirmed to return HTTP 200 on November 30, 2026. Review any skill before installing it; third-party skills run with the permissions you give them.
+
+- [subagent-creator](https://agentskills.codes/skills/subagent-creator): a guide for creating subagents with isolated context for multi-step workflows. A good companion to the file format above.
+- [create-subagents](https://agentskills.codes/skills/create-subagents): guidance for creating and using Claude Code subagents and the Task tool.
+- [agent-development](https://agentskills.codes/skills/agent-development): helps when you ask Claude to create an agent or add one to a plugin.
+- [build-with-agent-team](https://agentskills.codes/skills/build-with-agent-team): builds a project using Claude Code agent teams with tmux split panes from a plan document and an optional team size.
+- [team-composition-patterns](https://agentskills.codes/skills/team-composition-patterns): sizing heuristics and preset team compositions, relevant to the 3 to 5 teammate guidance.
+- [parallel-debugging](https://agentskills.codes/skills/parallel-debugging): competing-hypotheses debugging with parallel investigation, matching Example B.
+- [dispatching-parallel-agents](https://agentskills.codes/skills/dispatching-parallel-agents): for facing two or more independent tasks with no shared state or sequential dependencies.
+- [worktree-workflow](https://agentskills.codes/skills/worktree-workflow): a git worktree isolation workflow for write-capable subagents using `isolation: worktree` (the catalog description is written in Chinese).
+- [claude-automation-recommender](https://agentskills.codes/skills/claude-automation-recommender): analyzes a codebase and recommends Claude Code automations including hooks, subagents and skills.
+
+For MCP servers, remember a subagent can have its own through the `mcpServers` field, and the docs recommend preferring CLI tools like `gh` where available because they add no per-tool listing to context. For more swarm tooling beyond Claude Code, see our [best agent swarm tools roundup](https://agentskills.codes/blog/best-agent-swarm-tools-2026), and for the wider skills picture see [best Claude Code skills for developers](https://agentskills.codes/blog/best-claude-code-skills-for-developers-2026).
+
+## Best for X: decision table
+
+| Situation | Best choice | Notes |
+| :- | :- | :- |
+| Solo developer, cleaner chat | Two custom subagents (reviewer, test runner) | Lowest effort, biggest payoff |
+| Cut cost on routine work | Subagents with `model: haiku` or `sonnet` | Or force one model with the two env vars |
+| Team standardizing reviews | Project subagents in git, plus a plugin | Plugins can ship an `agents/` directory |
+| Hard bug, unclear cause | Agent team with competing hypotheses | Where debate adds value |
+| Multi-angle PR review | Agent team, or three parallel subagents | Subagents are cheaper if the lenses do not need to talk |
+| Large mechanical migration | Worktree-isolated subagents, or a workflow | Avoid teams for sameness at scale |
+| 500-file audit with cross-checking | Dynamic workflow | Script-held plan |
+| Several unrelated tasks overnight | Agent view | `claude agents`, research preview |
+| CI or scripts | Subagents via `--agents` JSON | Teams do not spawn with `-p` |
+
+## Setup checklist
+
+1. Update Claude Code, since several features above are gated to specific versions (each is noted where it appears, for example v2.1.217 for the concurrency setting and v2.1.257 for forcing one model).
+2. Create `.claude/agents/` and add a reviewer and a test runner with explicit `model` and `tools`.
+3. Check `/tasks` while a subagent runs to confirm the model.
+4. Run `/usage` after a day and look at the subagent share.
+5. Decide on agent teams: set `CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS` to `1` only in a project or session where you want it.
+6. For split panes, install tmux or iTerm2 with `it2` and set `teammateMode`.
+7. Add a `TaskCompleted` hook before you let a team write code.
+8. Write down your team-size and token budget before the first run.
+
+## How we evaluated
+
+This guide is a documentation-based explainer. We read Anthropic's current Claude Code pages on subagents, agent teams, running agents in parallel, workflows, agent view and costs on November 30, 2026, and cross-checked announcements against first-party posts on X, retrieved through X's syndication endpoint. We confirmed every link, image and embed returns a successful response.
+
+What we did not do: we did not run any subagent or team in a live Claude Code session for this article, so the example files are unexecuted starting points built from documented fields. We did not measure token costs, so every cost figure is Anthropic's, attributed above. We did not scrape plan prices. We could not inspect the pixels of the two diagram and screenshot images (our image analysis tool was unavailable), so their alt text describes where each image comes from rather than its contents; we confirmed each URL returns HTTP 200 with an image content type. The role-to-model table is our recommendation, built on Anthropic's general model guidance. Documentation changes often: version-gated features cite the minimum version the docs state.
+
+## FAQ
+
+### What is the difference between Claude Code subagents and agent teams?
+
+Subagents run inside one session, each in its own context window, and report results back to the caller. Agent teams are separate Claude Code sessions with a team lead, a shared task list and direct messaging between teammates. Subagents are cheaper and stable; teams cost more and are experimental.
+
+### How do I create a Claude Code subagent?
+
+Create a Markdown file in `.claude/agents/` (project) or `~/.claude/agents/` (all projects) with YAML frontmatter containing at least `name` and `description`, followed by the system prompt. You can also ask Claude to write the file for you. Claude Code picks up new files within a few seconds.
+
+### How do I enable agent teams in Claude Code?
+
+Set `CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS` to `1` in your environment or in `settings.json` under `env`. Agent teams are experimental and disabled by default. They only spawn in interactive sessions, not with `-p`.
+
+### Can I choose a different model for each subagent?
+
+Yes. Set `model` in the subagent's frontmatter to `sonnet`, `opus`, `haiku`, `fable`, a full model ID or `inherit`. Claude can also pass a model alias per invocation, which takes precedence over the file. `CLAUDE_CODE_SUBAGENT_MODEL` sets a fallback, and adding `CLAUDE_CODE_SUBAGENT_MODEL_FORCE=1` forces it on everything.
+
+### Which model should I use for subagents?
+
+Anthropic's guidance is Sonnet for most coding work, Opus for complex architecture or multi-step reasoning, and Haiku for simple tasks. Our mapping: Haiku for test runners and summarizers, Sonnet for reviewers and workers, Opus for planners. These are suggestions, not benchmarks.
+
+### Can subagents talk to each other?
+
+By default they report only to the caller. The docs note that subagents Claude has named (which can happen when agent teams are enabled in an interactive session) can message each other through `SendMessage`. For direct peer discussion as a design goal, use agent teams.
+
+### How many subagents can run at once?
+
+The default cap is 20 running at once, after which spawning fails with `Concurrent subagent limit reached`. You can change it with `CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS` (v2.1.217 or later). There is no limit on the total spawned over a session.
+
+### Can a subagent spawn another subagent?
+
+Yes, up to three layers below the main conversation by default. Set `CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH` to change the depth, or `1` to turn nesting off. Omit `Agent` from a subagent's `tools` to stop that one from spawning.
+
+### How many teammates should an agent team have?
+
+There is no hard limit, but Anthropic recommends starting with 3 to 5 and 5 to 6 tasks per teammate. Token cost scales roughly linearly with team size, and the docs say three focused teammates often outperform five scattered ones.
+
+### Do agent teams cost more than subagents?
+
+Yes. Each teammate is a separate Claude instance with its own context window. The costs page says teams use approximately 7x more tokens than a standard session when teammates run in plan mode. Subagents return summaries to one context and cost less.
+
+### Can teammates edit the same files?
+
+They can, but they should not: two teammates editing one file leads to overwrites. Agent teams do not isolate teammates in worktrees, so partition the work by file or directory. For parallel edits that need isolation, use subagents with `isolation: worktree`.
+
+### What happens if I resume a session that had a team?
+
+In-process teammates are not restored by `/resume` or `/rewind`, and the lead may try to message teammates that no longer exist. Tell the lead to spawn new ones.
+
+### When should I use dynamic workflows or agent view instead?
+
+Use dynamic workflows for dozens to hundreds of agents with a script-held plan and cross-checked results. Use agent view (`claude agents`, research preview) to dispatch independent background sessions and check back later.
+
+### Can I reuse a subagent definition in a team?
+
+Yes. Name the subagent type when asking Claude to spawn the teammate; its `tools`, `model` and body apply, but its `skills` field does not.
+
+## Sources
+
+All pages fetched November 30, 2026.
+
+- [Create custom subagents](https://code.claude.com/docs/en/sub-agents): Anthropic Claude Code docs
+- [Orchestrate teams of Claude Code sessions](https://code.claude.com/docs/en/agent-teams): Anthropic Claude Code docs
+- [Run agents in parallel](https://code.claude.com/docs/en/agents): Anthropic Claude Code docs
+- [Manage multiple agents with agent view](https://code.claude.com/docs/en/agent-view): Anthropic Claude Code docs
+- [Dynamic workflows](https://code.claude.com/docs/en/workflows): Anthropic Claude Code docs
+- [Manage costs effectively](https://code.claude.com/docs/en/costs): Anthropic Claude Code docs
+- [Claude (@claudeai) on X, February 5, 2026](https://x.com/claudeai/status/2019467383191011698): agent teams research preview announcement
+- [Boris Cherny (@bcherny) on X, February 5, 2026](https://x.com/bcherny/status/2019472394696683904): agent teams launch note
+- [Boris Cherny (@bcherny) on X, February 21, 2026](https://x.com/bcherny/status/2025007393290272904): git worktree support
+- [Boris Cherny (@bcherny) on X, June 29, 2026](https://x.com/bcherny/status/2071647677591466098): subagents run in the background by default
+- [Claude Code Subagents Tutorial (YouTube)](https://www.youtube.com/watch?v=Pif98jOScYc): community tutorial, title confirmed via oEmbed
+- [Claude Code hooks: 15 working examples](https://agentskills.codes/blog/claude-code-hooks-examples): agentskills.codes
+- [Opus 5.5 vs Sonnet 5.5 for agent skills](https://agentskills.codes/blog/opus-5-5-vs-sonnet-5-5-for-agent-skills): agentskills.codes
+- [agentskills.codes skills catalog](https://agentskills.codes/skills/subagent-creator): entries linked above
