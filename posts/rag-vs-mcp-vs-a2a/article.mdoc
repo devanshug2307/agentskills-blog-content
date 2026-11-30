@@ -1,0 +1,639 @@
+Four acronyms keep landing in the same architecture diagrams: RAG, MCP, A2A and Agent Skills, sitting on top of an older primitive called function calling. Search suggestions frame them as rivals ("rag vs mcp", "mcp vs a2a"), and that framing is the source of most of the confusion. They answer different questions. What does the model know? What can it touch? Who else can it ask? How should it do the work?
+
+Short version, as of November 30, 2026: use RAG to give a model knowledge it was not trained on, MCP to connect it to live tools and data, A2A to hand work to another team's agent, and Agent Skills to teach it your procedures. Function calling is the mechanism underneath tool use in all of them. Most real systems end up using two or three, and this guide shows where each one stops.
+
+{% youtube id="pcEovm0v4pc" title="API vs RAG vs MCP vs A2A Explained in 19 Minutes" /%}
+
+*A 19-minute walkthrough from the Codist channel that covers the same four-way split. Watch it first if you prefer video, then use the tables below as a reference.*
+
+## The short answer
+
+Each approach changes a different part of an agent:
+
+- **RAG** changes what the model reads. It retrieves relevant text from your documents and pastes it into the prompt.
+- **Function calling** changes what the model can do inside one application. The model emits a structured call, your code runs it.
+- **MCP** (Model Context Protocol) standardizes how any AI application connects to tools, data and prompts exposed by a server.
+- **A2A** (Agent2Agent protocol) standardizes how one agent discovers and delegates work to another agent that it does not control.
+- **Agent Skills** (the `SKILL.md` format) packages instructions, scripts and reference files so an agent loads know-how only when a task needs it.
+
+Quick picks:
+
+- **Best for fresh or private knowledge:** RAG.
+- **Best for one app with a handful of your own functions:** function calling.
+- **Best for plugging one agent into many external systems:** MCP.
+- **Best for cross-team or cross-vendor agent collaboration:** A2A.
+- **Best for repeatable team procedures:** Agent Skills.
+- **Best free option:** all five cost nothing to adopt as specs or techniques. Your real spend is model tokens, hosting and the time to maintain them.
+
+## Master comparison table
+
+| Approach | What it is | Who talks to whom | Status (checked Nov 30, 2026) | Open standard? | Where the cost shows up | Key limit | Standout |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| RAG | Retrieve text, add it to the prompt, generate | App to a search index, then to the model | Technique from a 2020 paper (Lewis et al., arXiv 2005.11401), no governing body | No (a pattern, not a spec) | Embeddings, vector store, extra prompt tokens | Answer quality is capped by retrieval quality | Fresh, private, citable knowledge |
+| Function calling | Model returns a structured call that your code executes | Model to your application | Feature of model APIs; Claude docs call it "tool use (also called function calling)" | No (vendor API shapes differ) | Tool definitions in every request, your own function code | You write and host every function | Simplest path to a working tool |
+| {% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/rag-vs-mcp-vs-a2a/logos/mcp.png" name="MCP" size=24 /%} MCP | Client-server protocol for tools, resources and prompts | AI application (client) to MCP server | Spec revision 2026-07-28; donated to the Agentic AI Foundation under the Linux Foundation on Dec 9, 2025 | Yes | Server hosting, tool schemas in context, security review | Every connected server widens the attack and context surface | Write an integration once, use it in many hosts |
+| {% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/rag-vs-mcp-vs-a2a/logos/a2a.png" name="A2A" size=24 /%} A2A | Protocol for agent discovery, messaging and tasks | Client agent to remote agent | v1.0.0 released Mar 12, 2026, v1.0.1 on May 28, 2026; Linux Foundation hosted | Yes | Running agents as network services, auth, task state | Overkill unless the other agent is independent | Opaque agents collaborate without sharing internals |
+| {% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/rag-vs-mcp-vs-a2a/logos/agent-skills.png" name="Agent Skills" size=24 /%} Agent Skills | Folder with `SKILL.md`, scripts and references | Host agent to local files | Open format; donated to the Agentic AI Foundation on Oct 22, 2026 | Yes | Authoring time, a trusted source, a host that runs scripts | Instructions are advisory, not enforcement | Cheap to write, loaded only when relevant |
+
+## RAG: give the model knowledge it was not trained on
+
+
+Retrieval-augmented generation combines a language model with an external, searchable memory. The term comes from the 2020 paper "Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks" by Patrick Lewis and colleagues at Facebook AI Research, University College London and New York University, which paired a pre-trained seq2seq model with a dense vector index of Wikipedia. The modern version is simpler: split your documents into chunks, embed them, store the vectors, and at question time fetch the closest chunks and add them to the prompt.
+
+**Who it is for:** teams whose answers depend on documents the model never saw, such as a help center, contracts, internal wikis, product manuals or a codebase.
+
+**Key features**
+
+- Updates by re-indexing documents, with no model retraining.
+- Answers can cite the retrieved passages, which helps audits.
+- Works with any model, because the only interface is text in the prompt.
+- Retrieval can be vector search, keyword search (BM25), or a hybrid, optionally followed by a reranker.
+
+**Pros**
+
+- Fresh and private knowledge without fine-tuning.
+- Provenance: you can show which passage supported an answer.
+- Cheap to start. A proof of concept needs an embedding model and a small index.
+
+**Cons**
+
+- Retrieval is the weak link. Poor chunking or a mismatched embedding model produces confident answers from the wrong passage.
+- Read-only. RAG fetches text; it does not act on anything.
+- Retrieved documents are untrusted input and can carry prompt injection.
+- You own an index pipeline: ingestion, refresh, access control per document.
+
+**Benefits for your use case:** if the question is "what does our policy say", RAG is the right tool. If the question is "refund this order", it is not.
+
+**Cost and limits:** there is no standard price. You pay for embeddings, vector storage or a search service, and the extra prompt tokens on every query. Limits are set by your model's context window and your retrieval budget.
+
+**Standout use case:** question answering over a large, changing document set where wrong answers need to be traceable.
+
+**Skip it if:** the data is small enough to paste into the prompt, or the data lives behind a live API where a direct tool call returns an exact answer.
+
+### A minimal RAG flow you can run
+
+This is a toy version that uses only the Python standard library: bag-of-words vectors and cosine similarity stand in for a real embedding model and vector database. I ran it on November 30, 2026 with Python 3 and it printed the prompt shown below.
+
+```python
+import math, re
+from collections import Counter
+
+DOCS = {
+    "refund-policy.md": "Refunds are issued within 14 days of purchase. Annual plans are refunded pro rata.",
+    "sso-setup.md": "SAML single sign-on is available on the Enterprise plan. Configure it under Admin settings.",
+    "rate-limits.md": "The API allows 600 requests per minute per key. Exceeding this returns HTTP 429.",
+}
+
+def tok(t): return re.findall(r"[a-z0-9]+", t.lower())
+def vec(t): return Counter(tok(t))
+def cos(a, b):
+    num = sum(a[k] * b[k] for k in a)
+    den = math.sqrt(sum(v*v for v in a.values())) * math.sqrt(sum(v*v for v in b.values()))
+    return num / den if den else 0.0
+
+index = {name: vec(text) for name, text in DOCS.items()}   # 1. index (offline)
+
+def retrieve(q, k=1):                                       # 2. retrieve
+    qv = vec(q)
+    return sorted(index, key=lambda n: cos(qv, index[n]), reverse=True)[:k]
+
+def build_prompt(q):                                        # 3. augment
+    ctx = "\n".join(f"[{n}] {DOCS[n]}" for n in retrieve(q))
+    return f"Answer using only the context.\n\nContext:\n{ctx}\n\nQuestion: {q}"
+
+print(build_prompt("What happens if I hit the API rate limit?"))   # 4. send to any LLM
+```
+
+Output:
+
+```text
+Answer using only the context.
+
+Context:
+[rate-limits.md] The API allows 600 requests per minute per key. Exceeding this returns HTTP 429.
+
+Question: What happens if I hit the API rate limit?
+```
+
+Swap `vec` for a real embedding model, `index` for a vector store, and step 4 for a model call. The shape of the flow stays the same.
+
+## Function calling: the primitive under everything else
+
+
+Function calling, also called tool use, lets a model ask your application to run a function. Anthropic's tool-use documentation describes it as letting Claude call functions that you define or that Anthropic provides: the model decides when to call a tool from the user's request and the tool's description, then returns a structured call. For client tools, the call runs in your application and the response carries `stop_reason: "tool_use"`. Server tools run on Anthropic's infrastructure and return results in the same response.
+
+**Who it is for:** developers building a single application that needs a few well-defined actions, such as looking up an order or creating a calendar event.
+
+**Key features**
+
+- You describe each function with a name, a description and a JSON Schema (`input_schema` in Claude's API).
+- The model returns arguments; your code validates, executes, and sends back a result.
+- You stay in control of execution, permissions and logging.
+
+```json
+{
+  "name": "get_refund_status",
+  "description": "Look up the refund status for an order ID.",
+  "input_schema": {
+    "type": "object",
+    "properties": { "order_id": { "type": "string" } },
+    "required": ["order_id"]
+  }
+}
+```
+
+When the model decides to use it, the response contains a `tool_use` block along these lines (illustrative values):
+
+```json
+{ "type": "tool_use", "id": "toolu_example", "name": "get_refund_status", "input": { "order_id": "A-1042" } }
+```
+
+**Pros**
+
+- No extra infrastructure. It is a field in the API request.
+- Full control over what runs and how errors are handled.
+- Works with the model features you already pay for.
+
+**Cons**
+
+- Schemas and message shapes differ between model vendors, so code is not portable by default.
+- Every function is custom work, and each app re-implements the same integrations.
+- Definitions occupy tokens on every request.
+
+**Benefits for your use case:** the fastest way to prove that an agent can do something useful. You can add MCP later without throwing the work away, because an MCP client ends up exposing server tools to the model through this same mechanism.
+
+**Cost and limits:** no separate fee in the sources I checked beyond the tokens that tool definitions and results consume. Check your provider's pricing page for current rates.
+
+**Skip it if:** you need the same integrations in several AI hosts, or you want users to add their own tools without code changes in your app.
+
+## MCP: one protocol for tools, data and prompts
+
+{% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/rag-vs-mcp-vs-a2a/logos/mcp.png" name="MCP" size=40 /%}
+
+The Model Context Protocol is an open protocol for connecting AI applications to external systems. Its documentation compares it to a USB-C port for AI applications. Anthropic introduced it in 2024 and donated it to the Agentic AI Foundation (AAIF), a directed fund under the Linux Foundation, on December 9, 2025. The current specification revision at modelcontextprotocol.io is 2026-07-28.
+
+An MCP server exposes three building blocks, per the official server-concepts page:
+
+| Building block | What it is | Who controls it |
+| --- | --- | --- |
+| Tools | Functions the model can call, discovered with `tools/list` and run with `tools/call` | The model |
+| Resources | Read-only data such as files, schemas or documents | The application |
+| Prompts | Reusable instruction templates | The user |
+
+**Who it is for:** anyone who wants one integration to work across several AI hosts, and teams that want to expose internal systems to agents in a governed way.
+
+**Key features**
+
+- Discovery: a client asks the server what it offers, so new tools appear without changing the host.
+- Stateless by design in the 2026-07-28 revision: each request carries the protocol version and client capabilities.
+- Optional extensions, including Tasks for long-running work (the server hands back a durable handle the client can poll).
+- A large ecosystem. Anthropic reported more than 10,000 active public MCP servers in December 2025 (vendor-reported), and listed ChatGPT, Cursor, Gemini, Microsoft Copilot and VS Code among adopters.
+
+A minimal client config for a local server, in the `.mcp.json` format that Claude Code documents:
+
+```json
+{
+  "mcpServers": {
+    "filesystem": {
+      "command": "npx",
+      "args": ["-y", "@modelcontextprotocol/server-filesystem", "/Users/me/projects"]
+    }
+  }
+}
+```
+
+The package is on npm (version 2.4.1 when I checked on November 30, 2026). I did not launch it for this article, so treat the snippet as a documented pattern rather than a tested setup.
+
+What a tool call looks like on the wire, excerpted from the MCP docs' travel example (the real request also carries required `_meta` fields such as the protocol version, omitted here):
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "tools/call",
+  "params": {
+    "name": "searchFlights",
+    "arguments": { "origin": "New York", "destination": "Barcelona", "date": "2027-06-15" }
+  }
+}
+```
+
+**Pros**
+
+- Build once, use in many hosts. The same server works in any client that speaks MCP.
+- Clear separation between the model, the host and the integration.
+- Neutral governance now that it sits under the Linux Foundation.
+
+**Cons**
+
+- Each connected server adds tool definitions to what the model sees, so too many servers can crowd the context window. How much depends on the host, and I did not measure it.
+- Servers are code that you run or trust. A malicious or over-privileged server is a real risk.
+- The spec is moving. The 2026-07-28 revision deprecated roots, sampling and protocol logging, so check your SDK against the revision it targets.
+
+**Benefits for your use case:** if three different agents need access to your ticketing system, MCP means one server instead of three custom integrations.
+
+**Cost and limits:** the protocol is free. Costs are server hosting, auth, review time and the tokens spent on tool schemas.
+
+**Standout use case:** a coding agent that talks to GitHub, a database and an internal API through off-the-shelf servers.
+
+**Skip it if:** you have one app and two functions. Plain function calling is simpler.
+
+## A2A: let independent agents work together
+
+{% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/rag-vs-mcp-vs-a2a/logos/a2a.png" name="A2A" size=40 /%}
+
+The Agent2Agent protocol standardizes how agents discover each other, exchange messages and run tasks, even when they are built on different frameworks or owned by different organizations. A2A was originally developed by Google and is now hosted by the Linux Foundation. The A2A community released v1.0 on March 12, 2026, calling it the first stable, production-ready version. A v1.0.1 release followed on May 28, 2026. The project's technical steering committee includes AWS, Cisco, Google, IBM Research, Microsoft, Salesforce, SAP and ServiceNow. The Linux Foundation reported more than 150 supporting organizations on April 9, 2026.
+
+{% figure src="https://a2a-protocol.org/latest/assets/a2a-actors.png" alt="Diagram of the actors in an A2A interaction, from the A2A protocol documentation" caption="The actors in an A2A interaction, from the A2A protocol documentation. Source: A2A Protocol (a2a-protocol.org)" /%}
+
+**Who it is for:** teams whose agent needs to delegate to an agent run by someone else, such as a partner's fraud-review agent or another department's specialist.
+
+**Key features**
+
+- **Agent Card:** a JSON document, served at `/.well-known/agent-card.json`, that describes identity, supported interfaces, capabilities, skills and auth requirements.
+- **Tasks and artifacts:** the remote agent can return a direct message or create a task with a lifecycle, status updates and result artifacts.
+- **Three delivery styles:** polling, streaming and push notifications (webhooks).
+- **Three protocol bindings:** JSON-RPC, gRPC and HTTP+JSON, with version negotiation per interface.
+- **v1.0 additions:** signed Agent Cards for identity verification and multi-tenancy.
+- **Opaque by design:** agents collaborate without exposing internal memory, tools or logic.
+
+An illustrative Agent Card using the field names from the v1.0 specification (the URL and agent are made up):
+
+```json
+{
+  "name": "Fraud Review Agent",
+  "description": "Reviews refund requests for fraud signals and returns a risk assessment.",
+  "version": "1.0.0",
+  "supportedInterfaces": [
+    {
+      "url": "https://fraud.example.com/a2a",
+      "protocolBinding": "HTTP+JSON",
+      "protocolVersion": "1.0"
+    }
+  ],
+  "capabilities": { "streaming": true, "pushNotifications": false },
+  "defaultInputModes": ["text/plain"],
+  "defaultOutputModes": ["text/plain", "application/json"],
+  "skills": [
+    {
+      "id": "refund-fraud-review",
+      "name": "Refund fraud review",
+      "description": "Scores a refund request and explains the main risk factors.",
+      "tags": ["fraud", "refunds"],
+      "examples": ["Review refund request R-2291 for fraud risk"]
+    }
+  ]
+}
+```
+
+**Pros**
+
+- Works across frameworks and vendors, with five production-ready SDK languages, per the Linux Foundation (it names JavaScript, Java, Go and .NET alongside the original Python).
+- Built for long-running, stateful work, which function calls handle poorly.
+- Keeps the other agent's internals private.
+
+**Cons**
+
+- Real operational weight: the remote agent is a network service with auth, versioning and task state.
+- Young compared with MCP. v1.0 contained breaking changes from v0.3, though Agent Cards can advertise both versions during migration.
+- Many "multi-agent" setups do not need it. Sub-agents inside one process are not an A2A use case.
+
+**Benefits for your use case:** you can treat another team's agent as a black box with a published contract, rather than reaching into its tools.
+
+**Cost and limits:** the spec is free; you pay for hosting and operating agents as services.
+
+**Standout use case:** a procurement agent that asks a supplier's agent for a quote and follows the task until it completes.
+
+**Skip it if:** the "other agent" is a function in your codebase or a regular API.
+
+One naming trap: an A2A Agent Card has a `skills` array, but an `AgentSkill` there describes a capability the agent offers. It is not the same thing as an Agent Skills folder with a `SKILL.md` file. The two specifications define different artifacts.
+
+## Agent Skills: package know-how, load it on demand
+
+{% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/rag-vs-mcp-vs-a2a/logos/agent-skills.png" name="Agent Skills" size=40 /%}
+
+An Agent Skill is a folder containing a `SKILL.md` file plus optional scripts, references and assets. Anthropic introduced skills in October 2025 and published the format as an open standard in December 2025. On October 22, 2026, it donated the standard, along with the name, logo, GitHub organization and the agentskills.io domain, to the Agentic AI Foundation.
+
+The format is small. `SKILL.md` starts with YAML frontmatter, then a Markdown body:
+
+```markdown
+---
+name: refund-triage
+description: Triage customer refund requests. Use when a user asks about refunds, chargebacks or billing disputes.
+license: Apache-2.0
+compatibility: Needs access to the billing MCP server
+---
+
+Steps:
+
+1. Look up the order and the plan type.
+2. If the purchase is older than 14 days, explain the policy and stop.
+3. Otherwise, request a fraud review before approving anything over the limit.
+4. Reply using the template in `references/reply-template.md`.
+```
+
+The agentskills.io specification sets these frontmatter rules:
+
+| Field | Required | Rule |
+| --- | --- | --- |
+| `name` | Yes | Max 64 characters, lowercase letters, numbers and hyphens, no leading or trailing hyphen |
+| `description` | Yes | Max 1024 characters, says what the skill does and when to use it |
+| `license` | No | License name or a reference to a bundled file |
+| `compatibility` | No | Max 500 characters, environment requirements |
+| `metadata` | No | Key-value map of extra properties |
+| `allowed-tools` | No | Space-separated pre-approved tools (marked experimental) |
+
+**Who it is for:** teams that repeat the same multi-step task and want agents to do it the same way every time: a code review checklist, a document template, a deployment runbook.
+
+**Key features**
+
+- **Progressive disclosure:** hosts load only `name` and `description` at startup (about 100 tokens per skill, per the spec), the body when the skill is activated (under 5,000 tokens recommended), and extra files only when needed.
+- **Portable:** the same folder works in any compliant host.
+- **Can bundle scripts:** deterministic code for steps that should not be left to token generation.
+
+{% figure src="https://platform.claude.com/docs/images/agent-skills-architecture.svg" alt="Architecture diagram showing how Agent Skills integrate with an agent's configuration and its virtual machine" caption="How skills plug into an agent's configuration and runtime, from Anthropic's Agent Skills documentation. This diagram shows Claude's implementation, not the open spec itself. Source: Anthropic (platform.claude.com)" /%}
+
+{% figure src="https://platform.claude.com/docs/images/agent-skills-context-window.svg" alt="Diagram of skill metadata and instructions loading into the context window in stages" caption="Skills load into the context window in stages: metadata first, instructions when triggered, extra files on demand. Source: Anthropic (platform.claude.com)" /%}
+
+**Pros**
+
+- Cheapest of the five to create. It is Markdown in a folder.
+- Context-efficient, because most skills cost only their description until used.
+- Reviewable and versionable like any other file.
+
+**Cons**
+
+- Advisory only. A line such as "do not run migrations" guides the model but does not stop a privileged tool from being called.
+- No wire protocol. Skills do not connect to anything by themselves.
+- Supply-chain risk. Anthropic's own guidance says malicious skills can introduce vulnerabilities or direct an agent to exfiltrate data, so install from trusted sources and read the bundled files first.
+
+**Benefits for your use case:** skills are where "how we do it here" lives, which neither RAG nor MCP provides well.
+
+**Adoption (vendor-reported):** Anthropic says more than 70 agent platforms integrated the standard between December 2025 and October 2026, including ChatGPT, Cursor, GitHub Copilot and VS Code, and cites 1 million published skills and nearly 280 million installs. A third-party check by wild.codes counted 46 products in the standard's own public client list on October 23, 2026, and found no public dataset behind the install totals. Treat the larger numbers as unverified.
+
+**Cost and limits:** free to author. The practical limit is that the host must support skills and, for scripts, a way to run code.
+
+**Standout use case:** encoding a team's review checklist or report format so every agent session follows it.
+
+**Skip it if:** you need to reach an external system. A skill can say how to use a tool, but it cannot be the tool.
+
+### Skills are also arriving inside MCP
+
+MCP now has an official Skills extension (`io.modelcontextprotocol/skills`) so a server can ship the skill that explains how to use its tools. The MCP docs say SEP-2640 is Final, and its pull request merged on September 13, 2026. It adds `skills/list` and `skills/get` methods and serves skill files as resources, usually under a `skill://` URI. The docs note that SDK and host support is still being implemented, and they require hosts to treat served skill content as untrusted input. So the line between MCP and Skills is thinning on the distribution side, while the roles stay distinct.
+
+## Who governs what: the Linux Foundation picture
+
+Three of the five items now sit under the same umbrella. The Agentic AI Foundation was formed on December 9, 2025, with MCP, Block's goose and OpenAI's AGENTS.md as founding projects. On October 22, 2026, it announced four new projects (Agent Skills, Open Responses, OpenEnv and OpenSandbox), bringing it to 10 hosted projects, and its announcement lists the A2A protocol among them.
+
+| Project | Origin | Foundation status (as of Nov 30, 2026) |
+| --- | --- | --- |
+| MCP | Anthropic, introduced 2024 | Donated to AAIF on Dec 9, 2025 |
+| A2A | Originally developed by Google, now hosted by the Linux Foundation | Listed by AAIF among its projects (Oct 22, 2026 announcement); v1.0 released Mar 12, 2026 |
+| Agent Skills | Anthropic, Oct 2025 launch, open standard Dec 2025 | Donated to AAIF on Oct 22, 2026 |
+| RAG | Academic technique (2020) | No governing body |
+| Function calling | Model vendor API feature | Defined by each vendor |
+
+The skills donation drew first-party reaction on the day:
+
+{% x id="2113328526413996100" /%}
+
+{% x id="2113299854138945588" /%}
+
+{% x id="2113333859907747871" /%}
+
+For context on what a neutral home changes: the maintainers of the open standards are no longer one company. The Anthropic announcement says engineers from Anthropic, Google, OpenAI and others will maintain the Agent Skills standard as individuals, with David Soria Parra and Mahesh Murag as lead maintainers. Anyone can still use or contribute to the standard without joining the foundation.
+
+## Feature matrix
+
+| Capability | RAG | Function calling | MCP | A2A | Agent Skills |
+| --- | --- | --- | --- | --- | --- |
+| Brings private documents into the answer | Yes | Partial (via your function) | Yes (resources or tools) | Partial (via a remote agent) | Partial (bundled references only) |
+| Lets the model take actions | No | Yes | Yes | Yes (through the remote agent) | Partial (scripts, if the host runs code) |
+| Standard wire protocol across vendors | No | No | Yes | Yes | Partial (a file format, not a protocol) |
+| Runtime discovery of capabilities | No | No | Yes (`tools/list`) | Yes (Agent Card) | Yes (frontmatter scan) |
+| Long-running work with status updates | No | No | Partial (Tasks extension) | Yes | No |
+| Talks to an agent you do not control | No | No | No | Yes | No |
+| Encodes step-by-step procedures | Partial | No | Partial (prompts) | No | Yes |
+| Loads context only when relevant | Partial (top-k retrieval) | No | Partial (depends on the host) | No | Yes (by design) |
+| Needs a running service | Yes (index) | Yes (your function) | Yes (server) | Yes (remote agent) | No (files, unless scripts) |
+| Neutral foundation governance | No | No | Yes | Yes | Yes |
+
+## Head-to-head comparisons
+
+### RAG vs MCP: which to pick
+
+RAG and MCP are not substitutes. RAG is a retrieval technique: find relevant passages and add them to a prompt. MCP is a connection protocol: let an application discover and call tools or read resources on a server.
+
+They overlap in one place. An MCP server can expose a search tool or a resource that is backed by a RAG pipeline. In that setup, MCP is the transport and RAG is what happens behind it.
+
+- **Pick RAG** when the task is answering questions from a large body of text that is not in the model's training data.
+- **Pick MCP** when the agent needs live data or actions: query a database, create an issue, send a message.
+- **Use both** when an agent must look up policy text (RAG, possibly exposed via an MCP search tool) and then act on it (MCP tools).
+
+A useful test: if the right answer exists as an exact value in a system of record, call a tool. If it is spread across prose, retrieve.
+
+### MCP vs A2A: which to pick
+
+The A2A documentation puts it plainly: MCP connects an agent to tools, APIs and data, while A2A connects it to other agents, and you can use both. The A2A site illustrates this with an auto repair shop, where mechanic agents use diagnostic tools (MCP territory) but coordinate with customers and suppliers through agent-to-agent conversation (A2A territory).
+
+{% youtube id="BMDFPOyezH4" title="A2A vs MCP: AI Agent Communication Explained" /%}
+
+*IBM Technology on how the two protocols divide the work.*
+
+- **Pick MCP** when the other side is a tool: it takes structured input, runs, and returns a result.
+- **Pick A2A** when the other side is an agent with its own reasoning, memory and tools, and the work may take time, need clarification or stream partial results.
+- **Use both** in multi-agent systems: MCP inside each agent, A2A between agents. The A2A v1.0 announcement describes the same split.
+
+If you cannot name who owns the other agent, you probably do not need A2A yet.
+
+### MCP vs Agent Skills: which to pick
+
+MCP gives an agent capabilities; skills tell it how to use them well. An MCP server for your CRM can read contacts and update deal stages. A skill describes the research sequence your team follows before writing outreach.
+
+- **Pick MCP** when you need to reach an external system.
+- **Pick a skill** when the agent already has the tools but improvises the process.
+- **Use both** for anything repeatable that touches real systems, and consider the new Skills over MCP extension if you want the server to ship its own usage guidance.
+
+On context cost, the two behave differently by design. A skill costs about its description until it is activated. MCP tool definitions are what the host shows the model, so a large server list costs more context, depending on the host. For a deeper look at the instruction-file side, see our comparison of [AGENTS.md, CLAUDE.md, SKILL.md and Cursor rules](https://agentskills.codes/blog/agents-md-vs-claude-md-vs-skill-md-vs-cursor-rules).
+
+### Skills vs RAG: which to pick
+
+Both put extra text in front of the model on demand, which is why they get confused. The difference is what the text is.
+
+- **RAG retrieves facts.** The corpus is large, changes often, and the right chunk is found by similarity at query time.
+- **Skills load procedures.** The set is small, curated by humans, and chosen by the model from short descriptions.
+
+If the content answers "what is true", index it. If it answers "what should I do, in what order", write a skill. A skill can also tell the agent when and how to run a RAG search, which is often the cleanest way to combine them.
+
+### Function calling vs MCP: which to pick
+
+MCP is not an alternative to function calling; it standardizes the layer around it. An MCP client discovers tools from a server and then offers them to the model, which uses its normal tool-calling interface to request them.
+
+- **Pick plain function calling** for one application with a few functions you own. It has the least overhead.
+- **Pick MCP** when integrations should be reusable across hosts, owned by different teams, or installable by users.
+- **Migrate when:** you copy the same function definitions into a second app, or someone asks to use your tools from another AI client.
+
+## Putting it together: one agent, all five
+
+Consider a support agent for a SaaS product.
+
+1. **RAG** retrieves the relevant passage from the help center and refund policy.
+2. **A skill** (`refund-triage`) tells the agent the order of steps and which template to use.
+3. **MCP servers** give it access to the billing system and the ticketing tool.
+4. **Function calling** is how the model requests each of those tool calls, whether the tool is local or comes from an MCP server.
+5. **A2A** lets the agent hand a high-value refund to the finance team's fraud-review agent and wait for the result as a task.
+
+Remove any layer and a specific job gets worse: no RAG and the policy answers are guesses, no skill and the process drifts, no MCP and the agent cannot act, no A2A and the fraud check is a manual handoff.
+
+## Decision guide
+
+| You need to... | Use | Why |
+| --- | --- | --- |
+| Answer questions from a large, changing document set | RAG | Retrieval keeps knowledge fresh without retraining |
+| Add one or two actions to a single app | Function calling | Least infrastructure |
+| Reuse integrations across several AI hosts | MCP | One server, many clients |
+| Let users plug in their own tools | MCP | Discovery and a standard client |
+| Delegate to an agent run by another team or vendor | A2A | Published contract, task lifecycle, opaque internals |
+| Make agents follow your procedure the same way every time | Agent Skills | Portable, loaded on demand |
+| Keep the context window small with many capabilities | Agent Skills first, then audit MCP servers | Skills load incrementally |
+| Run work that takes minutes or hours with status | A2A (or MCP with the Tasks extension) | Both define task handles; A2A adds agent-to-agent semantics |
+| Ship usage guidance together with an MCP server | MCP Skills extension | Skill and tools travel together (host support still rolling out) |
+
+A quick path through the choices:
+
+1. Is the missing piece **knowledge**? Start with RAG.
+2. Is it **an action in an external system**? Use function calling, and move to MCP when reuse matters.
+3. Is it **a process or standard** you want followed? Write a skill.
+4. Is it **another agent** that you do not own? Use A2A.
+
+## Common mistakes
+
+- **Treating them as a ranking.** They do different jobs, so "which is best" has no single answer.
+- **Using RAG for exact lookups.** A vector search for an order status is slower and less reliable than a tool call.
+- **Adding MCP servers without limits.** Every server adds tools to the model's view. Connect what the task needs and review permissions.
+- **Trusting a skill to enforce policy.** Skills guide behavior. Enforce permissions in the tool layer and the underlying service.
+- **Reaching for A2A inside one process.** Sub-agents in a single application are an internal design choice, not an interoperability problem.
+- **Confusing the two meanings of "skill".** A2A `AgentSkill` entries and Agent Skills `SKILL.md` folders are different things.
+- **Installing skills or MCP servers from unknown sources.** Both are code or instructions that run with your agent's authority.
+- **Ignoring spec versions.** MCP's current revision is 2026-07-28 and A2A has gone from v0.3 to v1.0, so pin versions and read migration notes.
+- **Skipping evaluation of retrieval.** Measure whether the right chunk is returned before tuning prompts.
+
+## Setup checklist
+
+- [ ] Write down the job: knowledge, action, process, or delegation.
+- [ ] Start with the smallest mechanism that fits (usually function calling or a skill).
+- [ ] For RAG, build a small test set of questions with known source passages and check retrieval before generation.
+- [ ] For MCP, confirm which spec revision your host and SDK target, and give each server least-privilege credentials.
+- [ ] For A2A, publish an Agent Card, decide on auth, and plan for versioning before exposing the agent.
+- [ ] For skills, keep `description` specific about when to use the skill, and read bundled scripts before installing third-party skills.
+- [ ] Log tool calls and task outcomes so you can see which layer failed.
+
+## Skills and MCP servers that work with these tools
+
+These catalog entries were found with the agentskills.codes API on November 30, 2026, and each `/skills/` page returned HTTP 200. Install counts are the registry's own numbers on that date.
+
+- [mcp-builder](https://agentskills.codes/skills/mcp-builder) (Anthropic, 136 installs): a guide for creating high-quality MCP servers. Start here if you decide to wrap an internal API.
+- [mcp-integration](https://agentskills.codes/skills/mcp-integration) (Anthropic, 21 installs): helps add and configure MCP servers in a project, the practical companion to the config shown above.
+- [skill-creator](https://agentskills.codes/skills/skill-creator) (Anthropic, 128 installs): a guide for authoring effective skills, useful before you write your first `SKILL.md`.
+- [rag-implementation](https://agentskills.codes/skills/rag-implementation) (wshobson, 10 installs): covers building RAG systems with vector databases and semantic search.
+- [embedding-strategies](https://agentskills.codes/skills/embedding-strategies) (wshobson, 8 installs): helps choose and tune embedding models for search and RAG.
+- [rag-engineer](https://agentskills.codes/skills/rag-engineer) (davila7): chunking, embedding models and retrieval optimization in one skill.
+- [a2a-server-config](https://agentskills.codes/skills/a2a-server-config) (diegosouzapw): server configuration patterns for agent-to-agent setups.
+- [adk-deployment-specialist](https://agentskills.codes/skills/adk-deployment-specialist) (jeremylongshore): deploys Vertex AI ADK agents that use the A2A protocol and Agent Cards.
+- [openrouter-function-calling](https://agentskills.codes/skills/openrouter-function-calling) (jeremylongshore, 5 installs): function and tool calling patterns for OpenRouter models.
+- [agent-memory-systems](https://agentskills.codes/skills/agent-memory-systems) (davila7, 5 installs): memory design for agents, relevant when RAG becomes long-term memory.
+
+More reading on the catalog side: [best MCP servers for developers in 2026](https://agentskills.codes/blog/best-mcp-servers-for-developers-2026), [Context7 and the best docs MCP servers](https://agentskills.codes/blog/context7-and-best-docs-mcp-servers-2026), [best memory MCP servers for Claude Code](https://agentskills.codes/blog/best-memory-mcp-servers-for-claude-code-2026), and [Claude Agent SDK vs OpenAI Agents SDK vs Google ADK](https://agentskills.codes/blog/claude-agent-sdk-vs-openai-agents-sdk-vs-google-adk-2026).
+
+## How we evaluated
+
+This is a research guide, not a benchmark. Here is exactly what I did on November 30, 2026:
+
+- **Read primary sources:** the MCP documentation and specification pages, the A2A specification and GitHub releases, the agentskills.io specification, Anthropic's tool-use and Agent Skills documentation, the Anthropic engineering post on Agent Skills, the Linux Foundation and AAIF press releases, and the original RAG paper abstract.
+- **Ran code:** the RAG example above, with Python 3 standard library only. It printed the output shown. I also queried the npm registry for the filesystem server's current version.
+- **Did not run:** an MCP server inside a host, an A2A agent, or a skill inside an agent runtime. The MCP config and the Agent Card are patterns built from documented fields, not tested deployments.
+- **Verified media and links:** the YouTube ids through oEmbed, the X posts through the syndication endpoint, the image URLs with HTTP header checks, and every internal and external link for an HTTP 200.
+- **Labeled vendor claims:** adoption and install numbers from Anthropic are marked vendor-reported, and the one independent check I found is cited next to them.
+- **No neutral benchmark:** there is no neutral benchmark comparing these five approaches, because they do not compete on one metric. I made no performance or token-savings claims beyond what the specs state.
+
+## FAQ
+
+### What is the difference between RAG and MCP?
+
+RAG is a technique for retrieving relevant text and adding it to a model's prompt so answers reflect your documents. MCP is a protocol for connecting AI applications to tools, data and prompts on servers. RAG improves what the model knows; MCP expands what it can reach and do. An MCP server can wrap a RAG pipeline, so the two often work together.
+
+### Is MCP a replacement for RAG?
+
+No. MCP can deliver data to a model, including documents through resources, but it does not decide which passages are relevant. If you need semantic retrieval over a large corpus, you still need a retrieval step. If the data is available through an exact query, an MCP tool is often better than RAG.
+
+### What is the difference between MCP and A2A?
+
+MCP connects an agent to tools, APIs and data. A2A connects an agent to other agents. The A2A documentation describes them as complementary: use MCP inside an agent and A2A between agents. A tool takes input and returns a result; an agent can reason, ask questions and run long tasks.
+
+### What is the difference between MCP and Agent Skills?
+
+MCP provides capabilities (tools and data) through a client-server protocol. Agent Skills provide instructions and resources in a folder with a `SKILL.md` file. MCP lets the agent do things; skills teach it how your team wants them done. An official MCP extension now lets servers distribute skills, though SDK and host support is still being implemented as of this writing.
+
+### Are Agent Skills the same as A2A skills?
+
+No. An A2A Agent Card lists `skills` that describe what a remote agent can do. An Agent Skill is a directory with a `SKILL.md` file that instructs an agent. They share a word but are defined by different specifications.
+
+### Is function calling the same as MCP?
+
+No. Function calling is a model API feature: the model returns a structured request and your code runs it. MCP is a protocol that standardizes how tools are exposed and discovered. In an MCP setup, the host still uses the model's tool-calling interface to let the model request MCP tools.
+
+### Do I need A2A if I already use MCP?
+
+Only if your agent must collaborate with an independent agent that you do not control. If your tools are functions or APIs, MCP or plain function calling is enough. Many production systems use no A2A at all.
+
+### Which should I learn first?
+
+Start with function calling, because the rest build on the idea of a model requesting an action. Then learn RAG for knowledge, MCP for integrations, and skills for procedures. Learn A2A when you have a real multi-agent boundary to cross.
+
+### Who maintains MCP, A2A and Agent Skills now?
+
+MCP was donated to the Agentic AI Foundation, a directed fund under the Linux Foundation, on December 9, 2025. Agent Skills was donated to the same foundation on October 22, 2026. A2A is hosted by the Linux Foundation, and the AAIF's October 2026 announcement lists it among its projects. Each keeps its own maintainers and specification process.
+
+### Can these approaches be combined in one agent?
+
+Yes, and most mature agents do. A typical stack uses RAG for knowledge, MCP servers for tools, skills for procedures, and function calling as the underlying request mechanism, with A2A added when delegating to external agents.
+
+### Is RAG still needed when models have large context windows?
+
+Often yes. A large window lets you include more text, but you still have to pick which text, keep it fresh, control access, and pay for the tokens. RAG is the selection and refresh layer. For a small, stable document set, pasting it into the prompt can be simpler.
+
+### Are these standards safe to use with untrusted sources?
+
+Not by default. Retrieved documents can contain prompt injection, MCP servers can be over-privileged or malicious, and skills can instruct an agent to take harmful actions. The MCP Skills extension itself requires hosts to treat skill content from servers as untrusted input, and Anthropic advises auditing skills from less trusted sources. Use least privilege and review what you install.
+
+### Where can I find ready-made skills and MCP servers?
+
+Browse the [agentskills.codes catalog](https://agentskills.codes/skills) for skills, and the MCP server roundups linked above for servers. Check the author, read the files, and test in a sandbox before enabling anything in a real environment.
+
+## Sources
+
+Primary sources, all accessed November 30, 2026 unless noted:
+
+- [Model Context Protocol introduction](https://modelcontextprotocol.io/docs/getting-started/intro)
+- [MCP specification (latest, revision 2026-07-28)](https://modelcontextprotocol.io/specification/latest)
+- [MCP server concepts: tools, resources, prompts](https://modelcontextprotocol.io/docs/learn/server-concepts)
+- [MCP Skills extension overview](https://modelcontextprotocol.io/extensions/skills/overview) and [SEP-2640 (Final, PR merged 2026-09-13)](https://github.com/modelcontextprotocol/modelcontextprotocol/pull/2640)
+- [A2A Protocol home](https://a2a-protocol.org/latest/) and [A2A specification](https://a2a-protocol.org/latest/specification/)
+- [A2A and MCP](https://a2a-protocol.org/latest/topics/a2a-and-mcp/)
+- [A2A Protocol v1.0 announcement (March 12, 2026)](https://a2a-protocol.org/latest/blog/2026/03/12/a2a-protocol-ships-v10-production-ready-standard-for-agent-to-agent-communication/)
+- [A2A GitHub releases (v1.0.0 on 2026-03-12, v1.0.1 on 2026-05-28)](https://github.com/a2aproject/A2A/releases)
+- [Linux Foundation: A2A surpasses 150 organizations (April 9, 2026)](https://www.linuxfoundation.org/press/a2a-protocol-surpasses-150-organizations-lands-in-major-cloud-platforms-and-sees-enterprise-production-use-in-first-year)
+- [Agent Skills specification](https://agentskills.io/specification)
+- [Anthropic: Equipping agents for the real world with Agent Skills (October 16, 2025)](https://www.anthropic.com/engineering/equipping-agents-for-the-real-world-with-agent-skills)
+- [Anthropic: Donating Agent Skills to the Agentic AI Foundation (October 22, 2026)](https://www.anthropic.com/news/donating-agent-skills-to-the-agentic-ai-foundation)
+- [Anthropic: Donating the Model Context Protocol and establishing the Agentic AI Foundation (December 9, 2025)](https://www.anthropic.com/news/donating-the-model-context-protocol-and-establishing-of-the-agentic-ai-foundation)
+- [Linux Foundation: formation of the Agentic AI Foundation (December 9, 2025)](https://www.linuxfoundation.org/press/linux-foundation-announces-the-formation-of-the-agentic-ai-foundation)
+- [Linux Foundation: AAIF announces four new projects (October 22, 2026)](https://www.linuxfoundation.org/press/agentic-ai-foundation-announces-four-new-projects-agent-skills-open-responses-openenv-and-opensandbox)
+- [Claude tool use overview](https://platform.claude.com/docs/en/agents-and-tools/tool-use/overview)
+- [Claude Code MCP documentation](https://code.claude.com/docs/en/mcp)
+- [Lewis et al., Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks (arXiv 2005.11401)](https://arxiv.org/abs/2005.11401)
+
+Secondary sources:
+
+- [wild.codes: Agent Skills donated to AAIF, what's real? (October 23, 2026)](https://wild.codes/blog/agent-skills-foundation), used for the independent count of the standard's public client list.
+- [ArchCrux: MCP vs Agent Skills vs A2A (October 25, 2026)](https://www.archcrux.com/articles/mcp-vs-agent-skills-vs-a2a), used for the `AgentSkill` naming caveat, which I also confirmed in the A2A specification.
