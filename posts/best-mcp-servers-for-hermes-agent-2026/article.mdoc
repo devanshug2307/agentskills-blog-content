@@ -1,0 +1,737 @@
+Hermes Agent can use any Model Context Protocol (MCP) server, but the official docs only show you how to wire one up, not which ones are worth the tokens. Every server you enable adds tool schemas to the model's context and gives the agent another way to touch your accounts, so the question is not "what exists" but "what earns its place". This post compares ten MCP servers as of December 1, 2026, using each server's own repo, docs and pricing page, plus the real `mcp_servers` syntax from the Hermes docs.
+
+The short version: Context7 is the best first install for coding work, the GitHub MCP server is the best for repo and PR automation, Playwright MCP is the best for browser tasks, and DeepWiki is the best free way to ask questions about someone else's repository. Filesystem and Memory are the two reference servers from the official MCP repo, and one of them (Memory) overlaps with something Hermes already does natively. We note one trap early: the Hermes docs example for GitHub points at an npm package that npm now flags as deprecated.
+
+{% youtube id="-NEzssNrL8c" title="How To Connect Hermes Agent to Your First MCP Server" /%}
+
+*Community walkthrough from Kris Torrington | AI Automation. We confirmed the title and channel through YouTube's oEmbed endpoint on December 1, 2026; we did not confirm the upload date, so Hermes menus shown in the video may differ from the current version.*
+
+## Short answer: which MCP servers should Hermes Agent use?
+
+- **Best overall for coding agents:** [Context7](https://context7.com). Version-specific library docs, no account needed to start, one catalog command to install in Hermes.
+- **Best for GitHub work:** the [GitHub MCP server](https://github.com/github/github-mcp-server), run as GitHub's hosted remote endpoint with a personal access token. Skip the deprecated npm package shown in older examples.
+- **Best free and no-auth:** DeepWiki MCP and Context7 (anonymous, rate-limited). Both install in Hermes with `hermes mcp install <name>` and need no credentials.
+- **Best open source with a permissive license:** Playwright MCP (Apache-2.0) and the Context7 repo (MIT).
+- **Best for browser automation:** Playwright MCP, which drives pages through accessibility snapshots instead of screenshots.
+- **Best for production debugging:** Sentry MCP, which is included in Sentry's free Developer plan.
+- **Best for databases:** Supabase MCP, but only with `project_ref` and `read_only=true` on anything that holds real data.
+- **Best for issue tracking:** Linear MCP, which has a dedicated read-only endpoint.
+- **Probably skip:** Memory MCP, unless you specifically want a portable knowledge graph. Hermes already ships agent-curated memory and session search.
+
+## Master comparison table (as of December 1, 2026)
+
+| Server | Pricing (server + service) | Free tier | Open source | Key limit | Standout |
+|---|---|---|---|---|---|
+| {% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-mcp-servers-for-hermes-agent-2026/logos/context7.png" name="Context7" size=24 /%} Context7 | Free $0; Pro $10/seat/month; Enterprise custom | Yes, 1,000 API calls/month | Repo MIT | Metered API calls | Current library docs in context |
+| {% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-mcp-servers-for-hermes-agent-2026/logos/github-mcp-server.png" name="GitHub MCP Server" size=24 /%} GitHub MCP Server | Server free; GitHub Free $0, Team $4, Enterprise $21 per user/month | Yes | Repo MIT | Needs a token; not for GHES remote hosting | Issues, PRs, code search |
+| {% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-mcp-servers-for-hermes-agent-2026/logos/playwright-mcp.png" name="Playwright MCP" size=24 /%} Playwright MCP | Free | Yes | Apache-2.0 | Local browser; pre-1.0 version | Accessibility-tree browsing |
+| {% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-mcp-servers-for-hermes-agent-2026/logos/filesystem-mcp-server.png" name="Filesystem MCP Server" size=24 /%} Filesystem MCP Server | Free | Yes | Partial (license unclear) | Only allow-listed directories | `--read-only` mode |
+| {% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-mcp-servers-for-hermes-agent-2026/logos/brave-search-mcp-server.png" name="Brave Search MCP Server" size=24 /%} Brave Search MCP Server | $5 per 1,000 requests; $5 free credits monthly | Credits, card required | Repo MIT | API key plus credit card | Web, news, image and answers tools |
+| {% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-mcp-servers-for-hermes-agent-2026/logos/sentry-mcp.png" name="Sentry MCP" size=24 /%} Sentry MCP | Developer $0; Team $26/mo; Business $80/mo | Yes (Developer) | Partial (FSL-1.1-ALv2) | OAuth to your Sentry org | Issue and stack-trace context |
+| {% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-mcp-servers-for-hermes-agent-2026/logos/supabase-mcp.png" name="Supabase MCP" size=24 /%} Supabase MCP | Free $0; Pro from $25/mo; Team from $599/mo | Yes | Repo Apache-2.0 | Free projects pause after 1 week idle | Scoped SQL and migrations |
+| {% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-mcp-servers-for-hermes-agent-2026/logos/linear-mcp.png" name="Linear MCP" size=24 /%} Linear MCP | Free $0; Basic $10; Business $16 per user/month | Yes, 250 issues | No | Free: 2 teams, 250 issues | Read-only endpoint |
+| {% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-mcp-servers-for-hermes-agent-2026/logos/deepwiki-mcp.png" name="DeepWiki MCP" size=24 /%} DeepWiki MCP | Free for public repos | Yes | No | Public repos only | Ask questions about any GitHub repo |
+| {% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-mcp-servers-for-hermes-agent-2026/logos/memory-mcp-server.png" name="Memory MCP Server" size=24 /%} Memory MCP Server | Free | Yes | Partial (license unclear) | Overlaps Hermes memory | Local knowledge graph |
+
+GitHub stars as of December 1, 2026 (GitHub API, fetched today): Context7 65,750; GitHub MCP server 34,898; Playwright MCP 40,391; the official `modelcontextprotocol/servers` monorepo (home of Filesystem and Memory) 92,416; Supabase MCP 3,031; Sentry MCP 979; Brave Search MCP 1,604. For scale, `NousResearch/hermes-agent` itself stood at 267,494 stars and an MIT license. Stars measure attention, not quality, and we treat them as a rough popularity signal only.
+
+## How MCP works in Hermes Agent
+
+{% figure src="https://nousresearch.github.io/hermes-agent/docs/img/hermes-agent-banner.png" alt="Hermes Agent banner from the official documentation" caption="Hermes Agent's official docs banner. Source: Nous Research" /%}
+
+Hermes reads MCP servers from the `mcp_servers` key in `~/.hermes/config.yaml`. The official MCP docs page says MCP support ships with the standard install, supports local stdio servers and remote HTTP servers in the same config, discovers tools automatically at startup, and can filter tools per server. The quick start in the docs is exactly this:
+
+```yaml
+mcp_servers:
+  filesystem:
+    command: "npx"
+    args: ["-y", "@modelcontextprotocol/server-filesystem", "/home/user/projects"]
+```
+
+Then you run `hermes chat` and ask for something that needs the server. A stdio server uses `command`, `args` and optional `env`. A remote HTTP server uses `url` and optional `headers`. A remote server that needs OAuth uses `auth: oauth`, and Hermes handles discovery, PKCE and token storage. Here are the three shapes side by side, taken from the patterns in the official docs:
+
+```yaml
+mcp_servers:
+  # stdio: Hermes spawns a local process
+  filesystem:
+    command: "npx"
+    args: ["-y", "@modelcontextprotocol/server-filesystem", "/home/user/projects"]
+
+  # remote HTTP with a static header
+  context7:
+    url: "https://mcp.context7.com/mcp"
+    headers:
+      Authorization: "Bearer ${CONTEXT7_API_KEY}"
+
+  # remote HTTP with OAuth
+  linear:
+    url: "https://mcp.linear.app/mcp"
+    auth: oauth
+```
+
+Hermes registers every discovered tool under the name `mcp_<server_name>_<tool_name>`, so a `read_file` tool on a server called `filesystem` becomes `mcp_filesystem_read_file`. Three config details matter more than they look:
+
+- **Tool filtering.** `tools.include` registers only the tools you list, `tools.exclude` removes the ones you list, and both accept glob patterns. If you set both, `include` wins. The docs use this for Cloudflare's API server, which the docs say exposes roughly 3,300 endpoint tools.
+- **Resources and prompts.** `tools.resources: false` and `tools.prompts: false` turn off the utility wrappers Hermes adds for MCP resources and prompts.
+- **Kill switch.** `enabled: false` makes Hermes skip a server entirely, with no connection attempt. Servers can also be marked `lazy: true` so the process starts on first use, and stdio servers can be recycled with `idle_timeout_seconds`.
+
+Environment placeholders such as `${VAR}` are resolved at connect time from your environment, which includes everything in `~/.hermes/.env`. That is the right place for tokens, not the YAML file you might commit.
+
+### The Hermes catalog
+
+Hermes also ships a curated catalog of MCP servers that Nous staff reviewed and merged. Entries live under `optional-mcps/` in the hermes-agent repo, they are disabled until you install them, and you manage them with:
+
+```bash
+hermes mcp                 # interactive picker
+hermes mcp catalog         # plain-text list
+hermes mcp install deepwiki
+hermes mcp login sentry    # force an OAuth login
+```
+
+We ran `hermes mcp catalog` on a local Hermes Agent v0.23.1 install on December 1, 2026 and it listed 66 catalog entries. Five of this post's ten servers are in that list: Context7, DeepWiki, Sentry, Supabase and Linear. GitHub, Playwright, Filesystem, Memory and Brave Search were not in that listing, so for those you add a `mcp_servers` block yourself. The catalog changes between releases, so run the command on your own install before assuming either way. We read each catalog manifest from the repo: Context7 and DeepWiki declare `auth: none`, and Sentry, Supabase and Linear declare `auth: oauth`.
+
+{% callout type="warning" %}
+OAuth gotcha from the Hermes docs: if you edit `config.yaml` from inside a running session, the CLI auto-reloads MCP connections with a 30 second timeout, which is too short for an interactive OAuth flow. Add the entry, then run `hermes mcp login <name>` from a fresh terminal; it waits the full five minutes.
+{% /callout %}
+
+{% x id="2110470076595835353" /%}
+
+The post above is from the official @NousResearch account on October 14, 2026 ("It's time to connect"), quoting a launch post about connectors for Hermes Agent. We confirmed the author and text through X's syndication endpoint. We did not verify how "connectors" in that launch map onto the `optional-mcps` catalog, so do not assume the two numbers (50+ connectors in the post, 66 catalog entries on our install) describe the same list.
+
+## 1. Context7: current library docs for your coding agent
+
+{% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-mcp-servers-for-hermes-agent-2026/logos/context7.png" name="Context7" size=40 /%}
+
+**What it is.** Context7, from Upstash, is a hosted documentation index exposed over MCP. The agent asks for docs on a library and gets version-specific snippets instead of whatever the model remembers from training. The repository `upstash/context7` is MIT licensed and had 65,750 stars on December 1, 2026. The npm package `@upstash/context7-mcp` was at 4.9.2, published December 1, 2026.
+
+**Who it is for.** Anyone who has Hermes write or review code against fast-moving frameworks. If your agent keeps calling renamed APIs, this is the fix. We covered it against nine alternatives in [our docs MCP roundup](https://agentskills.codes/blog/context7-and-best-docs-mcp-servers-2026), so here we focus on the Hermes side.
+
+**Setup in Hermes.** The catalog manifest sets the transport to `https://mcp.context7.com/mcp` with no authentication, and says it works anonymously with rate limits. For higher limits you create a key at context7.com/dashboard and add it as a Bearer header under `mcp_servers.context7.headers`.
+
+```bash
+hermes mcp install context7
+```
+
+```yaml
+mcp_servers:
+  context7:
+    url: "https://mcp.context7.com/mcp"
+    headers:
+      Authorization: "Bearer ${CONTEXT7_API_KEY}"   # optional, for higher limits
+```
+
+**Key features.** Library docs and code examples scoped to a version, a Search API, and public-repo indexing on the free plan. Paid plans add private repositories and team collaboration.
+
+**Pros**
+- No account needed to start; the catalog entry is one command.
+- Free plan covers individual use, and the co-founder said publicly that the goal is to keep it free for individual developers while charging businesses and high-volume API users.
+- Remote hosted, so Hermes does not spawn a local process.
+- MIT repository and a mature release cadence (a release on the day we checked).
+
+**Cons**
+- The free plan is metered: 1,000 API calls per month. Per the pricing FAQ, free users are blocked after hitting the limit, with 20 bonus API calls a day so they are not fully locked out.
+- Your library queries go to a hosted service. Private repository indexing requires the paid Pro plan.
+- Anonymous use is rate-limited, and the manifest does not state the numbers.
+
+**Benefits for a Hermes user.** Fewer hallucinated API calls in generated code, and fewer follow-up turns spent correcting them. That matters more on messaging-driven sessions where you are not at a keyboard to catch a bad import.
+
+**Pricing (context7.com/plans, December 1, 2026).** Free $0 with 1,000 included API calls (Search plus Context API), public repositories, access control and OAuth 2.0. Pro is $10 per seat per month with 2,000 calls per seat, additional calls at $5 per 1,000, private repositories at $5 per 1M tokens parsed, and team collaboration. Enterprise is custom and adds SOC-2, SSO (SAML/OIDC) and self-hosting.
+
+**Standout use case.** Asking Hermes to migrate a project to a new major version of a framework and having it read the current migration docs instead of guessing.
+
+**Skip it if** your work is mostly in a stack with a first-party docs server (Microsoft Learn MCP is in the Hermes catalog for Microsoft and Azure topics) or you mostly write code in languages and libraries the model already knows well.
+
+{% x id="1910697488631181789" /%}
+
+The Upstash account's April 11, 2025 launch post for the Context7 MCP, verified by syndication on December 1, 2026. Note it is 20 months old and describes the original Cursor flow.
+
+{% x id="2011270576909008932" /%}
+
+Context7 co-founder (@enesakar) explaining the free-tier limit change, January 14, 2026. Pricing has moved since; the figures in this post come from the plans page we fetched on December 1, 2026.
+
+{% figure src="https://context7.com/opengraph-image?55026abe8d14202e" alt="Context7 social preview image" caption="Context7's own social preview image. Source: Context7" /%}
+
+## 2. GitHub MCP Server: issues, pull requests and code search
+
+{% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-mcp-servers-for-hermes-agent-2026/logos/github-mcp-server.png" name="GitHub MCP Server" size=40 /%}
+
+**What it is.** GitHub's official MCP server (`github/github-mcp-server`, MIT licensed, 34,898 stars on December 1, 2026). It lets an agent read and act on repositories, issues, pull requests and more. It runs two ways: as GitHub's hosted remote endpoint at `https://api.githubcopilot.com/mcp/`, or locally from the public Docker image `ghcr.io/github/github-mcp-server`.
+
+**Who it is for.** Anyone who wants Hermes to triage issues, draft PRs, review diffs or search code across repos, especially from a messaging gateway where you are not sitting in an editor.
+
+**A trap in the Hermes docs example.** The Hermes MCP docs show GitHub as a stdio server using `npx -y @modelcontextprotocol/server-github`. On December 1, 2026 the npm registry marked that package version 2025.4.8 (published April 8, 2025) as deprecated: "Archived and unmaintained; no security guarantees." The package comes from the old reference-server set, which the registry message points to a `servers-archived` repository. The docs example still illustrates the config shape correctly (`command`, `args`, `env`), but for real use pick GitHub's own server instead.
+
+**Setup in Hermes (remote).** GitHub's README shows the remote server taking an `Authorization: Bearer <token>` header. Hermes supports `headers` on HTTP servers and `${VAR}` substitution inside them, so the token can stay in `~/.hermes/.env`:
+
+```yaml
+mcp_servers:
+  github:
+    url: "https://api.githubcopilot.com/mcp/"
+    headers:
+      Authorization: "Bearer ${GITHUB_PERSONAL_ACCESS_TOKEN}"
+    tools:
+      include: [create_issue, list_issues, search_code]
+```
+
+The tool names in `include` come from the Hermes docs example; confirm the names your server version exposes with `hermes mcp configure github` before relying on a filter. Use a fine-scoped personal access token, not a broad classic one.
+
+**Setup in Hermes (local Docker).** From GitHub's README, the container needs `GITHUB_PERSONAL_ACCESS_TOKEN` and runs with `-i --rm`:
+
+```yaml
+mcp_servers:
+  github:
+    command: "docker"
+    args: ["run", "-i", "--rm", "-e", "GITHUB_PERSONAL_ACCESS_TOKEN", "ghcr.io/github/github-mcp-server"]
+    env:
+      GITHUB_PERSONAL_ACCESS_TOKEN: "YOUR_TOKEN"
+```
+
+**Key features.** Configurable toolsets (when none are specified, default toolsets apply), an insiders channel for early features, GitHub Enterprise Cloud support on the remote server, and a local server for GitHub Enterprise Server, because the README says GHES does not support remote hosting.
+
+**Pros**
+- First-party, actively maintained: the repo was pushed to on the day we checked.
+- Remote hosting means no local process; Docker is the fallback for locked-down setups.
+- Toolsets plus Hermes `tools.include` give you two layers of scoping.
+
+**Cons**
+- A token with write access lets a prompt-injected agent open issues, comment, or push where the token permits. Hermes cannot make a write-capable token read-only for you except by filtering tools.
+- Large tool surface; unfiltered, it costs context on every turn.
+- The old npm package in many tutorials is dead, so copy-pasted configs may point at it.
+
+**Benefits for a Hermes user.** Hermes pairs this naturally with its built-in cron scheduler (the Hermes README describes scheduled natural-language jobs with delivery to any platform): a nightly "summarize new issues and open PRs" run needs a GitHub tool and a schedule, and this supplies the first.
+
+**Pricing (github.com/pricing, December 1, 2026).** We found no separate price for the MCP server; you pay for your GitHub plan. Free $0; Team $4 per user per month; Enterprise $21 per user per month. Copilot has a free entry tier with up to 2,000 completions per month on the same page. Whether any specific MCP endpoint requires a Copilot entitlement is not something we confirmed, so check GitHub's docs for your account type.
+
+**Standout use case.** A weekly digest of stale PRs, delivered to Telegram by a cron job.
+
+**Skip it if** you only use `gh` on the command line from Hermes' terminal already. The CLI needs no extra tool schemas.
+
+{% figure src="https://opengraph.githubassets.com/1/github/github-mcp-server" alt="GitHub social preview card for the github-mcp-server repository" caption="GitHub's generated social preview for the github/github-mcp-server repository. Source: GitHub" /%}
+
+## 3. Playwright MCP: browser control through the accessibility tree
+
+{% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-mcp-servers-for-hermes-agent-2026/logos/playwright-mcp.png" name="Playwright MCP" size=40 /%}
+
+**What it is.** Microsoft's Playwright MCP server (`microsoft/playwright-mcp`, Apache-2.0, 40,391 stars on December 1, 2026). Per its README it provides browser automation through structured accessibility snapshots, so a model does not need to interpret screenshots. The npm package `@playwright/mcp` was at 0.0.86, published November 18, 2026.
+
+**Who it is for.** People who want Hermes to test a web app, fill a form, or read a page that needs JavaScript to render.
+
+**Setup in Hermes.** The README's generic config is `npx @playwright/mcp@latest`. In Hermes that is:
+
+```yaml
+mcp_servers:
+  playwright:
+    command: "npx"
+    args: ["@playwright/mcp@latest"]
+```
+
+**Key features (from the README).** Fast and lightweight because it uses the accessibility tree instead of pixels, no vision model required, and deterministic tool application that avoids screenshot ambiguity.
+
+**Pros**
+- Permissive license from a major vendor with frequent releases.
+- Structured snapshots are cheaper to reason about than raw screenshots for most form-style tasks.
+- Well-documented across clients, so the same block works for Claude Code, Codex and others.
+
+**Cons**
+- The package is still pre-1.0 (0.0.86), so expect flag and tool-name churn when you pin `@latest`.
+- The README itself notes that modern coding agents increasingly favor CLI-based workflows exposed as skills over MCP because CLI calls are more token-efficient. We have not benchmarked that claim.
+- It launches a real browser on the machine running Hermes. On a small VPS, that costs memory and needs browser dependencies installed.
+
+**Benefits for a Hermes user.** A browser the agent can actually operate removes the "I can only fetch static HTML" ceiling. The tradeoff is context: filter tools with `tools.include` if you only need navigation and snapshots.
+
+**Pricing.** Free; the repo is Apache-2.0. You supply the compute.
+
+**Standout use case.** Smoke-testing a staging site after a deploy and reporting failures to a chat channel.
+
+**Skip it if** you only need page text. A fetch tool or a search server is lighter. Our [browser MCP roundup](https://agentskills.codes/blog/best-browser-mcp-servers-and-skills-2026) compares the alternatives.
+
+{% figure src="https://opengraph.githubassets.com/1/microsoft/playwright-mcp" alt="GitHub social preview card for the microsoft/playwright-mcp repository" caption="GitHub's generated social preview for the microsoft/playwright-mcp repository. Source: GitHub" /%}
+
+## 4. Filesystem MCP Server: scoped file access, with a read-only switch
+
+{% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-mcp-servers-for-hermes-agent-2026/logos/filesystem-mcp-server.png" name="Filesystem MCP Server" size=40 /%}
+
+**What it is.** A reference server in the official `modelcontextprotocol/servers` monorepo (92,416 stars for the monorepo on December 1, 2026). It is published to npm as `@modelcontextprotocol/server-filesystem`; version 2.4.1 was published November 27, 2026. It is also the example the Hermes docs use in their quick start.
+
+**Who it is for.** Users who want to hand an agent a specific directory and nothing else, particularly with write access turned off.
+
+**Setup in Hermes.** This is the docs' own quick start:
+
+```yaml
+mcp_servers:
+  filesystem:
+    command: "npx"
+    args: ["-y", "@modelcontextprotocol/server-filesystem", "/home/user/projects"]
+```
+
+To make it read-only, the server README documents a `--read-only` option that registers only tools annotated as read-only, and `--read-only-dir <path>` to make only some allowed directories read-only:
+
+```yaml
+mcp_servers:
+  filesystem:
+    command: "npx"
+    args: ["-y", "@modelcontextprotocol/server-filesystem", "--read-only", "/home/user/projects"]
+```
+
+**Key features.** Allowed directories set on the command line. The write tools listed in the README are `write_file`, `append_file`, `edit_file`, `create_directory`, `move_file` and `copy_file`; there is also a `list_allowed_directories` tool. The README marks the MCP Roots method of changing directories as deprecated.
+
+**Pros**
+- Tight blast radius: the server may touch only its allowed directories.
+- Read-only mode is built in and documented.
+- Zero credentials and zero cost.
+
+**Cons**
+- Overlaps with whatever file access Hermes already has through its terminal and built-in tools. We did not test whether adding this server changes outcomes for your workflow.
+- The package metadata says only "SEE LICENSE IN LICENSE", and GitHub's API reports the monorepo license as unspecified, so we do not state a license here. Read the LICENSE file before you redistribute anything.
+- Another `npx` process to spawn at startup.
+
+**Benefits for a Hermes user.** The point is not capability, it is control. A scoped, read-only view of one project directory is a cheap guardrail when the agent runs unattended from a gateway.
+
+**Pricing.** Free.
+
+**Standout use case.** Let the agent read a codebase in `--read-only` mode to write documentation without any ability to modify source files.
+
+**Skip it if** you run Hermes in a throwaway container where the agent already owns the whole filesystem and a scoped view adds nothing.
+
+{% figure src="https://opengraph.githubassets.com/1/modelcontextprotocol/servers" alt="GitHub social preview card for the modelcontextprotocol/servers repository" caption="GitHub's generated social preview for the modelcontextprotocol/servers repository. Source: GitHub" /%}
+
+## 5. Brave Search MCP Server: web, news and grounded answers
+
+{% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-mcp-servers-for-hermes-agent-2026/logos/brave-search-mcp-server.png" name="Brave Search MCP Server" size=40 /%}
+
+**What it is.** Brave's own MCP server for the Brave Search API (`brave/brave-search-mcp-server`, MIT, 1,604 stars, last pushed November 25, 2026). The npm package `@brave/brave-search-mcp-server` was at 2.2.0, published November 19, 2026. Do not confuse it with the older `@modelcontextprotocol/server-brave-search`, which npm marks as no longer supported (last version 0.6.2, December 2024).
+
+**Who it is for.** Anyone who wants Hermes to search the live web with a key you control, instead of relying on whatever search is bundled with a model.
+
+**Setup in Hermes.** The README requires `BRAVE_API_KEY` and notes that the server now defaults to STDIO transport:
+
+```yaml
+mcp_servers:
+  brave-search:
+    command: "npx"
+    args: ["-y", "@brave/brave-search-mcp-server", "--transport", "stdio"]
+    env:
+      BRAVE_API_KEY: "YOUR_BRAVE_API_KEY"
+```
+
+**Key features.** Tools named in the README: `brave_web_search`, `brave_local_search`, `brave_video_search`, `brave_image_search`, `brave_news_search` and `brave_answers`. The README marks `brave_summarizer` as deprecated and says new integrations should use `brave_answers`.
+
+**Pros**
+- Monthly free credits mean light use can cost nothing.
+- Several search types in one server (web, local, images, news, video, answers).
+- Official vendor server with an MIT license.
+
+**Cons**
+- A credit card is required to subscribe to any plan on the Brave API dashboard, even to use the free credits.
+- You manage an API key and a billing relationship.
+- A search tool surfaces untrusted web text to the agent, a prompt injection path no MCP server can fully close.
+
+**Benefits for a Hermes user.** Search results that are optimized for models (the pricing page describes "LLM context" results) plus a pay-as-you-go cost that scales with actual use.
+
+**Pricing (Brave API docs, December 1, 2026).** Search plan: $5.00 per 1,000 requests, prepaid, $5 in free credits every month, 50 requests per second. Answers plan: $4.00 per 1,000 queries plus $5.00 per 1,000,000 input tokens and $5.00 per 1,000,000 output tokens, $5 free credits monthly, 2 requests per second. Enterprise is custom. By our arithmetic, $5 of free credits covers about 1,000 Search requests per month.
+
+**Standout use case.** A scheduled Hermes job that searches for news on a topic each morning and posts a summary.
+
+**Skip it if** you already have a search provider wired into Hermes that you are happy with, or you do not want a card on file.
+
+## 6. Sentry MCP: production errors with stack traces
+
+{% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-mcp-servers-for-hermes-agent-2026/logos/sentry-mcp.png" name="Sentry MCP" size=40 /%}
+
+**What it is.** Sentry's hosted MCP server at `https://mcp.sentry.dev/mcp`, plus the open `getsentry/sentry-mcp` repository (979 stars on December 1, 2026). It is in the Hermes catalog with OAuth. The npm package `@sentry/mcp-server` was at 0.51.0, published November 24, 2026, under the FSL-1.1-ALv2 license (a source-available license with delayed open-source conversion, not a standard open-source license).
+
+**Who it is for.** Teams that already use Sentry and want Hermes to pull an error's stack trace and context into a debugging session.
+
+**Setup in Hermes.** The catalog route is two commands, matching the manifest's post-install note:
+
+```bash
+hermes mcp install sentry
+hermes mcp login sentry
+```
+
+Or by hand:
+
+```yaml
+mcp_servers:
+  sentry:
+    url: "https://mcp.sentry.dev/mcp/my-org/my-project"
+    auth: oauth
+```
+
+Sentry's docs say all connections use OAuth, and you can scope the URL to one organization (`/mcp/{organizationSlug}`) or one project (`/mcp/{organizationSlug}/{projectSlug}`). When scoped, tools default to that org or project and unneeded discovery tools are hidden; Sentry recommends project scoping when possible. For self-hosted Sentry, the docs describe running the Sentry CLI as a stdio MCP server and setting `SENTRY_HOST`.
+
+**Pros**
+- Project scoping narrows what the agent can see and trims tool clutter.
+- Catalog install plus OAuth means no tokens in config files.
+- MCP access is listed on the free Developer plan.
+
+**Cons**
+- Needs a Sentry account and organization; it is useless without error data.
+- FSL licensing is not what many people mean by open source.
+- Sentry's Seer AI debugging agent needs a paid subscription on the Team plan page, so do not expect the MCP to include it.
+
+**Benefits for a Hermes user.** Pair it with the GitHub server and Hermes can go from "this error is spiking" to "here is the PR that probably caused it" in one conversation.
+
+**Pricing (sentry.io/pricing, December 1, 2026).** Developer: $0, one user, error monitoring and tracing, 10 custom dashboards, MCP access. Team: $26 per month when billed annually with default pre-paid data, unlimited users, 20 custom dashboards. Business: $80 per month on the same billing basis, unlimited custom dashboards. Enterprise: contact sales.
+
+**Standout use case.** "What are the top unresolved errors from the last 24 hours in this project, and which release introduced them?"
+
+**Skip it if** you do not run Sentry. Datadog, Grafana and Better Stack are also in the Hermes catalog list we saw, if your monitoring lives elsewhere.
+
+## 7. Supabase MCP: database, auth and storage, scoped on purpose
+
+{% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-mcp-servers-for-hermes-agent-2026/logos/supabase-mcp.png" name="Supabase MCP" size=40 /%}
+
+**What it is.** Supabase's hosted MCP server at `https://mcp.supabase.com/mcp`, with an open repository at `supabase-community/supabase-mcp` (Apache-2.0, 3,031 stars on December 1, 2026). The npm package `@supabase/mcp-server-supabase` was at 0.21.0, published November 26, 2026. It is in the Hermes catalog with OAuth. If you develop locally with the Supabase CLI, the docs give `http://localhost:54321/mcp` instead.
+
+**Who it is for.** Developers who build on Supabase and want Hermes to inspect schemas, run queries and draft migrations against a development project.
+
+**Setup in Hermes.**
+
+```bash
+hermes mcp install supabase
+hermes mcp login supabase
+```
+
+Or in config, with the scoping parameters from Supabase's docs (`project_ref` limits the server to one project, `read_only=true` allows only read queries, `features` enables specific tool groups):
+
+```yaml
+mcp_servers:
+  supabase:
+    url: "https://mcp.supabase.com/mcp?project_ref=YOUR_PROJECT_REF&read_only=true&features=database,docs"
+    auth: oauth
+```
+
+**Key features.** The docs list tools such as `execute_sql`, `apply_migration` and `get_advisors` (security and performance advisors). When SQL elicitation is available and your client supports forms, `execute_sql` and `apply_migration` ask for confirmation on destructive SQL. The docs say that confirmation is separate from your client's own tool approval and does not replace it. Whether Hermes surfaces those confirmation forms, we did not test.
+
+**Pros**
+- The scoping parameters are real guardrails, documented by the vendor.
+- Hosted, OAuth-based, catalog-installable.
+- Apache-2.0 repository and an active release cadence.
+
+**Cons**
+- Supabase's own docs carry a caution that connecting an LLM to your projects has security risks, and recommend that for production projects you scope to the project, enable read-only mode, restrict feature groups and review the risks first.
+- SQL execution by an LLM is a data-loss and data-leak risk whatever the plan says.
+- Free projects are paused after one week of inactivity, so an agent tied to a free project can hit a sleeping database.
+
+**Benefits for a Hermes user.** Hermes sessions often run unattended or from chat. A server pinned to one dev project and set to read-only turns "ask the database a question" into a bounded operation instead of an open credential.
+
+**Pricing (supabase.com/pricing, December 1, 2026).** Free: $0 per month with 500 MB database size, projects paused after one week of inactivity. Pro: from $25 per month, 8 GB disk per project, 100,000 monthly active users, with $10 per month in compute credits that cover one Micro instance. Team: from $599 per month. Enterprise: custom. The MCP server itself has no separate price on the pages we read.
+
+**Standout use case.** "Explain why this query is slow and what index would help" against a staging project in read-only mode.
+
+**Skip it if** you do not use Supabase, or you only have a production database and no dev branch to point the agent at. Neon (also in the Hermes catalog) is an alternative; note that its old npm package is deprecated in favor of the remote server at `mcp.neon.tech`, per the npm registry message we read.
+
+## 8. Linear MCP: issues and projects from chat
+
+{% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-mcp-servers-for-hermes-agent-2026/logos/linear-mcp.png" name="Linear MCP" size=40 /%}
+
+**What it is.** Linear's hosted, centrally managed MCP server at `https://mcp.linear.app/mcp` using Streamable HTTP. Per Linear's docs it has tools for finding, creating and updating issues, projects and comments. It is in the Hermes catalog with OAuth.
+
+**Who it is for.** Teams that run their backlog in Linear and want Hermes to file bugs, update status or summarize a cycle without opening the app.
+
+**Setup in Hermes.** The Hermes docs use Linear as an OAuth example:
+
+```yaml
+mcp_servers:
+  linear:
+    url: "https://mcp.linear.app/mcp"
+    auth: oauth
+    tools:
+      include: [list_issues, create_issue, update_issue]
+    prompts: false
+```
+
+Those tool names come from the Hermes docs example. For a hard read-only guarantee, Linear documents three options: choose read-only on the consent screen, connect to `https://mcp.linear.app/mcp/readonly`, or request only the `read` OAuth scope on the standard endpoint. Linear says the underlying token then cannot reach write APIs, which is a stronger guarantee than a client-side tool filter. Linear also documents authenticating with a bearer token or API key, and an `mcp-remote` module for clients without remote MCP support.
+
+**Pros**
+- A dedicated read-only endpoint, enforced server-side.
+- Hosted and OAuth 2.1, so nothing to run locally.
+- A free plan that covers small teams.
+
+**Cons**
+- Closed source service; there is no repo to audit.
+- Free plan limits: 2 teams and 250 issues.
+- Only useful if Linear is your tracker.
+
+**Benefits for a Hermes user.** A Telegram or Slack message such as "file a bug for the login timeout with these repro steps" becomes an issue without leaving chat, and the read-only endpoint lets you give a reporting agent no write path at all.
+
+**Pricing (linear.app/pricing, December 1, 2026).** Free: $0 for everyone, unlimited members, 2 teams, 250 issues. Basic: $10 per user per month billed yearly, 5 teams, unlimited issues. Business: $16 per user per month billed yearly, unlimited teams. Enterprise: custom, annual billing only. The page also lists an agent platform and a Linear Agent on the Free plan.
+
+**Standout use case.** A cron job that posts a Monday summary of issues moved to Done last week.
+
+**Skip it if** your tracker is Jira, GitHub Issues or Asana. Atlassian and Asana are both in the Hermes catalog list we saw, and GitHub Issues are already covered by the GitHub server.
+
+## 9. DeepWiki MCP: ask questions about any public repo
+
+{% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-mcp-servers-for-hermes-agent-2026/logos/deepwiki-mcp.png" name="DeepWiki MCP" size=40 /%}
+
+**What it is.** A free, remote, no-authentication MCP server from Devin at `https://mcp.deepwiki.com/mcp`, giving access to DeepWiki's generated documentation and Ask Devin answers for public GitHub repositories. It is in the Hermes catalog with `auth: none`.
+
+**Who it is for.** Anyone who needs Hermes to understand a dependency or an unfamiliar open-source project without cloning it.
+
+**Setup in Hermes.**
+
+```bash
+hermes mcp install deepwiki
+```
+
+```yaml
+mcp_servers:
+  deepwiki:
+    url: "https://mcp.deepwiki.com/mcp"
+```
+
+**Key features.** Per Devin's docs, three tools: `read_wiki_structure` (a list of documentation topics for a repo), `read_wiki_contents` (view the documentation) and `ask_wiki_question` (a context-grounded answer, previously named `ask_question`). The docs recommend the Streamable HTTP `/mcp` endpoint and say the SSE `/sse` endpoint is legacy and being deprecated.
+
+**Pros**
+- Free, no account, no key.
+- Three small tools, so little context overhead.
+- Handy when official docs are thin but the code is public.
+
+**Cons**
+- Public repositories only. Private repo support requires a Devin account and the separate Devin MCP server.
+- The generated wiki is machine-written, so we would treat it as a starting point and verify against the source. We did not measure its accuracy.
+- Closed service run by a third party; your repo questions go to it.
+
+**Benefits for a Hermes user.** Pair it with a coding task: "Read how this library handles retries, then patch our wrapper." You get orientation without spending tokens crawling a whole repository through a shell.
+
+**Pricing (Devin docs, December 1, 2026).** Free for public repositories, no authentication required. The docs do not state a rate limit on the page we read.
+
+**Standout use case.** Asking how a framework's plugin system works before writing a plugin.
+
+**Skip it if** your code is private, or you already clone repos locally and let Hermes read them directly.
+
+## 10. Memory MCP Server: a local knowledge graph (and why Hermes may not need it)
+
+{% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-mcp-servers-for-hermes-agent-2026/logos/memory-mcp-server.png" name="Memory MCP Server" size=40 /%}
+
+**What it is.** The reference memory server in the official `modelcontextprotocol/servers` monorepo, published to npm as `@modelcontextprotocol/server-memory` (version 2.2.2, published November 27, 2026). It stores a knowledge graph of entities, relations and observations on disk. The README names the tools `create_entities`, `create_relations`, `add_observations`, `read_graph`, `search_nodes` and `open_nodes`, plus delete tools, and supports a custom path through the `MEMORY_FILE_PATH` environment variable.
+
+**Who it is for.** People who want a memory store that other MCP clients can share with Hermes, or who want an explicit, inspectable graph.
+
+**Setup in Hermes.**
+
+```yaml
+mcp_servers:
+  memory:
+    command: "npx"
+    args: ["-y", "@modelcontextprotocol/server-memory"]
+    env:
+      MEMORY_FILE_PATH: "/home/user/.hermes/mcp-memory.jsonl"
+```
+
+The path above is our example, not a default.
+
+**Pros**
+- Simple data model you can open and read as a file.
+- No credentials and no cost.
+- Portable across any MCP client.
+
+**Cons**
+- Hermes already has agent-curated persistent memory (MEMORY.md and USER.md entries per the Hermes README), FTS5 session search with summarization, and Honcho user modeling. A second memory store means two places for facts to disagree.
+- The agent must decide when to write to it. Without instructions it may never call the tools.
+- Package license is reported only as "SEE LICENSE IN LICENSE".
+
+**Benefits for a Hermes user.** Mostly the shared-store case: if you also use Claude Code or Cursor and want one graph across tools. Otherwise rely on what Hermes ships. We compared dedicated memory servers in [our memory MCP roundup](https://agentskills.codes/blog/best-memory-mcp-servers-for-claude-code-2026).
+
+**Pricing.** Free.
+
+**Standout use case.** A shared project-facts graph read by both Hermes and another coding agent.
+
+**Skip it if** Hermes is your only agent. This is the one server in the list we would leave off by default.
+
+{% youtube id="Ji_xSUhgBu8" title="Learn Hermes Agent MCP Tools in 6 Minutes" /%}
+
+*Community explainer from Atlas Academy on Hermes Agent MCP tools, title and channel confirmed through YouTube oEmbed on December 1, 2026. We did not confirm the upload date or watch it end to end for accuracy.*
+
+## Pricing table (as of December 1, 2026)
+
+| Server | Server cost | Paid tiers of the underlying service | Source |
+|---|---|---|---|
+| Context7 | Free plan, 1,000 API calls/month | Pro $10/seat/month (2,000 calls/seat, $5 per extra 1,000); Enterprise custom | context7.com/plans |
+| GitHub MCP Server | No separate price found | GitHub Team $4/user/month; Enterprise $21/user/month | github.com/pricing |
+| Playwright MCP | Free (Apache-2.0) | None | github.com/microsoft/playwright-mcp |
+| Filesystem MCP Server | Free | None | modelcontextprotocol/servers |
+| Brave Search MCP Server | Free server | Search $5 per 1,000 requests; Answers $4 per 1,000 queries plus token fees; $5 free credits monthly | Brave API pricing docs |
+| Sentry MCP | MCP access on free plan | Team $26/mo; Business $80/mo (billed annually, default pre-paid data) | sentry.io/pricing |
+| Supabase MCP | No separate price found | Pro from $25/mo; Team from $599/mo | supabase.com/pricing |
+| Linear MCP | No separate price found | Basic $10; Business $16 per user/month (billed yearly) | linear.app/pricing |
+| DeepWiki MCP | Free for public repos | Devin account needed for private repos (price not checked) | docs.devin.ai |
+| Memory MCP Server | Free | None | modelcontextprotocol/servers |
+
+## Feature matrix (Yes / No / Partial)
+
+"No" in the scoping column means we did not find such a control in the vendor pages we read, not that none exists. "In Hermes catalog" reflects `hermes mcp catalog` on a local v0.23.1 install on December 1, 2026.
+
+| Server | Hosted remote endpoint | Local stdio or Docker | Credentials required | In Hermes catalog | Documented scoping or read-only controls | Free tier |
+|---|---|---|---|---|---|---|
+| Context7 | Yes | Yes | Partial (optional key) | Yes | No | Yes |
+| GitHub MCP Server | Yes | Yes | Yes (token) | No | Partial (toolsets) | Yes |
+| Playwright MCP | No | Yes | No | No | No | Yes |
+| Filesystem MCP Server | No | Yes | No | No | Yes (allowed dirs, read-only) | Yes |
+| Brave Search MCP Server | No | Yes | Yes (API key, card) | No | No | Partial (monthly credits) |
+| Sentry MCP | Yes | Yes | Yes (OAuth) | Yes | Partial (org and project URL) | Yes |
+| Supabase MCP | Yes | Yes | Yes (OAuth) | Yes | Yes (project_ref, read_only, features) | Yes |
+| Linear MCP | Yes | Partial (mcp-remote bridge) | Yes (OAuth) | Yes | Yes (read-only endpoint and scope) | Yes |
+| DeepWiki MCP | Yes | No | No | Yes | No | Yes |
+| Memory MCP Server | No | Yes | No | No | No | Yes |
+
+## Head-to-head: the closest pairs
+
+### Context7 vs DeepWiki: which docs server should you install?
+
+Context7 answers "how do I use this library at this version", pulling from a curated index of documentation. DeepWiki answers "how does this repository work", from a wiki generated over the code itself. Both are free to start, both install with one `hermes mcp install` command, and neither needs a key. Pick Context7 for application code against popular libraries. Pick DeepWiki when you are reading or extending someone else's repository, or when the library is too niche for a docs index. Installing both is reasonable; they cost little context. See the [docs MCP comparison](https://agentskills.codes/blog/context7-and-best-docs-mcp-servers-2026) for the wider field.
+
+### Memory MCP Server vs Hermes' built-in memory
+
+Hermes already keeps agent-curated memory and searches past sessions. The Memory MCP Server adds an explicit entity graph you can read as a file and share with other MCP clients. If Hermes is your only agent, the built-in memory wins on simplicity. If you move between several agents and want one shared graph, the MCP server is the portable option. We did not benchmark recall quality for either.
+
+### Playwright MCP vs Brave Search MCP: browse or search?
+
+Search finds pages; a browser operates them. Brave Search is cheap per call and returns results optimized for models, but it cannot log in, click or render a single-page app. Playwright can, at the cost of running a browser on your host. Use Brave for research jobs and Playwright for tasks that need interaction. Many agents need both, filtered with `tools.include` so neither floods the context window.
+
+## Skills and MCP servers that work with these tools
+
+These are real entries in the agentskills.codes catalog. We opened each page and confirmed it returns HTTP 200 on December 1, 2026. Install counts shown are from the catalog API the same day.
+
+- [mcp-builder](https://agentskills.codes/skills/mcp-builder) (Anthropic, 136 installs): a guide for building high-quality MCP servers, useful when none of the ten above covers your internal API and you want to write your own for Hermes.
+- [mcp-integration](https://agentskills.codes/skills/mcp-integration) (Anthropic, 21 installs): covers adding and configuring MCP servers with `.mcp.json`, which helps if you are moving server definitions between Claude-style configs and Hermes' `mcp_servers` block.
+- [playwright-mcp](https://agentskills.codes/skills/playwright-mcp) (sfc-gh-dflippo, 33 installs): instructions for browser testing and UI validation with Playwright MCP.
+- [context7-auto-research](https://agentskills.codes/skills/context7-auto-research) (davila7, 5 installs): fetches current library docs through the Context7 API.
+- [sentry](https://agentskills.codes/skills/sentry) (OpenAI, 10 installs): inspect Sentry issues and summarize recent production errors.
+- [linear](https://agentskills.codes/skills/linear) (lobehub, 10 installs): a Linear issue-management guide for creating issues and updating status.
+- [memory-mcp](https://agentskills.codes/skills/memory-mcp) (d-o-hub, 6 installs): how to use and troubleshoot a Memory MCP server for episodic memory retrieval.
+- [filesystem-context](https://agentskills.codes/skills/filesystem-context) (muratcankoylan, 5 installs): a pattern for offloading agent context to files, relevant if you scope a filesystem server to a notes directory.
+
+Hermes is listed as compatible with the agentskills.io open standard in its README, but we did not test installing each of these catalog skills into Hermes. Check each skill's own page before you rely on it.
+
+## Best for X: decision table
+
+| If you want | Pick | Why |
+|---|---|---|
+| Fewer hallucinated library calls | Context7 | Version-specific docs, free to start |
+| Repo, issue and PR automation | GitHub MCP Server | First-party, Docker or hosted |
+| A browser the agent can operate | Playwright MCP | Accessibility snapshots, Apache-2.0 |
+| A hard limit on file access | Filesystem MCP Server | Allowed directories and `--read-only` |
+| Live web search with your own key | Brave Search MCP Server | Web, news and answers tools |
+| Debugging production errors | Sentry MCP | Stack traces, project-scoped URL |
+| Database work on a dev project | Supabase MCP | `project_ref` and `read_only` |
+| Backlog management from chat | Linear MCP | Server-side read-only endpoint |
+| Understanding an unfamiliar repo | DeepWiki MCP | Free, no auth, three tools |
+| One memory graph shared across agents | Memory MCP Server | Portable file, any MCP client |
+
+## Common mistakes
+
+1. **Enabling everything.** Each server adds tool schemas to every request. Start with two or three, and use `tools.include` or `tools.exclude` for the large ones.
+2. **Copying the deprecated GitHub package.** The Hermes docs example uses `@modelcontextprotocol/server-github`; npm marks it deprecated. Use GitHub's own server.
+3. **Putting tokens in config.yaml.** Use `${VAR}` placeholders and keep secrets in `~/.hermes/.env`.
+4. **Editing OAuth servers from inside a live session.** The 30 second auto-reload is too short; use `hermes mcp login <name>` from a fresh terminal.
+5. **Pointing a write-capable server at production.** Scope to a project, use read-only endpoints, and review what the agent can do before you walk away.
+6. **Running two memory systems.** Pick Hermes' built-in memory or the Memory MCP Server for a given fact set, not both.
+7. **Trusting stars.** They show attention. A 979-star server can be the right one if it is the vendor's own.
+
+## Setup checklist
+
+1. Run `hermes mcp catalog` and see which of your needs are already one-command installs.
+2. Add non-catalog servers under `mcp_servers` in `~/.hermes/config.yaml`.
+3. Put secrets in `~/.hermes/.env` and reference them with `${VAR}`.
+4. For OAuth servers, run `hermes mcp login <name>`.
+5. Filter tools with `tools.include`, `tools.exclude` or `hermes mcp configure <name>`.
+6. Set `enabled: false` on anything you only need occasionally.
+7. Run `hermes mcp test <name>` and ask Hermes for a harmless read-only task before trusting a server.
+
+## How we evaluated
+
+We did not run a hands-on benchmark of these servers inside Hermes. This is a documentation-and-repo review, dated December 1, 2026. What we did:
+
+- Read the official Hermes MCP documentation page and the MCP config reference, and the catalog manifests (`optional-mcps/<name>/manifest.yaml`) for Context7, DeepWiki, Sentry, Supabase and Linear.
+- Ran `hermes --version` (v0.23.1, 2026.9.24), `hermes mcp --help` and `hermes mcp catalog` locally. We did not install or connect to any of the ten servers.
+- Read each server's own README or docs page and its pricing page.
+- Queried the GitHub API for stars, license and last push, and the npm registry for latest versions, deprecation notices and licenses.
+- Checked every media item (two YouTube videos through oEmbed, three X posts through the syndication endpoint, five images with `curl -I`) and every internal link.
+
+How we chose the ten: servers a Hermes user is likely to need (code, browser, files, search, errors, database, tracker, docs, memory), preferring first-party servers and ones in the Hermes catalog. We dropped servers whose own package or repo is archived or deprecated: the old reference GitHub, Brave Search and Postgres npm packages, and the Semgrep MCP repo, which GitHub shows as archived. There is no neutral benchmark for MCP server quality, so rankings reflect scope, maintenance signals and documented safety controls, not measured performance. No sponsored or affiliate links are used.
+
+## FAQ
+
+### How do I add an MCP server to Hermes Agent?
+
+Add an entry under `mcp_servers` in `~/.hermes/config.yaml`. Use `command`, `args` and optional `env` for a local stdio server, or `url` and optional `headers` for a remote HTTP server. For OAuth servers add `auth: oauth`. Then start Hermes with `hermes chat`, or run `/reload mcp` in a session after config changes. Catalog entries can be installed with `hermes mcp install <name>`.
+
+### Does Hermes Agent support MCP out of the box?
+
+Yes. The official docs state that MCP support ships with the standard install and needs no extra step.
+
+### What is the Hermes MCP catalog?
+
+A curated set of MCP servers that Nous staff reviewed and merged, stored under `optional-mcps/` in the hermes-agent repo. Entries are disabled until you install them. Our local `hermes mcp catalog` listed 66 entries on December 1, 2026; your count may differ by version.
+
+### Which MCP servers should I install first?
+
+For coding work, Context7 plus the GitHub MCP server covers the most ground. Add Playwright MCP if you need a browser. Add the rest only for tools you actually use, such as Sentry, Supabase or Linear.
+
+### How do I keep an MCP server from exposing too many tools?
+
+Use `tools.include` for an allow-list or `tools.exclude` for a block-list; both accept glob patterns, and `include` wins if you set both. `hermes mcp configure <name>` toggles tool selection interactively.
+
+### How do tool names appear in Hermes?
+
+As `mcp_<server_name>_<tool_name>`, so `read_file` on a server called `filesystem` becomes `mcp_filesystem_read_file`.
+
+### Where should API keys and tokens go?
+
+In `~/.hermes/.env`, referenced from config with `${VAR}` placeholders. The docs say placeholders are resolved from the environment at connect time. Do not commit tokens in YAML.
+
+### Why is my OAuth server timing out?
+
+The CLI's config auto-reload uses a 30 second timeout, too short for an interactive login. Run `hermes mcp login <name>` from a fresh terminal, which waits five minutes. For longer approvals, set `oauth.timeout` on the server entry.
+
+### Is the GitHub MCP package in the Hermes docs still maintained?
+
+The npm package `@modelcontextprotocol/server-github` was marked deprecated as archived and unmaintained when we checked on December 1, 2026. GitHub's own server (`github/github-mcp-server`) is actively maintained. Use it instead, remote or via Docker.
+
+### Is it safe to give Hermes database access through MCP?
+
+Only with limits. Supabase's own docs advise scoping to one project, enabling read-only mode and restricting feature groups before connecting production data. Prefer a development project. Any server that can write is a path for a prompt-injected or mistaken agent to cause damage.
+
+### Do I need the Memory MCP Server if Hermes has memory?
+
+Usually not. Hermes ships persistent memory and session search. The MCP server helps mainly when you want a graph shared with other agents.
+
+### Can I use these servers with other agents?
+
+Yes, these are standard MCP servers. The Playwright README documents setup for Claude Code, Codex, Cursor and others, and Supabase's docs show configs for several clients. Hermes just has its own config shape.
+
+### Are these servers free?
+
+The server software is free for all ten, but the services behind some are not: Brave needs an API key with a card on file, and Sentry, Supabase, Linear and Context7 have free plans with limits. See the pricing table above, dated December 1, 2026.
+
+## Sources
+
+All fetched on December 1, 2026 unless noted.
+
+- Hermes Agent MCP docs: https://hermes-agent.nousresearch.com/docs/user-guide/features/mcp
+- Hermes MCP config reference: https://hermes-agent.nousresearch.com/docs/reference/mcp-config-reference
+- Hermes catalog directory: https://github.com/NousResearch/hermes-agent/tree/main/optional-mcps
+- Hermes Agent repository: https://github.com/NousResearch/hermes-agent
+- Context7 plans: https://context7.com/plans
+- GitHub MCP server: https://github.com/github/github-mcp-server
+- GitHub pricing: https://github.com/pricing
+- Playwright MCP: https://github.com/microsoft/playwright-mcp
+- Official MCP servers monorepo (Filesystem, Memory): https://github.com/modelcontextprotocol/servers
+- Filesystem server README: https://github.com/modelcontextprotocol/servers/tree/main/src/filesystem
+- Memory server README: https://github.com/modelcontextprotocol/servers/tree/main/src/memory
+- Brave Search MCP server: https://github.com/brave/brave-search-mcp-server
+- Brave Search API pricing: https://api-dashboard.search.brave.com/documentation/pricing
+- Sentry MCP docs: https://docs.sentry.io/product/sentry-mcp/
+- Sentry MCP repository: https://github.com/getsentry/sentry-mcp
+- Sentry pricing: https://sentry.io/pricing/
+- Supabase MCP docs: https://supabase.com/docs/guides/getting-started/mcp
+- Supabase MCP repository: https://github.com/supabase-community/supabase-mcp
+- Supabase pricing: https://supabase.com/pricing
+- Linear MCP docs: https://linear.app/docs/mcp
+- Linear pricing: https://linear.app/pricing
+- DeepWiki MCP docs: https://docs.devin.ai/work-with-devin/deepwiki-mcp
+- GitHub REST API (stars, licenses, push dates) and npm registry (versions, deprecation notices), queried December 1, 2026.
+- Related agentskills.codes posts: https://agentskills.codes/blog/context7-and-best-docs-mcp-servers-2026, https://agentskills.codes/blog/best-browser-mcp-servers-and-skills-2026, https://agentskills.codes/blog/best-memory-mcp-servers-for-claude-code-2026, https://agentskills.codes/blog/best-mcp-servers-for-developers-2026
