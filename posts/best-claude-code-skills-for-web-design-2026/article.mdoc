@@ -1,0 +1,620 @@
+Ask an AI coding agent for a landing page and you tend to get the same page every time: Inter, a purple gradient on a white background, identical rounded cards. Anthropic's own write-up on the problem says that without guidance a model "will almost always conform to Inter fonts, purple gradients on white backgrounds, and minimal animations." A skill is the fix Anthropic proposes: design instructions that load only when the task is a frontend task, so they cost nothing the rest of the time.
+
+We went through the agentskills.codes catalog (11,524 skills as of December 1, 2026, 589 of them in the Design category), read the SKILL.md of ten web design and frontend skills from their GitHub sources, and ranked them. **Frontend Design** from Anthropic is the best default for new interfaces. **UI UX Pro Max** is the best if you want a searchable bank of styles, palettes and font pairings. **Web Design Guidelines** from Vercel is the best reviewer. The rest cover accessibility, Tailwind, responsive layout, screenshot cloning, artifacts and landing pages.
+
+{% youtube id="Q9ty3eopOPs" title="Top 10 Claude Code Frontend Design Skills, Plugins, & CLIs (Chase AI)" /%}
+
+*Chase AI's walkthrough of Claude Code frontend design skills, plugins and CLIs. We confirmed the video and its title through YouTube's oEmbed endpoint on December 1, 2026. We could not confirm its upload date (YouTube blocked our metadata lookup), we did not watch it end to end, and its claims are the creator's.*
+
+## Short answer: which skills to install first
+
+- **Best overall:** [Frontend Design](https://agentskills.codes/skills/frontend-design). One file, no dependencies, and a plan-then-review process that makes the agent check its own design against five common "AI default" looks before it writes code.
+- **Best data-driven design lookup:** [UI UX Pro Max](https://agentskills.codes/skills/ui-ux-pro-max). The most-installed skill in this list (1,909 catalog installs as of December 1, 2026) and the only pick with a Python search script over CSV data. Use the GitHub folder, not the hosted zip.
+- **Best reviewer:** [Web Design Guidelines](https://agentskills.codes/skills/web-design-guidelines). Fetches Vercel's current rule list on each run and reports findings as `file:line`.
+- **Best for Tailwind v4 projects:** [Tailwind Design System](https://agentskills.codes/skills/tailwind-design-system). Its v3-to-v4 migration table stops the agent from writing a `tailwind.config.js` you no longer need.
+- **Best for accessibility:** [Accessibility](https://agentskills.codes/skills/accessibility). A full WCAG 2.1 walkthrough with an audit checklist, though it targets 2.1 rather than 2.2.
+- **Best free and open source:** all ten are free to download. Six have an MIT license on the source repo, one (Accessibility) has a license file GitHub does not classify, two (Frontend Design, Web Artifacts Builder) ship a LICENSE.txt in the folder with no repo-level license reported by GitHub, and one (Landing Page Guide v2) reports none.
+- **Best for turning a mockup into code:** [Screenshot to Code](https://agentskills.codes/skills/screenshot-to-code).
+
+If you install only two, install Frontend Design to make decisions and Web Design Guidelines to check them. That pairing follows a rule of thumb from designforai.dev's roundup: one skill that makes design decisions and at most one that reviews, because two decision-makers pull the output in different directions.
+
+## How we ranked them
+
+Every pick is a real entry in the agentskills.codes catalog, and we read its SKILL.md from the GitHub source named on the catalog page. Ranking is editorial judgment on four things:
+
+1. **Does it change what the agent produces or catches?** A skill that only restates "make it accessible" scores below one with a procedure, a checklist or data.
+2. **Is it complete when you install it?** The hosted zip on agentskills.codes contains only SKILL.md for all ten picks (we unzipped them), so skills that depend on scripts, data or reference files need the GitHub folder instead. That matters most for UI UX Pro Max and Web Artifacts Builder, which need their data or scripts, and for the reference-heavy picks.
+3. **Is the source maintained?** We list the date of the last commit that touched each skill's folder.
+4. **Catalog installs and views**, used as a tiebreaker only. They are this catalog's own counters, not usage everywhere. Anthropic's Claude marketplace page for the Frontend Design plugin shows 1,134,112 installs as of December 1, 2026, against 481 in this catalog.
+
+Everything below is dated December 1, 2026. Installs, views and stars change daily.
+
+## Master comparison table
+
+Installs and views come from the agentskills.codes API. Stars and licenses come from the GitHub API for each source repo. Every skill is free; the only cost is the model tokens your agent spends reading it.
+
+| Skill | Price | Source repo (stars) | Installs / views | License (repo) | Open source | Key limit | Standout |
+|---|---|---|---|---|---|---|---|
+| {% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-claude-code-skills-for-web-design-2026/logos/frontend-design.png" name="Frontend Design" size=24 /%} Frontend Design | Free | anthropics/skills (203,179) | 481 / 544 | None reported by API; LICENSE.txt in folder | Yes | Taste only: no data, no scripts, no checker | Plan, review plan against brief, then build |
+| {% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-claude-code-skills-for-web-design-2026/logos/ui-ux-pro-max.png" name="UI UX Pro Max" size=24 /%} UI UX Pro Max | Free | nextlevelbuilder/ui-ux-pro-max-skill (156,890) | 1,909 / 2,023 | MIT | Yes | Hosted zip has SKILL.md only; data and scripts are missing | `search.py` design-system generator over CSV data |
+| {% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-claude-code-skills-for-web-design-2026/logos/web-design-guidelines.png" name="Web Design Guidelines" size=24 /%} Web Design Guidelines | Free | vercel/examples (5,175) | 32 / 90 | MIT | Yes | Needs network to fetch rules; reports, does not fix | `file:line` findings from Vercel's rule list |
+| {% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-claude-code-skills-for-web-design-2026/logos/tailwind-design-system.png" name="Tailwind Design System" size=24 /%} Tailwind Design System | Free | wshobson/agents (43,113) | 34 / 95 | MIT | Yes | Detail lives in reference files the hosted zip omits | Tailwind v4 `@theme` token patterns |
+| {% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-claude-code-skills-for-web-design-2026/logos/accessibility.png" name="Accessibility" size=24 /%} Accessibility | Free | tech-leads-club/agent-skills (7,233) | 42 / 174 | Not classified by GitHub (NOASSERTION) | Yes | WCAG 2.1, not 2.2; 13 KB SKILL.md | Audit checklist with Lighthouse and axe commands |
+| {% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-claude-code-skills-for-web-design-2026/logos/web-design-reviewer.png" name="Web Design Reviewer" size=24 /%} Web Design Reviewer | Free | github/awesome-copilot (41,742) | 7 / 50 | MIT | Yes | Needs a browser tool and image analysis | Inspect, fix, re-verify loop at four viewport widths |
+| {% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-claude-code-skills-for-web-design-2026/logos/responsive-design.png" name="Responsive Design" size=24 /%} Responsive Design | Free | wshobson/agents (43,113) | 27 / 86 | MIT | Yes | 2 KB SKILL.md is an index; content is in 4 reference files | Container queries and fluid type |
+| {% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-claude-code-skills-for-web-design-2026/logos/screenshot-to-code.png" name="Screenshot to Code" size=24 /%} Screenshot to Code | Free | OneWave-AI/claude-skills (455) | 204 / 389 | MIT | Yes | Cannot see hover, focus or mobile states from one image | Render-and-compare step against the source image |
+| {% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-claude-code-skills-for-web-design-2026/logos/web-artifacts-builder.png" name="Web Artifacts Builder" size=24 /%} Web Artifacts Builder | Free | anthropics/skills (203,179) | 49 / 162 | None reported by API; LICENSE.txt in folder | Yes | Needs `scripts/` the hosted zip omits; pins Tailwind 3.4.1 | One-command React, shadcn/ui and single-file bundle |
+| {% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-claude-code-skills-for-web-design-2026/logos/landing-page-guide-v2.png" name="Landing Page Guide v2" size=24 /%} Landing Page Guide v2 | Free | bear2u/my-skills (948) | 48 / 105 | None reported | Source public, no license stated | 33 KB SKILL.md; requires Next.js and ShadCN | 11-element conversion framework plus design direction |
+
+## How Claude Code finds and loads a skill
+
+The Claude Code documentation says to create a SKILL.md file with instructions and Claude adds it to its toolkit; Claude uses a skill when it is relevant, or you can invoke it directly, and the folder name becomes the command. Personal skills live in `~/.claude/skills/` and project skills in `.claude/skills/`. The docs also state that Claude Code skills follow the Agent Skills open standard.
+
+Loading is on demand. Anthropic's frontend design article describes a skill as a document of instructions, constraints and domain knowledge that Claude loads at runtime "without permanent context overhead." The Codex documentation describes the same pattern from its side: it starts with each skill's name and description and loads the full SKILL.md only when it decides to use the skill. That is why a 33 KB landing page skill costs you nothing on a Python debugging task, and why its size still matters the moment it fires.
+
+{% x id="1978855432123723909" /%}
+
+*Anthropic's launch post for Skills (October 16, 2025).*
+
+## The 10 picks
+
+
+Each section states what the SKILL.md instructs, based on the file we read from GitHub on December 1, 2026. "Last folder commit" is the date of the most recent commit that touched that skill's own folder. All ten are free.
+
+### 1. Frontend Design
+
+{% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-claude-code-skills-for-web-design-2026/logos/frontend-design.png" name="Frontend Design" size=40 /%}
+
+**Source:** [anthropics/skills](https://github.com/anthropics/skills/tree/main/skills/frontend-design), 203,179 stars on GitHub as of December 1, 2026. Catalog: 481 installs, 544 views. Last folder commit: September 3, 2026. Catalog page: [agentskills.codes/skills/frontend-design](https://agentskills.codes/skills/frontend-design).
+
+**What it is.** Anthropic's own design skill. The SKILL.md (9,390 bytes on GitHub, plus a LICENSE.txt) opens by casting the agent as the design lead at a studio "known for giving every client a distinct visual identity," then pushes it to make choices that are specific to the brief. It tells the agent to name the product's subject, audience and primary job before designing, to open a web page with the most characteristic thing in the subject's world, and to use one or two typefaces with a clear type scale and line lengths under 80 characters.
+
+**How it works.** The core is a two-pass process. First the agent writes a compact design plan: 4 to 6 named hex colors, the typefaces and their roles, a layout concept (it suggests ASCII wireframes) and principles. Then it reviews that plan against five groups of traits the skill says AI output clusters around, such as a warm cream background with a serif and terracotta accent, a near-black page with one acid-green accent, and the "SaaS-card kit" of identical rounded cards. If the plan matches a default rather than a choice, the agent revises it and says what changed. Only then does it write code. The skill also lists typographic tells to avoid (accenting a single headline word, all-caps labels, unnecessary labels above content) and adds a short section on interface copy, such as writing "Save changes" instead of "Submit."
+
+**Who it is for.** Anyone who asks Claude Code for a new page, component or app and does not want it to look like every other AI page.
+
+**Pros**
+- Ships as a single file with no dependencies, so the hosted zip and the GitHub folder are equivalent apart from the LICENSE.txt.
+- The plan-then-review step is a real procedure, not a mood. It forces a visible plan you can edit before any code exists.
+- It says the brief wins: where you specify a direction, the agent follows it even if it is one of the "default" looks.
+- Names a quality floor: responsive down to mobile, visible keyboard focus, reduced motion respected.
+
+**Cons**
+- Taste only. No scripts, no data, no checker, and no framework or CSS guidance, so it does not know your Tailwind version or component library.
+- It mentions taking screenshots to review the work but supplies no way to do it. Pair it with a browser skill (see the compatible skills section).
+- Heavy opinions about what counts as a "default" look will not match every brand.
+
+**Benefits for you.** You get design direction on every frontend task without pasting a long prompt, and the context cost is paid only when the skill triggers.
+
+**Pricing and limits.** Free. The repo-level license is not reported by the GitHub API; the folder includes a LICENSE.txt. Anthropic's marketplace page for the Frontend Design plugin (labeled "Anthropic verified") showed 1,134,112 installs as of December 1, 2026, which counts the plugin route, not this catalog.
+
+**Skip it if** you already have a brand system with tokens and components. Use that system, and use a reviewer skill instead.
+
+```bash
+npx degit anthropics/skills/skills/frontend-design ~/.claude/skills/frontend-design
+```
+
+{% figure src="https://assets.claude.com/5096e4e90054d8456dce2c8caa8c39e55e912119.png" alt="AI-generated SaaS landing page with a generic Inter font, purple gradient and standard layout, produced without a frontend skill" caption="Anthropic's example SaaS landing page generated without a skill. Source: Anthropic, Improving frontend design through Skills (November 12, 2025)" /%}
+
+{% figure src="https://assets.claude.com/0b9a125ecab8f3a75aaf877ac838dc371185ed5e.png" alt="AI-generated SaaS landing page with distinctive typography, cohesive colors and layered backgrounds, produced with a frontend skill" caption="The same prompt with the frontend skill added. Source: Anthropic, Improving frontend design through Skills (November 12, 2025)" /%}
+
+These two images come from Anthropic's article, which used a roughly 400-token frontend prompt delivered as a skill. The skill file in the repo today is much longer, so treat the images as vendor-reported illustrations of the idea, not a measurement of the current file.
+
+{% x id="1989061937590837678" /%}
+
+*Post by @trq212 announcing the frontend-design plugin for Claude Code, November 13, 2025.*
+
+{% x id="1989061939625144388" /%}
+
+*The follow-up post from @trq212 with the install commands (it uses the plugin route, not the skills folder).*
+
+### 2. UI UX Pro Max
+
+{% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-claude-code-skills-for-web-design-2026/logos/ui-ux-pro-max.png" name="UI UX Pro Max" size=40 /%}
+
+**Source:** [nextlevelbuilder/ui-ux-pro-max-skill](https://github.com/nextlevelbuilder/ui-ux-pro-max-skill/tree/main/.claude/skills/ui-ux-pro-max), 156,890 stars as of December 1, 2026, MIT. Catalog: 1,909 installs, 2,023 views (the highest install count of the ten). Last folder commit: December 1, 2026. Catalog page: [agentskills.codes/skills/ui-ux-pro-max](https://agentskills.codes/skills/ui-ux-pro-max).
+
+**What it is.** A design-intelligence skill backed by data. The current SKILL.md says it includes 80 searchable styles (51 active), 194 product palettes and reasoning profiles, 74 font pairings, 141 UX guidelines, 105 icons, 20 GSAP presets, 25 chart types and 23 stacks. The data sits in CSV files (`styles.csv`, `colors.csv`, `typography.csv`, `ux-guidelines.csv`, `products.csv`, `charts.csv`, `motion.csv` and more) and the agent queries it through `scripts/search.py`.
+
+**How it works.** The SKILL.md ranks ten rule categories by priority. Accessibility and touch interaction are marked CRITICAL, then performance, style selection, layout and navigation as HIGH, with typography, animation and forms as MEDIUM and charts as LOW. For a new product the agent runs the design-system generator, which picks a page pattern, a style, a palette, fonts and a pre-delivery checklist for the product type.
+
+**What we ran.** On December 1, 2026 we cloned the repo and ran `python3 scripts/search.py "beauty spa wellness service" --design-system -p "Serenity Spa"`. It returned a "Hero + Testimonials + CTA" pattern, the style "Soft UI Evolution," a named color set (primary `#EC4899`, background `#FDF2F8`, foreground `#831843`), font imports and a checklist that includes 4.5:1 text contrast, visible focus and `prefers-reduced-motion`. A second query, `--domain ux "keyboard focus modal"`, returned two rated-High guidelines, including "Modal Dialog Focus" (move focus in on open, trap Tab, return focus to the opener on close) with good and bad code. That is the whole of what we ran; we did not generate a full site with it.
+
+**Who it is for.** Developers and founders who know the product type but not the visual language, and teams who want a repeatable palette and type choice instead of whatever the model picks.
+
+**Pros**
+- The only pick that grounds choices in data you can inspect and edit.
+- Strong accessibility ordering: it puts contrast, focus rings and touch targets first.
+- Stack-specific guidance (React, Next.js, Vue, Svelte, SwiftUI, Flutter, Tailwind and more) and installers for many agents, per the README.
+
+**Cons**
+- The hosted zip contains only SKILL.md. The data and `search.py` are what make this skill useful, so use the GitHub folder (84 files via `degit`) or the plugin route.
+- The catalog description (the frontmatter of the hosted copy) is out of date: it still says 50 styles, 21 palettes and 8 stacks, while the current SKILL.md says 80, 194 and 23. The README's feature list says 22 stacks, so even the repo disagrees with itself by one.
+- A table lookup is only as specific as your query. designforai.dev makes the same point about breadth being its risk. Give it a real brief.
+- It needs Python 3 to run the search script.
+
+**Benefits for you.** Faster first decisions on palette, font pairing and page structure, with a checklist at the end.
+
+**Pricing and limits.** Free, MIT.
+
+**Skip it if** you want one coherent point of view rather than a catalogue. Frontend Design is the better fit.
+
+```bash
+npx degit nextlevelbuilder/ui-ux-pro-max-skill/.claude/skills/ui-ux-pro-max ~/.claude/skills/ui-ux-pro-max
+```
+
+The README also documents a Claude Code plugin route: `/plugin marketplace add nextlevelbuilder/ui-ux-pro-max-skill` then `/plugin install ui-ux-pro-max@ui-ux-pro-max-skill`.
+
+### 3. Web Design Guidelines
+
+{% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-claude-code-skills-for-web-design-2026/logos/web-design-guidelines.png" name="Web Design Guidelines" size=40 /%}
+
+**Source:** [vercel/examples](https://github.com/vercel/examples/tree/main/.agents/skills/web-design-guidelines), 5,175 stars as of December 1, 2026, MIT. Catalog: 32 installs, 90 views. Last folder commit: January 24, 2026. Catalog page: [agentskills.codes/skills/web-design-guidelines](https://agentskills.codes/skills/web-design-guidelines).
+
+**What it is.** A 1,232-byte reviewer. The SKILL.md has four steps: fetch the latest guidelines from `raw.githubusercontent.com/vercel-labs/web-interface-guidelines/main/command.md`, read the files you name, check them against every rule, and print findings in a terse `file:line` format. It tells the agent to use WebFetch and to ask which files to review if you do not name any.
+
+**What the rules cover.** Vercel's published Web Interface Guidelines page covers interactions, animations, layout, forms and more. Examples from the rules and the page: every focusable element shows a visible focus ring, prefer `:focus-visible`; hit targets of at least 24px, and 44px on mobile; never `transition: all`; honor `prefers-reduced-motion`; never disable paste; keep submit enabled until submission starts. The page also says to prefer APCA over WCAG 2 for contrast, which differs from the compliance targets most audits use.
+
+**Who it is for.** Anyone with generated UI code who wants a fast, specific second opinion on interaction and accessibility details.
+
+**Pros**
+- Always current: the rules are fetched on each run, so the skill file never goes stale. The `vercel-labs/web-interface-guidelines` repo (MIT, 1,303 stars) was last pushed on October 5, 2026.
+- Output is file and line, so it slots into a fix loop.
+- Tiny context cost until the rules are fetched.
+
+**Cons**
+- Depends on network access and on a fetch tool. Offline, it has nothing to apply.
+- Reports only. It does not redesign or fix.
+- The guidelines page has a section labeled "Vercel-specific" that says those preferences "reflect Vercel's brand & product choices" and "aren't universal guidelines," so not every rule suits your product.
+- Provenance is a copy: the catalog entry points to `vercel/examples`, while Vercel's page tells you to install the skill from `vercel-labs/agent-skills` (35,307 stars). Check which one you want.
+
+**Benefits for you.** Flags weak focus states, undersized targets, `transition: all` and motion that ignores reduced-motion settings before a human reviewer sees them.
+
+**Pricing and limits.** Free, MIT.
+
+**Skip it if** your agent has no web fetch, or you want WCAG conformance mapping; use an accessibility skill (#5) instead.
+
+```bash
+npx degit vercel/examples/.agents/skills/web-design-guidelines ~/.claude/skills/web-design-guidelines
+```
+
+### 4. Tailwind Design System
+
+{% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-claude-code-skills-for-web-design-2026/logos/tailwind-design-system.png" name="Tailwind Design System" size=40 /%}
+
+**Source:** [wshobson/agents](https://github.com/wshobson/agents/tree/main/plugins/frontend-mobile-development/skills/tailwind-design-system), 43,113 stars as of December 1, 2026, MIT. Catalog: 34 installs, 95 views. Last folder commit: September 28, 2026. Catalog page: [agentskills.codes/skills/tailwind-design-system](https://agentskills.codes/skills/tailwind-design-system).
+
+**What it is.** A Tailwind CSS v4 playbook for design tokens and component libraries. The SKILL.md (5,290 bytes) opens with a "Key v4 Changes" table that maps old to new: `tailwind.config.ts` becomes `@theme` in CSS, `@tailwind base/components/utilities` becomes `@import "tailwindcss"`, `darkMode: "class"` becomes `@custom-variant dark`, and `tailwindcss-animate` gives way to CSS keyframes with `@starting-style`. A Quick Start defines semantic color tokens in OKLCH inside `@theme`. Two reference files hold advanced patterns and further detail.
+
+**Who it is for.** Teams on Tailwind v4 who want the agent to build tokens and components the v4 way instead of reproducing v3 habits from its training data.
+
+**Pros**
+- The migration table prevents the most common v3-in-v4 mistakes.
+- Semantic color tokens (the Quick Start defines background and foreground, for example) give you a theming layer to build components on.
+- Part of a maintained repo; the folder changed on September 28, 2026.
+
+**Cons**
+- The hosted zip is SKILL.md only; the two reference files with the deeper patterns are missing from it.
+- Says nothing about aesthetics. It will build you a tidy, generic token system.
+- Useless on Tailwind v3 projects.
+
+**Benefits for you.** Fewer broken builds from outdated config and a consistent token layer you can theme later.
+
+**Pricing and limits.** Free, MIT.
+
+**Skip it if** you are not on Tailwind, or you need design direction rather than structure.
+
+```bash
+npx degit wshobson/agents/plugins/frontend-mobile-development/skills/tailwind-design-system ~/.claude/skills/tailwind-design-system
+```
+
+### 5. Accessibility
+
+{% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-claude-code-skills-for-web-design-2026/logos/accessibility.png" name="Accessibility" size=40 /%}
+
+**Source:** [tech-leads-club/agent-skills](https://github.com/tech-leads-club/agent-skills/tree/main/packages/skills-catalog/skills/(quality)/web-accessibility), 7,233 stars as of December 1, 2026, license not classified by GitHub (NOASSERTION). Catalog: 42 installs, 174 views. Last folder commit: February 26, 2026. Catalog page: [agentskills.codes/skills/accessibility](https://agentskills.codes/skills/accessibility).
+
+**What it is.** A WCAG 2.1 audit and remediation skill. The SKILL.md (13,093 bytes) is organized by the four POUR principles with sub-sections per success criterion: text alternatives, color contrast, keyboard access, focus visible, skip links, page language, form labels, error handling, ARIA and live regions. It then gives an automated testing step (`npx lighthouse ... --only-categories=accessibility` and the axe CLI), a manual testing checklist, screen reader commands and a ranked list of common issues: critical (missing form labels, missing alt text, insufficient contrast, keyboard traps, no focus indicators), serious (missing page language, heading structure, skip links) and moderate (missing ARIA labels on icons, landmark regions). A `references/WCAG.md` file backs it up.
+
+**Who it is for.** Developers who need to audit a page and get actionable fixes, not a legal compliance document.
+
+**Pros**
+- Concrete tooling commands and a manual test checklist, not only principles.
+- Clear severity tiers help the agent order its fixes.
+- Its description states what it is not for (SEO, performance, whole-site audits) and names sibling skills for those.
+
+**Cons**
+- Targets WCAG 2.1. WCAG 2.2 became a W3C Recommendation on December 12, 2024 (per the W3C page); the wshobson skills linked in the compatible-skills section cover 2.2.
+- At 13 KB it is one of the larger picks, so it costs more tokens when triggered.
+- The hosted zip omits `references/WCAG.md`.
+- No repo-level license that GitHub can classify; read the folder before redistributing.
+
+**Benefits for you.** A repeatable audit routine: run Lighthouse and axe, walk the manual checklist, fix criticals first.
+
+**Pricing and limits.** Free.
+
+**Skip it if** you need WCAG 2.2 criteria such as target size or focus-not-obscured; start from Accessibility Compliance instead (see the head-to-head below).
+
+```bash
+npx degit "tech-leads-club/agent-skills/packages/skills-catalog/skills/(quality)/web-accessibility" ~/.claude/skills/accessibility
+```
+
+
+### 6. Web Design Reviewer
+
+{% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-claude-code-skills-for-web-design-2026/logos/web-design-reviewer.png" name="Web Design Reviewer" size=40 /%}
+
+**Source:** [github/awesome-copilot](https://github.com/github/awesome-copilot/tree/main/skills/web-design-reviewer), 41,742 stars as of December 1, 2026, MIT. Catalog: 7 installs, 50 views. Last folder commit: August 7, 2026. Catalog page: [agentskills.codes/skills/web-design-reviewer](https://agentskills.codes/skills/web-design-reviewer).
+
+**What it is.** A visual QA loop: look at a running site, find problems, fix them in source, then check again. The SKILL.md (10,657 bytes, plus `references/visual-checklist.md` and `references/framework-fixes.md`) has four phases. It gathers information (confirm the URL, find the project structure, detect the framework and styling method), inspects the page (screenshots, DOM snapshot, page traversal), fixes issues in priority order, and re-verifies with a regression check and an iteration decision.
+
+**What it checks.** Tables in the SKILL.md rate issues by severity. Layout: overflow and overlap rated High, alignment, spacing inconsistency and text clipping rated Medium. Responsive: non-mobile-friendly layouts rated High, breakpoint transitions and touch targets Medium. Accessibility: insufficient contrast and missing focus state rated High, missing alt text Medium. It tests at four viewports: mobile 375px, tablet 768px, desktop 1280px and wide 1920px. The report format uses `[P1]`-style issue headings, an "Unfixed Issues" section and recommendations.
+
+**Who it is for.** Developers with a local dev server who want the agent to look at the rendered result rather than only the code.
+
+**Pros**
+- The only pick that closes the loop: inspect, fix, re-verify.
+- Severity ratings and fixed viewport widths make the review repeatable.
+- Includes framework-specific fix notes in a reference file.
+
+**Cons**
+- Needs a browser tool, screenshot capture and image analysis. The SKILL.md has a "Required Capabilities" table that marks these as required, and its reference implementation uses Playwright MCP. Without one, the skill cannot do its job.
+- Smallest catalog footprint of the ten (7 installs), so little community signal beyond the repo itself.
+- The hosted zip omits both reference files.
+
+**Benefits for you.** Catches overflow, overlap and mobile breakage that code review misses, then fixes and rechecks in one pass.
+
+**Pricing and limits.** Free, MIT. Browser tooling may have its own requirements.
+
+**Skip it if** you have no running page or browser automation, or you want opinions about taste rather than defects.
+
+```bash
+npx degit github/awesome-copilot/skills/web-design-reviewer ~/.claude/skills/web-design-reviewer
+```
+
+### 7. Responsive Design
+
+{% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-claude-code-skills-for-web-design-2026/logos/responsive-design.png" name="Responsive Design" size=40 /%}
+
+**Source:** [wshobson/agents](https://github.com/wshobson/agents/tree/main/plugins/ui-design/skills/responsive-design), 43,113 stars as of December 1, 2026, MIT. Catalog: 27 installs, 86 views. Last folder commit: May 22, 2026. Catalog page: [agentskills.codes/skills/responsive-design](https://agentskills.codes/skills/responsive-design).
+
+**What it is.** A short index skill. Its description says it implements responsive layouts using container queries, fluid typography, CSS Grid and mobile-first breakpoint strategies. The SKILL.md is only 1,989 bytes: a "When to Use" list (mobile-first layouts, container queries, fluid type and spacing scales, Grid and Flexbox, breakpoint strategies, responsive images, adaptive navigation, responsive tables), a short Best Practices list that begins "Mobile-First" and "Content Breakpoints: set breakpoints based on content, not devices," and a pointer to `references/details.md`. The real material is in four reference files: `breakpoint-strategies.md`, `container-queries.md`, `fluid-layouts.md` and `details.md`, each about 10 KB.
+
+**Who it is for.** Teams who want the agent to reach for container queries and fluid type, not just `@media (min-width: 768px)`.
+
+**Pros**
+- Very cheap to load: the entry file is tiny, and the agent reads reference files only when needed.
+- Focuses on component-level responsiveness, which models often skip.
+
+**Cons**
+- Useless without the reference files, and the hosted zip does not include them. Use `degit` (5 files).
+- No checker. It guides generation but does not verify anything at real viewport sizes; pair it with Web Design Reviewer.
+
+**Benefits for you.** More resilient layouts that adapt to the container, not only the viewport.
+
+**Pricing and limits.** Free, MIT.
+
+**Skip it if** you already use a UI kit that handles layout for you.
+
+```bash
+npx degit wshobson/agents/plugins/ui-design/skills/responsive-design ~/.claude/skills/responsive-design
+```
+
+### 8. Screenshot to Code
+
+{% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-claude-code-skills-for-web-design-2026/logos/screenshot-to-code.png" name="Screenshot to Code" size=40 /%}
+
+**Source:** [OneWave-AI/claude-skills](https://github.com/OneWave-AI/claude-skills/tree/main/screenshot-to-code), 455 stars as of December 1, 2026, MIT. Catalog: 204 installs, 389 views. Last folder commit: September 23, 2026. Catalog page: [agentskills.codes/skills/screenshot-to-code](https://agentskills.codes/skills/screenshot-to-code).
+
+**What it is.** A six-step procedure for turning an image of a UI into working code. The description says it handles a screenshot, mockup, Figma export or photo and builds React with Tailwind CSS v4 by default, or Next.js, Vue or plain HTML and CSS. The steps are: pick the target stack (match the project if there is one), write a short spec before coding, build with semantic elements and tokens in one place, make it responsive, render and compare against the source image, and deliver with a list of assumptions.
+
+**Standout details.** The spec step asks the agent to note layout regions, 3 to 6 hex colors, a font guess, spacing rhythm and radius, repeated components, and what the image cannot show (hover and focus states, mobile layout, real data). It warns that a 2880px-wide Retina capture is a 1440px layout, so measurements should be halved. A "Stack notes" section gets current facts right: React 19 removed `propTypes`, Tailwind v4 configures in CSS with `@import "tailwindcss"` and `@theme`, and Create React App is deprecated in favor of Vite. A worked example walks through a three-plan pricing section.
+
+**Who it is for.** Developers handed a mockup or a competitor screenshot who want a first build that is structurally sound.
+
+**Pros**
+- The render-and-compare step is built in, with a `references/visual-check.md` for how to do it.
+- Admits what a single image cannot tell you, instead of inventing states.
+- Defaults to Tailwind v4 and current React guidance.
+
+**Cons**
+- The render step needs a browser or screenshot tool the skill does not supply.
+- The hosted zip carries the same instructions (the body matches the GitHub file after whitespace normalization) but omits the two reference files (`stack-setup.md`, `visual-check.md`).
+- The skill says nothing about the rights to a screenshot you did not make, so check that yourself.
+
+**Benefits for you.** A repeatable path from image to a componentized first draft, with a stated list of guesses to review.
+
+**Pricing and limits.** Free, MIT.
+
+**Skip it if** you have a Figma file and the Figma MCP server: pull the design context directly and use the catalog's Figma skills instead.
+
+```bash
+npx degit OneWave-AI/claude-skills/screenshot-to-code ~/.claude/skills/screenshot-to-code
+```
+
+### 9. Web Artifacts Builder
+
+{% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-claude-code-skills-for-web-design-2026/logos/web-artifacts-builder.png" name="Web Artifacts Builder" size=40 /%}
+
+**Source:** [anthropics/skills](https://github.com/anthropics/skills/tree/main/skills/web-artifacts-builder), 203,179 stars as of December 1, 2026. Catalog: 49 installs, 162 views. Last folder commit: April 20, 2026. Catalog page: [agentskills.codes/skills/web-artifacts-builder](https://agentskills.codes/skills/web-artifacts-builder).
+
+**What it is.** Anthropic's skill for building elaborate claude.ai HTML artifacts with real tooling. The skill initializes a multi-file project (the SKILL.md names React 18, TypeScript, Vite, Parcel for bundling, Tailwind CSS and shadcn/ui), then bundles everything back into one HTML file that can be shared in a conversation. Its description says to use it for complex artifacts that need state management, routing or shadcn/ui components, and not for simple single-file artifacts.
+
+**How it works.** `bash scripts/init-artifact.sh <project-name>` creates a React and TypeScript project on Vite with Tailwind CSS 3.4.1 and a shadcn/ui theming system, `@/` path aliases, more than 40 shadcn/ui components pre-installed, Radix UI dependencies and Parcel configured for bundling. After you edit, `bash scripts/bundle-artifact.sh` produces a single HTML file. An optional last step is testing the artifact. The skill also contains one strong style rule: to avoid "AI slop," avoid excessive centered layouts, purple gradients, uniform rounded corners and the Inter font.
+
+**Who it is for.** People building rich, shareable single-file demos or tools inside claude.ai, and developers who want a quick React, Tailwind and shadcn/ui scaffold.
+
+**Pros**
+- Ships scripts: the folder has `init-artifact.sh`, `bundle-artifact.sh` and a `shadcn-components.tar.gz` (5 files via `degit`).
+- The bundle-to-one-file trick is also handy for emailing or hosting a prototype.
+
+**Cons**
+- Designed for claude.ai artifacts. In Claude Code you get the scaffold and bundle, not an artifact viewer.
+- Pins Tailwind CSS 3.4.1, so it conflicts with the v4-first guidance in Tailwind Design System and Screenshot to Code.
+- The hosted zip is SKILL.md only, so the scripts are missing and the skill cannot run from it.
+- Its design guidance is a single sentence. Pair it with Frontend Design.
+
+**Benefits for you.** A working React and shadcn/ui project in one command, and a single deliverable file at the end.
+
+**Pricing and limits.** Free. The folder includes a LICENSE.txt; GitHub reports no repo-level license.
+
+**Skip it if** you are building a normal app in an existing repo. You do not need a scaffold that creates a new project.
+
+```bash
+npx degit anthropics/skills/skills/web-artifacts-builder ~/.claude/skills/web-artifacts-builder
+```
+
+### 10. Landing Page Guide v2
+
+{% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-claude-code-skills-for-web-design-2026/logos/landing-page-guide-v2.png" name="Landing Page Guide v2" size=40 /%}
+
+**Source:** [bear2u/my-skills](https://github.com/bear2u/my-skills/tree/master/.claude/skills/landing-page-guide-v2), 948 stars as of December 1, 2026, no license reported by the GitHub API. Catalog: 48 installs, 105 views. Last folder commit: November 18, 2025 (repo last pushed June 22, 2026). Catalog page: [agentskills.codes/skills/landing-page-guide-v2](https://agentskills.codes/skills/landing-page-guide-v2).
+
+**What it is.** The largest skill in this roundup: 32,733 bytes on GitHub, plus two reference files (`11-essential-elements.md`, `component-examples.md`). It combines a conversion framework (the "11 essential elements," which the SKILL.md attributes to DESIGNNAS) with design direction. It tells the agent to treat every landing page as both a functional requirement (must convert) and a design requirement (must be memorable), choose an aesthetic direction first, define a design system before coding, and avoid generic AI aesthetics.
+
+**How it works.** The skill sets a stack: Next.js 14+ and ShadCN UI. It lays out a nine-step workflow that starts with design, then CSS variables, metadata for SEO, component structure, customizing ShadCN, animations, responsive design, performance and accessibility. A section structure lists Header, Hero, MediaSection, Benefits, Testimonials, FAQ, FinalCTA and Footer, followed by recommendations for SaaS, e-commerce, service, event and mobile app landing pages and a validation checklist.
+
+**Who it is for.** Founders and developers shipping a marketing page on Next.js who want both structure and polish.
+
+**Pros**
+- Combines conversion structure and visual direction, which most design skills ignore.
+- Includes a validation checklist and per-page-type recommendations.
+- Explicitly warns that ShadCN is "a starting point, not the final design."
+
+**Cons**
+- 33 KB is heavy for every trigger, and the style prescriptions ("MASSIVE typography," "dramatic" final CTA) can push every page toward the same loud look.
+- Locked to Next.js and ShadCN. Skip it for Astro, Vue or plain HTML.
+- Oldest folder commit of the ten (November 18, 2025), and no license is stated, so check with the author before reusing it in a product.
+- Hosted zip omits the two reference files.
+
+**Benefits for you.** A full checklist from hero to footer, so the agent does not forget a pricing section, FAQ or metadata.
+
+**Pricing and limits.** Free. No license reported.
+
+**Skip it if** your landing page is not on Next.js and ShadCN, or you want a lighter skill; Frontend Design plus your own copy will get you most of the way.
+
+```bash
+npx degit bear2u/my-skills/.claude/skills/landing-page-guide-v2 ~/.claude/skills/landing-page-guide-v2
+```
+
+
+## Pricing, license and size at a glance
+
+All ten are free to download, and none has a paid tier or usage limit of its own. The real cost is context: the bigger the SKILL.md, the more tokens your agent reads when the skill fires. Figures are as of December 1, 2026, from the GitHub API and the files we read. Sizes are the GitHub SKILL.md in bytes.
+
+| Skill | Price | License (repo) | SKILL.md size | Extra files in GitHub folder | Folder last changed |
+|---|---|---|---|---|---|
+| Frontend Design | Free | None reported; LICENSE.txt in folder | 9,390 | LICENSE.txt | Sep 3, 2026 |
+| UI UX Pro Max | Free | MIT | 17,960 | `data/`, `scripts/`, `references/` (84 files in total) | Dec 1, 2026 |
+| Web Design Guidelines | Free | MIT | 1,232 | None (rules fetched at run time) | Jan 24, 2026 |
+| Tailwind Design System | Free | MIT | 5,290 | 2 reference files | Sep 28, 2026 |
+| Accessibility | Free | NOASSERTION (not classified) | 13,093 | 1 reference file | Feb 26, 2026 |
+| Web Design Reviewer | Free | MIT | 10,657 | 2 reference files | Aug 7, 2026 |
+| Responsive Design | Free | MIT | 1,989 | 4 reference files (about 42 KB) | May 22, 2026 |
+| Screenshot to Code | Free | MIT | 5,904 | 2 reference files | Sep 23, 2026 |
+| Web Artifacts Builder | Free | None reported; LICENSE.txt in folder | 3,087 | 2 scripts, `shadcn-components.tar.gz`, LICENSE.txt | Apr 20, 2026 |
+| Landing Page Guide v2 | Free | None reported | 32,733 | 2 reference files | Nov 18, 2025 |
+
+## Feature matrix
+
+"Yes" means we saw it in the SKILL.md or the GitHub folder. "Partial" means the skill mentions it without making it a requirement or a mechanism.
+
+| Skill | Bundled scripts | Reference or data files | Checks or reviews existing code | Needs a browser tool | Hosted zip is complete |
+|---|---|---|---|---|---|
+| Frontend Design | No | No | Partial (self-critique of its own plan) | Partial (suggests screenshots) | Yes (LICENSE.txt aside) |
+| UI UX Pro Max | Yes | Yes (CSV data) | Partial (pre-delivery checklist) | No | No |
+| Web Design Guidelines | No | No (fetches rules) | Yes | No (needs web fetch) | Yes |
+| Tailwind Design System | No | Yes | No | No | No |
+| Accessibility | No | Yes | Yes | No | No |
+| Web Design Reviewer | No | Yes | Yes | Yes | No |
+| Responsive Design | No | Yes | No | No | No |
+| Screenshot to Code | No | Yes | Partial (compares render to image) | Partial (for the compare step) | No |
+| Web Artifacts Builder | Yes | Yes (component archive) | No | No | No |
+| Landing Page Guide v2 | No | Yes | Partial (validation checklist) | No | No |
+
+Only two of the ten (Frontend Design and Web Design Guidelines) work fully from the hosted zip. For the other eight, use the GitHub folder.
+
+## Head-to-head: the closest pairs
+
+### Frontend Design vs UI UX Pro Max: which to pick
+
+**Pick Frontend Design** if you want one point of view, a visible plan before code, and the lowest setup cost: one file, no Python, no data. **Pick UI UX Pro Max** if you want choices grounded in a table you can inspect, and you are happy to run a search script and keep a 17,960-byte SKILL.md plus data in the project. They are both decision-makers, so installing both invites the conflict designforai.dev warns about. If you must choose, we would start with Frontend Design for an expressive marketing page and UI UX Pro Max for a product dashboard where contrast, touch targets and stack-specific guidance matter more than personality. UI UX Pro Max's catalog install count (1,909) is roughly four times Frontend Design's (481), but Anthropic's marketplace page shows 1,134,112 plugin installs for Frontend Design, so the catalog figure says little about real-world use.
+
+{% figure src="https://assets.claude.com/94101c4bbc2457c4a1bdcb2423243e568e8fc2c5.png" alt="AI-generated admin dashboard with standard UI components and minimal visual hierarchy, produced without a skill" caption="Anthropic's admin dashboard example without a skill. Source: Anthropic, Improving frontend design through Skills (November 12, 2025)" /%}
+
+{% figure src="https://assets.claude.com/6161fc3a14335a4aa90d96d62ee4682637837ff1.png" alt="AI-generated admin dashboard with bold typography, a cohesive dark theme and purposeful motion, produced with a frontend skill" caption="The same prompt with the frontend skill added. Source: Anthropic, Improving frontend design through Skills (November 12, 2025)" /%}
+
+{% youtube id="jT5YdajTg6I" title="I Tested Claude Skills for Web Design (Flux Academy)" /%}
+
+*Flux Academy's hands-on video about Claude skills for web design. We confirmed the title and channel through oEmbed on December 1, 2026; we did not watch it, and its findings are the creator's.*
+
+### Web Design Guidelines vs Web Design Reviewer: which to pick
+
+**Pick Web Design Guidelines** to review source files against Vercel's rule list in seconds, with no browser. It reads code and reports `file:line` findings. **Pick Web Design Reviewer** to look at the rendered page at 375, 768, 1280 and 1920 pixels, fix what it finds and re-check. The first is cheap and static; the second is heavier, needs Playwright MCP or an equivalent, and sees things code review cannot, like overflow and overlap. They complement each other: run the guidelines check on every change and the visual reviewer before a release.
+
+### Accessibility vs Accessibility Compliance: which to pick
+
+**Pick Accessibility** (tech-leads-club, 42 installs) if you want a single file with Lighthouse and axe commands and a severity-ranked issue list, and WCAG 2.1 is enough for you. **Pick [Accessibility Compliance](https://agentskills.codes/skills/accessibility-compliance)** (wshobson, 45 installs as of December 1, 2026) if you need WCAG 2.2, ARIA patterns, focus management and mobile screen reader support; its SKILL.md says it implements "WCAG 2.2 Level AA or AAA compliance" and keeps detail in `references/details.md`. We read most of the first and only the entry file of the second, so the depth comparison is based on what each SKILL.md says it covers. Install one, not both.
+
+## Skills and MCP servers that work with these tools
+
+Eight more catalog entries pair naturally with the ten picks. Each page returned HTTP 200 on December 1, 2026, and installs and views are from the catalog API on that date.
+
+- [Webapp Testing](https://agentskills.codes/skills/webapp-testing) (anthropics, 353 installs, 585 views): Python Playwright scripts with a server-lifecycle helper. It gives Frontend Design the screenshot ability it asks for but does not supply. We reviewed it in our [best Claude Code skills for developers](https://agentskills.codes/blog/best-claude-code-skills-for-developers-2026) post.
+- [Playwright Browser Automation](https://agentskills.codes/skills/playwright-browser-automation) (lackeyjb, 29 installs, 146 views): browser automation that auto-detects dev servers. A fit for Web Design Reviewer's inspect step.
+- [Figma Implement Design](https://agentskills.codes/skills/figma-implement-design) (openai, 24 installs, 60 views): translates Figma nodes into code through the Figma MCP workflow. Use it instead of Screenshot to Code when you have the Figma file.
+- [Accessibility Compliance](https://agentskills.codes/skills/accessibility-compliance) (wshobson, 45 installs, 132 views): WCAG 2.2 implementation patterns, the natural upgrade from the WCAG 2.1 pick.
+- [WCAG Audit Patterns](https://agentskills.codes/skills/wcag-audit-patterns) (wshobson, 20 installs, 98 views): WCAG 2.2 audits with automated testing, manual verification and remediation guidance.
+- [Theme Factory](https://agentskills.codes/skills/theme-factory) (anthropics, 61 installs, 161 views): ten preset themes for styling artifacts such as slides, docs and HTML landing pages.
+- [UI Styling](https://agentskills.codes/skills/ui-styling) (mrgoonie, 12 installs, 132 views): shadcn/ui, Radix UI and Tailwind CSS styling.
+- [Design MD](https://agentskills.codes/skills/design-md) (sickn33, 27 installs, 77 views): synthesizes a semantic design system into `DESIGN.md` files from Stitch projects. Narrow, but it matches designforai.dev's advice to keep a design direction file.
+
+On the MCP side, Web Design Reviewer's SKILL.md names Microsoft's [Playwright MCP](https://github.com/microsoft/playwright-mcp) as its reference implementation. Our [best browser MCP servers and skills](https://agentskills.codes/blog/best-browser-mcp-servers-and-skills-2026) post compares the options. We also checked that these catalog pages return 200: [Chrome DevTools](https://agentskills.codes/skills/chrome-devtools) (mrgoonie, Puppeteer CLI scripts), [Accessibility Auditor](https://agentskills.codes/skills/accessibility-auditor) (davila7) and [Frontend Aesthetics](https://agentskills.codes/skills/frontend-aesthetics) (IncomeStreamSurfer, 9 installs); we did not read their source.
+
+{% figure src="https://opengraph.githubassets.com/1/nextlevelbuilder/ui-ux-pro-max-skill" alt="GitHub social card for the nextlevelbuilder/ui-ux-pro-max-skill repository" caption="The ui-ux-pro-max-skill repository card. Source: GitHub" /%}
+
+## Install commands for all 10
+
+Two ways to install. The hosted zip is one command, but it contains only SKILL.md (we downloaded and unzipped all ten on December 1, 2026). The `degit` route pulls the whole GitHub folder. On the same day we ran `npx degit` for all ten source folders; each exited 0 and produced the file counts below.
+
+| Skill | Hosted zip (id) | Files via degit |
+|---|---|---|
+| Frontend Design | `curl -L https://agentskills.codes/api/skills/download/1 -o skill.zip && unzip skill.zip -d ~/.claude/skills/frontend-design` | 2 |
+| UI UX Pro Max | `curl -L https://agentskills.codes/api/skills/download/191 -o skill.zip && unzip skill.zip -d ~/.claude/skills/ui-ux-pro-max` | 84 |
+| Web Design Guidelines | `curl -L https://agentskills.codes/api/skills/download/556 -o skill.zip && unzip skill.zip -d ~/.claude/skills/web-design-guidelines` | 1 |
+| Tailwind Design System | `curl -L https://agentskills.codes/api/skills/download/506 -o skill.zip && unzip skill.zip -d ~/.claude/skills/tailwind-design-system` | 3 |
+| Accessibility | `curl -L https://agentskills.codes/api/skills/download/1710 -o skill.zip && unzip skill.zip -d ~/.claude/skills/accessibility` | 2 |
+| Web Design Reviewer | `curl -L https://agentskills.codes/api/skills/download/516 -o skill.zip && unzip skill.zip -d ~/.claude/skills/web-design-reviewer` | 3 |
+| Responsive Design | `curl -L https://agentskills.codes/api/skills/download/586 -o skill.zip && unzip skill.zip -d ~/.claude/skills/responsive-design` | 5 |
+| Screenshot to Code | `curl -L https://agentskills.codes/api/skills/download/109 -o skill.zip && unzip skill.zip -d ~/.claude/skills/screenshot-to-code` | 3 |
+| Web Artifacts Builder | `curl -L https://agentskills.codes/api/skills/download/437 -o skill.zip && unzip skill.zip -d ~/.claude/skills/web-artifacts-builder` | 5 |
+| Landing Page Guide v2 | `curl -L https://agentskills.codes/api/skills/download/1131 -o skill.zip && unzip skill.zip -d ~/.claude/skills/landing-page-guide-v2` | 3 |
+
+The `degit` form is `npx degit <owner>/<repo>/<path> ~/.claude/skills/<slug>`, and the exact command is in each section above. For a project-level install, use `.claude/skills/` and commit the folder.
+
+{% callout type="warning" %}
+For eight of the ten skills, the hosted zip contains only SKILL.md while the GitHub folder has more. UI UX Pro Max is the clearest case: its SKILL.md tells the agent to run `scripts/search.py`, which the zip does not include. Web Artifacts Builder's init and bundle scripts are missing from its zip too. Use `degit` for those eight.
+{% /callout %}
+
+## Works-with matrix
+
+Skills are an open format, and each client below documents a folder-with-SKILL.md layout. We read each client's skills documentation on December 1, 2026 and list the paths it documents. "Yes (format)" means the client documents loading a skill folder from that path. It does not mean we ran these skills in that client; we did not.
+
+| Client | Documented skill paths | Loads these 10 skills? | Caveats |
+|---|---|---|---|
+| Claude Code | `~/.claude/skills/`, `.claude/skills/` | Yes | Web Design Reviewer and Screenshot to Code need a browser tool you configure separately |
+| Codex | `.agents/skills`, scanned from the working directory up to the repo root | Yes (format) | Install to `.agents/skills`; Web Artifacts Builder is written for claude.ai artifacts |
+| Cursor | `.cursor/skills/`, `.agents/skills/`, plus loading of `.claude/skills/` and `.codex/skills/` | Yes (format) | UI UX Pro Max's README also lists a Cursor installer (`uipro init --ai cursor`) |
+| Gemini CLI | `~/.gemini/skills/`, `.gemini/skills/`, and the `~/.agents/skills/` alias | Yes (format) | Web Design Guidelines needs a web fetch tool |
+| OpenCode | `.opencode/skills/`, `~/.config/opencode/skills`, compatibility `.claude/skills` and `.agents/skills` | Yes (format) | None specific |
+| Hermes | `~/.hermes/skills/` | Yes (format) | None specific |
+
+UI UX Pro Max's README lists installers for Claude Code, Cursor, Codex CLI, Gemini CLI and OpenCode among many others, and a Claude Code plugin route. For everything else, one install in `.agents/skills/` is documented as read by Codex, Cursor, Gemini CLI and OpenCode, and `.claude/skills/` is read by Claude Code, Cursor and OpenCode.
+
+## Best for X: decision table
+
+| If you want... | Install | Why |
+|---|---|---|
+| A distinctive new page that does not look like every AI page | Frontend Design | Plan, review against defaults, then build |
+| Palette, font and style choices from data | UI UX Pro Max | CSV-backed `search.py`, design-system generator |
+| A fast code review of UI details | Web Design Guidelines | Vercel's rules, `file:line` output |
+| Tailwind v4 tokens and components | Tailwind Design System | Old-to-new migration table, `@theme` tokens |
+| An accessibility audit and fixes (WCAG 2.1) | Accessibility | Lighthouse and axe commands, severity tiers |
+| WCAG 2.2 patterns | Accessibility Compliance (see above) | Covers 2.2 AA and AAA |
+| Eyes on the rendered page | Web Design Reviewer | Four viewports, fix and re-verify loop |
+| Container queries and fluid type | Responsive Design | Four reference files on breakpoints, containers, fluid layout |
+| Code from a mockup image | Screenshot to Code | Spec, build, render-and-compare |
+| A shareable React and shadcn/ui artifact | Web Artifacts Builder | Init script, one-file bundle |
+| A conversion-focused landing page on Next.js | Landing Page Guide v2 | 11 elements plus design direction |
+
+## Common mistakes
+
+1. **Installing two decision-makers.** Frontend Design and UI UX Pro Max (or any other taste skill) will pull the output in different directions. Pick one, add a reviewer.
+2. **Trusting the hosted zip.** Eight of ten need files the zip leaves out, and UI UX Pro Max does not work without them.
+3. **Skipping the brief.** Frontend Design says the brief's words win, and designforai.dev notes that a table lookup is only as specific as the query. Give the agent a real product, audience and constraints.
+4. **Reading installs as quality.** The top catalog install count among the ten is 1,909, the lowest is 7, and the third-party plugin count for Frontend Design (1,134,112 on Anthropic's page) measures a different channel.
+5. **Mixing Tailwind versions.** Web Artifacts Builder pins Tailwind 3.4.1, while Tailwind Design System and Screenshot to Code default to v4. Tell the agent which version your repo uses.
+6. **Letting a 33 KB skill fire on every page.** Landing Page Guide v2 is the heaviest. Use it for landing pages only.
+7. **Treating a review skill as a fix.** Web Design Guidelines only reports. Plan the fix pass.
+8. **Skipping the read.** A SKILL.md is instructions your agent will follow with your file and shell access. Read it, and any script, before installing.
+
+## Setup checklist
+
+- Decide the job first: new design, review, accessibility, or conversion from an image.
+- Install one decision-maker and at most one reviewer. Add Tailwind or accessibility skills only if you use them.
+- Use `degit` for any skill with scripts, data or reference files.
+- Put your brand direction in a short file (colors, type, radius, things to avoid) and point the agent to it.
+- Add a browser tool (Playwright MCP or a browser skill) if you want screenshots or visual review.
+- Run the skill on a small page first and read the plan or findings before letting it write code.
+
+## How we evaluated
+
+Here is exactly what we did on December 1, 2026.
+
+**What we did.**
+- Queried the agentskills.codes API (`/api/v1/skills`) for frontend, design, ui, tailwind, react, css, accessibility, landing page, web design and shadcn, sorted by installs. The catalog reported 11,524 skills in total and 589 in the Design category. We ranked candidates by usefulness for web design work, freshness and installs, and read 19 candidates' catalog pages before settling on ten.
+- Fetched each pick's SKILL.md from its GitHub source and read it end to end or by section. For all ten we compared the hosted SKILL.md with the GitHub file after dropping the frontmatter and normalizing whitespace and found the bodies equal.
+- Asked the GitHub API for each repo's stars, license and last push, and for the last commit touching each skill's folder.
+- Downloaded and unzipped the hosted zips (one file each), and ran `npx degit` for all ten source folders (all exited 0).
+- Ran UI UX Pro Max's `scripts/search.py` from a fresh clone: a design-system query for "beauty spa wellness service" and a UX-domain query for "keyboard focus modal". We report the output above.
+- Read Anthropic's frontend design article, the Claude marketplace page for the Frontend Design plugin, Vercel's Web Interface Guidelines page, the W3C WCAG 2.2 page, designforai.dev's roundup, and each client's skills documentation. Verified the YouTube videos through oEmbed, the X posts through the syndication endpoint, and the images with HEAD requests.
+
+**What we did not do.** We did not run Frontend Design, Web Design Guidelines or the other nine on a real project, generate and compare pages, measure token use or time any workflow. The pros and cons describe what each instruction file says and omits, not measured outcomes. Anthropic's before-and-after images are vendor-reported and come from an early prompt version. We did not test these skills in Codex, Cursor, Gemini CLI, OpenCode or Hermes. We did not watch the embedded videos, and YouTube blocked our upload-date lookup. We did not read Impeccable or Taste Skill, which designforai.dev recommends; the catalog entries we found for those names (by other authors) showed 0 installs.
+
+**Source of facts.** Installs and views come from the catalog API; stars, licenses and commit dates from the GitHub API; skill behavior from each SKILL.md; client paths from vendor documentation. All of it changes daily, so treat it as a December 1, 2026 snapshot.
+
+## FAQ
+
+### What are the best Claude Code skills for web design?
+Our picks from the agentskills.codes catalog are Frontend Design for new interfaces, UI UX Pro Max for data-backed style choices, Web Design Guidelines for review, Tailwind Design System, Accessibility, Web Design Reviewer, Responsive Design, Screenshot to Code, Web Artifacts Builder and Landing Page Guide v2. The best pair for most people is Frontend Design plus Web Design Guidelines.
+
+### Which skill stops Claude from producing the same purple gradient page?
+Frontend Design does it most directly. It lists five clusters of default AI design and asks the agent to check its own plan against them before coding. Anthropic's own article describes the underlying problem as models converging on Inter fonts, purple gradients on white backgrounds and minimal animations.
+
+### Where do I put a skill so Claude Code finds it?
+In a folder with a SKILL.md: `~/.claude/skills/<name>/` for personal skills and `.claude/skills/<name>/` for a project. The folder name becomes the command, per the Claude Code documentation.
+
+### Is the hosted zip the same as the GitHub skill?
+The SKILL.md body is the same for all ten (we compared them). The zip holds only that file, though, so eight of ten lose scripts, data or reference files. Use `npx degit` for those.
+
+### Do these skills cost tokens all the time?
+Skills load on demand. Anthropic describes loading "without permanent context overhead," and the Codex documentation says it starts with each skill's name and description and loads the full SKILL.md when it decides to use it. When a skill does fire, size matters: Landing Page Guide v2 is 32,733 bytes, Web Design Guidelines 1,232.
+
+### Can I use more than one design skill at once?
+Yes, but not two that make design decisions. designforai.dev recommends one decision-making skill and at most one reviewer, and our reading agrees. A reviewer such as Web Design Guidelines checks the output instead of competing with it.
+
+### Do these skills work in Cursor, Codex or Gemini CLI?
+The SKILL.md format is documented by all of them (see the works-with matrix). Some skills depend on tools, such as a browser for Web Design Reviewer or a web fetch for Web Design Guidelines. We did not run them outside Claude Code.
+
+### Which skill is best for accessibility?
+Accessibility is the most complete single-file audit we read, but it targets WCAG 2.1. For WCAG 2.2, start with Accessibility Compliance or WCAG Audit Patterns from the catalog. WCAG 2.2 became a W3C Recommendation on December 12, 2024.
+
+### Is UI UX Pro Max worth installing?
+If you want queryable styles, palettes and type pairings and can run Python, yes. It has the most catalog installs of the ten and a repo updated on the day we checked. The catch is that the hosted zip is missing the data and script, and its catalog description still shows older counts than the repo.
+
+### Are these skills safe to install?
+A skill is instructions plus optional scripts that your agent follows with your file and shell access. Read the SKILL.md and any script first. Of the ten, UI UX Pro Max and Web Artifacts Builder bundle executable scripts. We did not audit them line by line.
+
+### What does Vercel's skill actually check?
+It fetches Vercel's Web Interface Guidelines from GitHub each run and checks your files against them: visible focus states, hit target sizes, no `transition: all`, reduced-motion support, paste handling and similar. Some guidelines are Vercel-specific, and the page says so.
+
+### Why is Frontend Design's catalog count so low?
+The 481 is the catalog's own install counter as of December 1, 2026, so it covers activity on agentskills.codes only. Anthropic's plugin page showed 1,134,112 installs the same day, which is a different channel with a different number. Treat neither as a quality score.
+
+### Can I write my own web design skill?
+Yes. A skill is a folder with a SKILL.md and a name and description in the frontmatter. Put your brand tokens, banned defaults and review checklist in one, and commit it to `.claude/skills/`.
+
+## Sources
+
+All sources were fetched or queried on December 1, 2026 unless noted.
+
+- agentskills.codes catalog API, `https://agentskills.codes/api/v1/skills`, and the catalog pages linked in each section
+- Anthropic, [Improving frontend design through Skills](https://claude.com/resources/articles/improving-frontend-design-through-skills) (published November 12, 2025)
+- Claude, [Frontend Design plugin page](https://claude.com/plugins/frontend-design) (1,134,112 installs, "Anthropic verified")
+- Claude Code documentation, [Skills](https://code.claude.com/docs/en/skills)
+- OpenAI, [Codex skills](https://developers.openai.com/codex/skills); Gemini CLI, [skills](https://geminicli.com/docs/cli/skills/); Cursor, [skills](https://cursor.com/docs/context/skills); OpenCode, [skills](https://opencode.ai/docs/skills/); Hermes Agent, [skills](https://hermes-agent.nousresearch.com/docs/user-guide/features/skills)
+- Vercel, [Web Interface Guidelines](https://vercel.com/design/guidelines) and [vercel-labs/web-interface-guidelines](https://github.com/vercel-labs/web-interface-guidelines)
+- W3C, [WCAG 2.2](https://www.w3.org/TR/WCAG22/)
+- designforai.dev, [Claude Code design skills](https://designforai.dev/claude-design-skills)
+- GitHub repositories: [anthropics/skills](https://github.com/anthropics/skills), [nextlevelbuilder/ui-ux-pro-max-skill](https://github.com/nextlevelbuilder/ui-ux-pro-max-skill), [vercel/examples](https://github.com/vercel/examples), [vercel-labs/agent-skills](https://github.com/vercel-labs/agent-skills), [wshobson/agents](https://github.com/wshobson/agents), [tech-leads-club/agent-skills](https://github.com/tech-leads-club/agent-skills), [github/awesome-copilot](https://github.com/github/awesome-copilot), [OneWave-AI/claude-skills](https://github.com/OneWave-AI/claude-skills), [bear2u/my-skills](https://github.com/bear2u/my-skills)
+- YouTube oEmbed for Q9ty3eopOPs and jT5YdajTg6I; X syndication endpoint for tweets 1978855432123723909, 1989061937590837678 and 1989061939625144388
