@@ -1,0 +1,674 @@
+An MCP gateway is the one box that sits between your AI clients (Claude Code, Cursor, ChatGPT, your own agents) and the MCP servers they call. Without one, every developer wires every server into every client by hand, OAuth tokens end up in config files, and nobody can answer the question "which agent called which tool, as whom, and what happened?" A gateway moves authentication, per-tool authorization, credential handling and audit logging into one place you can actually review.
+
+The catch is that "MCP gateway" now covers very different products. Some are laptop-sized container runners, some are identity-aware proxies, some are full control planes with registries and SSO, and one is a feature of an API gateway you may already pay for. This guide compares ten of them as of December 2, 2026, using vendor docs, pricing pages and the GitHub API. Short version: Obot is the most complete open-source control plane, Pomerium is the cleanest answer if identity policy is your problem, Cloudflare MCP Portals is the fastest path if you already run Cloudflare Zero Trust, Kong is the pick if you already run Kong, and Docker MCP Gateway is the best way to run untrusted servers on a developer laptop.
+
+{% youtube id="1Tu0c1zuz70" title="Add MCP Servers to Claude Code with Docker MCP Toolkit (Docker Tutorial)" /%}
+
+*Official Docker walkthrough of the MCP Toolkit, which is powered by the open-source Docker MCP Gateway reviewed below.*
+
+## Short answer: quick picks
+
+- **Best overall open source:** [Obot](https://obot.ai/pricing). MIT license, free Community edition for up to 100 users, with MCP gateway, registry, SSO and audit trail in one product.
+- **Best for identity and policy:** [Pomerium](https://www.pomerium.com/docs/capabilities/mcp). Tool-level access rules written against your identity provider, with upstream OAuth handled for the user.
+- **Best if you already use Cloudflare:** [Cloudflare MCP Server Portals](https://developers.cloudflare.com/cloudflare-one/access-controls/ai-controls/mcp-portals/). Built into Cloudflare Access; the Zero Trust Free plan covers teams under 50 users.
+- **Best for existing Kong shops:** [Kong AI Gateway](https://developer.konghq.com/mcp/). MCP traffic under the same auth, rate limiting and logging you already run, but the MCP plugins are enterprise-licensed.
+- **Best free to start in a team:** [TrueFoundry](https://www.truefoundry.com/pricing) Developer plan ($0, up to 3 users) or [Obot Community](https://obot.ai/pricing).
+- **Best for a developer laptop:** [Docker MCP Gateway](https://github.com/docker/mcp-gateway). Every server runs in its own container.
+- **Best for Kubernetes platform teams:** [Microsoft MCP Gateway](https://github.com/microsoft/mcp-gateway) or [IBM ContextForge](https://github.com/IBM/mcp-context-forge).
+- **Best lightweight self-hosted registry:** [MCPJungle](https://github.com/mcpjungle/MCPJungle).
+- **Best for MCP-specific threat detection:** [Lasso](https://www.lasso.security/use-cases/mcp-security), a commercial security platform with a separate open-source gateway.
+
+{% callout type="info" %}
+This post is about gateways for MCP traffic: auth, policy, audit and tool routing. It is not about integration catalogs (see [Best MCP Integration Platforms](https://agentpedia.codes/blog/best-mcp-integration-platforms-2026) on our sister site) and it is not about gateways that route LLM API calls (see [Best LLM API Gateways](https://agentpedia.codes/blog/best-llm-api-gateways-2026)). A few products below do both, and we say so where it matters.
+{% /callout %}
+
+## Master comparison table
+
+Prices and star counts are as of December 2, 2026. Stars come from the GitHub API on that date. "Open source" means the gateway code is under an OSI-style license in the repo, not that every feature is free.
+
+| Product | Pricing (entry) | Free tier | Open source | Key limit | Standout |
+| --- | --- | --- | --- | --- | --- |
+| {% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-mcp-gateways-2026/logos/obot.png" name="Obot" size=24 /%} Obot | Community free; Cloud from $199/mo; Enterprise custom | Yes, up to 100 users self-hosted | Yes (MIT, 1,238 stars) | Cloud is priced per user above 10 | Gateway, registry, SSO, audit, LLM gateway in one |
+| {% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-mcp-gateways-2026/logos/ibm-contextforge.png" name="IBM ContextForge" size=24 /%} IBM ContextForge | Free software | Yes | Yes (Apache-2.0, 4,938 stars) | You operate it; read the repo for support terms | Federates MCP, A2A and REST/gRPC, 40+ plugins |
+| {% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-mcp-gateways-2026/logos/pomerium.png" name="Pomerium" size=24 /%} Pomerium | Zero Personal free; Zero Business $7 to $9 per user/mo; Enterprise custom | Yes (1 cluster, personal use) | Source Apache-2.0 (5,125 stars); official builds use a Community Edition License | Directory sync and advanced authz are not in lower tiers | Tool-level policy plus upstream OAuth |
+| {% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-mcp-gateways-2026/logos/cloudflare-mcp-portals.png" name="Cloudflare MCP Portals" size=24 /%} Cloudflare MCP Portals | Zero Trust Free $0; pay-as-you-go $7/user/mo | Yes (Free plan, teams under 50 users) | No | MCP portal limits per plan not listed on the plans page | Code Mode, Gateway DLP routing, WriteGuard (private beta) |
+| {% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-mcp-gateways-2026/logos/kong-ai-gateway.png" name="Kong AI Gateway" size=24 /%} Kong AI Gateway | Konnect Plus from $25/mo plus usage; Enterprise custom | No permanent free tier for MCP plugins | Core gateway Apache-2.0 (44,440 stars); MCP plugins enterprise | MCP plugins need AI Gateway Enterprise | One policy layer for APIs, LLMs and MCP |
+| {% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-mcp-gateways-2026/logos/truefoundry.png" name="TrueFoundry" size=24 /%} TrueFoundry | Developer $0; Pro $25/user/mo; Enterprise custom | Yes (3 users, 10K requests and tool calls per user per month) | No open-source code found | Requests and tool calls metered; overage $20 per 100K | MCP and LLM gateway on one meter, tool approvals |
+| {% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-mcp-gateways-2026/logos/docker-mcp-gateway.png" name="Docker MCP Gateway" size=24 /%} Docker MCP Gateway | Free open source; org governance is custom | Yes | Yes (MIT, 1,658 stars) | Org-level MCP governance is a separate Custom-priced product | Per-server container isolation, signed images |
+| {% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-mcp-gateways-2026/logos/mcpjungle.png" name="MCPJungle" size=24 /%} MCPJungle | Free | Yes | Yes (MPL-2.0, 1,646 stars) | Smaller feature surface than control planes | Single endpoint, tool groups, easy Docker Compose start |
+| {% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-mcp-gateways-2026/logos/microsoft-mcp-gateway.png" name="Microsoft MCP Gateway" size=24 /%} Microsoft MCP Gateway | Free software (you pay for your cluster) | Yes | Yes (MIT, 930 stars) | Requires Kubernetes; recent release needs MCP 2026-07-28 clients | Stateless routing, adapter lifecycle management |
+| {% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-mcp-gateways-2026/logos/lasso-mcp-gateway.png" name="Lasso MCP Gateway" size=24 /%} Lasso MCP Gateway | OSS gateway free; platform pricing not published | OSS gateway only | Gateway repo MIT (402 stars); platform is commercial | OSS repo last pushed Jan 22, 2026 | MCP server risk scoring, prompt injection detection |
+
+{% callout type="warning" %}
+A gateway is not a substitute for trusting the MCP servers behind it. It narrows what a client can reach and records what happened. It does not make a malicious or sloppy server safe. Read the "common mistakes" section before you roll one out.
+{% /callout %}
+
+## How we ranked them
+
+We ranked on four things a team lead cares about: how much of the MCP-specific problem the product solves out of the box (client auth, per-tool authorization, upstream credentials, audit), how honestly its free path works, how easy it is to adopt without a sales call, and how current the project is. We did not run a performance benchmark; where a third-party benchmark exists we cite it and attribute it. Ranking order below is our judgment, and no vendor paid for placement.
+
+## 1. Obot
+
+{% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-mcp-gateways-2026/logos/obot.png" name="Obot" size=40 /%}
+
+
+**What it is:** An open-source AI control plane from Obot AI, with an MCP gateway at its core. You register MCP servers in a catalog, expose them to users through virtual MCP servers (vMCPs, introduced in release v0.26.0 on September 17, 2026), and every call passes through identity, access policy and an audit log. Release v0.28.0 (November 7, 2026) added a unified LLM gateway with profiles, budgets and guardrails, vMCPs published through the MCP Registry API, Keycloak and OneLogin sign-in, SCIM provisioning for Microsoft Entra ID and OneLogin, and caller attribution headers for MCP servers (all from Obot's own GitHub release notes, so vendor-reported).
+
+**Who it is for:** IT and security teams who want one self-hostable product for MCP governance, not a pile of parts. The GitHub repo is MIT-licensed with 1,238 stars as of December 2, 2026, and it was pushed the same day.
+
+**Key features:**
+- Catalog and registry of MCP servers, with the MCP Registry API so clients like VS Code can discover them.
+- vMCPs that bundle servers from the catalog behind one endpoint per team or workflow.
+- SSO and enterprise identity: Entra, Okta, OneLogin, JumpCloud, Keycloak and Auth0 sign-in are listed on the pricing page.
+- Audit logging for tool calls, plus guardrails that can apply to MCP tool calls.
+
+{% x id="2120201619438542901" /%}
+
+*Obot's November 10, 2026 post announcing Platform v0.28.0 and its unified LLM gateway at KubeCon (vendor post).*
+
+{% x id="2128152271368417571" /%}
+
+*Obot's December 2, 2026 post on setting per-team budgets in dollars, tokens or requests through LLM Gateway profiles (vendor post).*
+- Trusted headers that tell an MCP server who the caller is, so a shared service credential does not hide the human.
+
+**Pros**
+- The free edition is the full control plane, not a cut-down teaser. Obot's pricing page says every edition includes the MCP gateway, LLM gateway and audit trail.
+- Published prices with no sales call needed to see them.
+- Fast release cadence: v0.28.2 shipped November 19, 2026 and its notes say it includes important security fixes and that all installations should upgrade.
+
+**Cons**
+- Community is capped at 100 users on the pricing page, and enterprise auth providers need registration.
+- It is a broad platform. If you only want a thin proxy, it is more than you need.
+- Fast releases mean frequent upgrades. The v0.26.0 notes told existing installations not to upgrade to that release because vMCPs did not fully support the old composite servers, so read release notes before you bump a production install.
+
+**Benefits for your use case:** One place to answer "who can reach which MCP server" and "who called what". The caller attribution headers are the detail that separates a real governance tool from a plain reverse proxy.
+
+**Pricing (as of December 2, 2026, from obot.ai/pricing):**
+
+| Plan | Price | Includes |
+| --- | --- | --- |
+| Community | Free | Self-hosted, up to 100 users |
+| Cloud (Standard) | From $199/month | 10 users included, +$20/user/month, 30-day audit log retention, 2.5 GiB memory and 1 core hosted compute |
+| Enterprise | Custom | Unlimited users, self-hosted, enterprise support |
+
+**Free tier / trial:** Community is free forever. The pricing page lists a 7-day Obot Cloud trial with a dedicated environment and enterprise authentication (SSO and OIDC).
+
+**Standout use case:** Giving every team a curated vMCP (say, GitHub plus Jira plus a docs server) without handing out raw server credentials.
+
+**Skip it if:** You only need a single developer's laptop setup (use Docker) or you already have a Kong or Cloudflare control plane you want to extend.
+
+## 2. IBM ContextForge
+
+{% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-mcp-gateways-2026/logos/ibm-contextforge.png" name="IBM ContextForge" size=40 /%}
+
+**What it is:** An open-source gateway, registry and proxy that sits in front of MCP servers, A2A agents and REST or gRPC APIs. The GitHub description reads: "An AI Gateway, registry, and proxy that sits in front of any MCP, A2A, or REST/gRPC APIs, exposing a unified endpoint with centralized discovery, guardrails and management." It is Apache-2.0 licensed, has 4,938 stars (the most of any MCP-specific project here) and was pushed on December 2, 2026.
+
+**Who it is for:** Platform teams who run Kubernetes and Redis already and want a federated registry across many MCP, agent and API backends.
+
+**Key features (from the README):**
+- Federation across multiple MCP and REST services, with multi-cluster support using Redis-backed caching.
+- A2A (agent-to-agent) integration for external agents.
+- Transports: HTTP, JSON-RPC, WebSocket, SSE and Streamable HTTP; stdio for server-side use.
+- An Admin UI for configuration and log monitoring, with air-gapped deployment support.
+- Built-in auth, retries and rate limiting for REST services.
+- OpenTelemetry tracing to Phoenix, Jaeger, Zipkin and other OTLP backends.
+- 40+ plugins for extra transports, protocols and integrations.
+
+{% figure src="https://opengraph.githubassets.com/524c463f7dc0a71ed95fced8c16207bc6f1da488bfb430457626d5c0d7fe9bb7/IBM/mcp-context-forge" alt="IBM ContextForge GitHub repository social card" caption="IBM ContextForge's GitHub social card, the most-starred MCP-specific repo in this comparison (4,938 as of December 2, 2026). Source: GitHub" /%}
+
+**Pros**
+- The broadest protocol coverage here: MCP, A2A and REST/gRPC behind one registry.
+- Large community by star count, and active (pushed the day we checked).
+- Free, with OpenTelemetry built in.
+
+**Cons**
+- You run it. There is no published price because there is no hosted offer on the pages we fetched; check the repo for the support terms before you commit a production workload.
+- Breadth means a lot of configuration surface. Smaller teams may find MCPJungle easier.
+- We did not run it, so we cannot comment on real-world latency.
+
+**Benefits for your use case:** If your MCP problem is part of a bigger "agents and tools registry" problem, ContextForge treats REST APIs and agents as first-class citizens next to MCP servers. That helps when half your tools are not MCP yet.
+
+**Pricing (as of December 2, 2026):** Free software under Apache-2.0. You pay for your own infrastructure.
+
+**Free tier / trial:** Everything is free to self-host.
+
+**Standout use case:** One endpoint that exposes a mix of MCP servers and wrapped REST APIs, with OpenTelemetry traces for all of it.
+
+**Skip it if:** You want a vendor to call when it breaks, or you need a polished per-user admin experience out of the box. Obot or TrueFoundry fit that better.
+
+## 3. Pomerium
+
+{% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-mcp-gateways-2026/logos/pomerium.png" name="Pomerium" size=40 /%}
+
+**What it is:** An identity-aware access proxy that added first-class MCP support. Pomerium sits between MCP clients and your internal servers, handling authentication, authorization and observability for every request. For third-party MCP servers that use their own OAuth (the docs name GitHub, Linear, Notion and Google), it manages the upstream OAuth flow for each user, caches and refreshes tokens, and injects them so the client never sees them.
+
+**Who it is for:** Security teams who already think in terms of identity, groups and policy, and want MCP to follow the same rules as every other internal app.
+
+**Key features:**
+- Downstream OAuth 2.1 through your identity provider, per the Pomerium MCP docs.
+- Upstream OAuth for MCP routes: Pomerium acquires, caches and refreshes tokens and injects them so clients never see them.
+- Fine-grained tool access: the `mcp_tool` criterion in Pomerium Policy Language matches tool names by exact name, prefix, suffix or list, so you can block all `admin_*` tools or allow only a short list.
+- Per-user connection management through a routes portal.
+- Every tool call logged with the method, tool name and parameters.
+
+{% x id="2119538585103892872" /%}
+
+*Pomerium's November 8, 2026 post quoting a talk on using Pomerium as an MCP gateway where OAuth becomes configuration (vendor post).*
+
+{% figure src="https://www.pomerium.com/_astro/social-card.CEVOdr4f.png" alt="Pomerium social card" caption="Pomerium's site social card. Source: Pomerium" /%}
+
+**Pros**
+- The best answer here to "different tools for different groups" because tool rules compose with identity policy.
+- All of the MCP features appear in every tier of the pricing table, including the free one (MCP server access, tool access control, OAuth token management).
+- Active: pushed December 2, 2026, with 5,125 stars on the core repo.
+
+**Cons**
+- Pomerium announced on November 4, 2026 that its official builds, binaries and images are moving to the Pomerium Community Edition License while the source code stays Apache 2.0. Read that license before you upgrade, especially if you are a commercial user.
+- It is an access proxy, not a registry or catalog. You bring your own server inventory.
+- Directory sync, external data integrations, advanced Rego authorization and delegated RBAC are not in the free or Business tiers on the pricing page.
+
+**Benefits for your use case:** If your auditors ask "can the intern's agent call `delete_table`?", a policy language that answers it per user and per tool is exactly what you want.
+
+**Pricing (as of December 2, 2026, from pomerium.com/pricing):**
+
+| Plan | Price | Notes |
+| --- | --- | --- |
+| Zero Personal | Free | Managed control plane, one Core cluster in your environment (1 cluster, 10 routes, 5 policies), personal use |
+| Zero Business | $9/user/month billed monthly, $7/user/month billed annually | 5 clusters, 100 routes, 100 policies |
+| Enterprise | Custom | Self-hosted control plane, directory sync, external data, Rego policies, delegated administration |
+
+**Free tier / trial:** Zero Personal is free. The page labels it for personal use, so a company deployment should start at Business or contact sales.
+
+**Standout use case:** Putting an internal MCP server on the internet for Claude or ChatGPT without exposing the server and without writing OAuth code in it.
+
+**Skip it if:** You want a catalog, hosting and a chat UI in the same product, or the new Community Edition License terms for official builds do not suit you.
+
+## 4. Cloudflare MCP Portals
+
+{% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-mcp-gateways-2026/logos/cloudflare-mcp-portals.png" name="Cloudflare MCP Portals" size=40 /%}
+
+**What it is:** A feature of Cloudflare One (Zero Trust) that centralizes multiple MCP servers onto a single HTTP endpoint. Each portal gets its own Cloudflare Access application, so users sign in through your identity provider and the portal returns only the tools they are allowed to see. Cloudflare's docs describe support for unauthenticated MCP servers and for servers secured with OAuth, and say the portal accepts stateless MCP `2026-07-28` plus earlier 2025 Streamable HTTP clients.
+
+{% figure src="https://developers.cloudflare.com/cloudflare-one/access-controls/ai-controls/mcp-portals/og.png?v=0b257854e7de7b3f" alt="Cloudflare One docs card for MCP server portals" caption="Cloudflare's docs card for MCP server portals. Source: Cloudflare" /%}
+
+**Who it is for:** Teams that already use Cloudflare Access and want MCP under the same login, policy and logging model as the rest of their internal apps.
+
+**Key features (Cloudflare docs, fetched December 2, 2026):**
+- Per-portal tool curation: admins tailor which tools each portal exposes.
+- Tool namespacing and customization: the docs describe replacing unclear tool names with names that match your organization's terminology.
+- Code Mode: collapses all upstream tools into two tools (search and code execution); the agent writes JavaScript that runs in an isolated Dynamic Worker. Admins can set it to unavailable, optional, on by default or required.
+- Observability: Access logs requests made through portal tools. You can optionally route portal traffic through Cloudflare Gateway for richer HTTP logging and data loss prevention (DLP) scanning.
+- Per-user upstream OAuth with a "Require user auth" setting that is on by default.
+
+{% x id="2085018146868469815" /%}
+
+*Cloudflare's August 5, 2026 post on WriteGuard, a policy and audit layer for write-capable MCP servers, coming to portals in private beta.*
+
+**Pros**
+- Identity and policy come from a system many security teams already run.
+- Code Mode and per-portal tool curation directly address the "too many tools in context" problem.
+- Optional Gateway routing adds DLP inspection to MCP traffic.
+
+**Cons**
+- It is not open source and not self-hostable. It is a Cloudflare service.
+- A docs caveat to read twice: independent MFA, purpose justification and temporary authentication policies are not enforced for MCP servers authorized through a portal.
+- I did not find a separate price or per-plan limits for MCP portals in the docs or on the plans page I fetched. Check your plan entitlements before you promise it to a team.
+- WriteGuard is private beta per Cloudflare's own post, so do not plan around it yet.
+
+**Benefits for your use case:** If your approval path for new internal apps already runs through Cloudflare Access, MCP servers get the same path. No second login system, and logs end up in the same place.
+
+**Pricing (as of December 2, 2026, from cloudflare.com/plans/zero-trust-services):** Zero Trust Free plan $0 forever ("best for teams under 50 users or enterprise proof-of-concept tests"); pay-as-you-go $7/user/month ("best for teams over 50 users"); Contract plan with annual custom pricing. The plans page does not list MCP portals as a line item, so I cannot confirm per-plan MCP portal limits.
+
+**Free tier / trial:** The Free plan exists for Zero Trust as a whole. Whether it covers MCP portals at your scale needs checking in the dashboard.
+
+**Standout use case:** A "GitHub plus Jira plus internal wiki" portal for the engineering group, with tool names that match your team's vocabulary and DLP scanning turned on.
+
+**Skip it if:** You must self-host everything, run air-gapped, or you have no Cloudflare footprint and do not want one.
+
+## 5. Kong AI Gateway
+
+{% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-mcp-gateways-2026/logos/kong-ai-gateway.png" name="Kong AI Gateway" size=40 /%}
+
+**What it is:** Kong's AI traffic layer, which governs LLM, MCP and agent-to-agent traffic with the same gateway you may already use for APIs. For MCP it has two jobs. First, it can turn existing REST APIs into MCP servers (the AI MCP Proxy plugin converts API schemas into MCP tool definitions). Second, it can front existing MCP servers with authentication, rate limiting, logging and per-tool ACLs.
+
+{% figure src="https://prd-mktg-konghq-com.imgix.net/images/2026/08/6a95d2a5-social-header---ai-gateway-20-ga.png?auto=format" alt="Kong AI Gateway 2.0 GA announcement header image" caption="Kong's header image for the AI Gateway 2.0 general availability post (September 1, 2026). Source: Kong" /%}
+
+**Who it is for:** Organizations that already run Kong for APIs and want MCP governed by the same policy engine, with the same people operating it.
+
+**Key features:**
+- AI MCP Proxy plugin: protocol bridge between MCP and HTTP; modes cover pass-through to an existing MCP server, REST-to-MCP conversion, and grouped tools exposed as one server. Per-tool ACLs (default and per-tool) are marked as available from Kong Gateway 3.13 in the plugin docs.
+- OAuth for MCP: Kong's October 14, 2025 launch post describes an OAuth 2.1 implementation in Gateway 3.12 that makes Kong the OAuth resource server and serves protected resource metadata to MCP clients, and the docs list an AI MCP OAuth2 plugin.
+- MCP Server Bundling in AI Gateway 2.0: one route consolidates several upstream MCP servers, and Kong says each caller sees only the tools they are authorized to see. Kong names this "MCP Server Bundling" in its September 1, 2026 GA post (vendor-reported).
+- MCP traffic observability: logs capture session IDs, JSON-RPC methods, payloads, latencies and errors, and metrics track latency, response sizes and error counts (Kong docs).
+- An MCP Registry in Konnect Catalog, which Kong labels tech preview.
+
+**Pros**
+- If Kong is already your API front door, nothing new to operate, learn or buy a separate vendor for.
+- Tool visibility: Kong's September 30, 2026 press release says MCP Server Bundling reveals only the tools each caller is authorized to see and execute (vendor-reported).
+- Strong rate limiting and traffic controls, because it is a real API gateway.
+
+**Cons**
+- Kong's October 2025 launch post states the MCP Gateway is an enterprise-only solution using paid plugins, and the AI MCP Proxy docs say the plugin is only available as part of AI Gateway Enterprise. There is no permanent free path to the MCP features.
+- Kong's own naming is inconsistent: the September 1, 2026 post says AI Gateway 2.0 is generally available, while a September 30, 2026 press release announces general availability of "Kong AI Gateway 2.2" with the same MCP Server Bundling headline. Check the version you are buying.
+- The AI MCP Proxy docs list advanced MCP features (structured output, active notifications on tool changes, session sharing between instances) as not supported.
+- Kong's docs describe a default ACL and per-tool ACLs, so decide your default (allow or deny) explicitly before you expose a bundle to agents, and test it with an unauthorized caller.
+
+**Benefits for your use case:** One policy language for REST, LLM and MCP traffic means your existing rate limits, OIDC setup and logging sinks apply without rebuilding anything.
+
+**Pricing (as of December 2, 2026, from konghq.com/pricing):**
+
+| Item | Price |
+| --- | --- |
+| Konnect Plus | From $25/month plus usage, billed monthly |
+| Serverless AI gateway control plane | $25/month per control plane |
+| Hybrid AI gateway control plane | $200/month per control plane |
+| Requests included on Plus | 1 million per month; each additional 1 million is $200/month; max 10 million per month |
+| AI Gateway paid plugins | Enterprise plugins; model proxy costs $100/month per model on Plus |
+| Enterprise | Custom, volume discounts |
+
+SSO and audit logging are listed as Enterprise only on the same page.
+
+**Free tier / trial:** No permanent free tier for the MCP plugins. The open-source Kong Gateway core is free, but Kong's own docs and launch post put the MCP plugins in the enterprise tier.
+
+**Standout use case:** Publishing an internal REST API as an MCP server with OIDC, per-consumer tool ACLs and rate limits on day one.
+
+**Skip it if:** You do not already run Kong, or you want a free self-hosted MCP gateway. Obot, MCPJungle or ContextForge fit better.
+
+## 6. TrueFoundry
+
+{% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-mcp-gateways-2026/logos/truefoundry.png" name="TrueFoundry" size=40 /%}
+
+**What it is:** A commercial AI platform whose AI Gateway handles both LLM requests and MCP tool calls. The MCP part lets you register remote, virtual, OpenAPI-backed and stdio MCP servers, then apply inbound auth, outbound auth, access control, guardrails and metrics. The vendor describes it as "enterprise-grade secured platform that centralizes access to AI development tools" (vendor-reported).
+
+**Who it is for:** Teams that want a managed or self-run enterprise product with a price list they can read, and that also need LLM routing and budgets in the same place.
+
+**Key features (TrueFoundry MCP gateway page and pricing page, vendor-reported):**
+- A central portal and registry for MCP servers across cloud, on-prem and hybrid, with auto-discovery of registered tools.
+- Federated login via Okta, Azure AD and other identity providers.
+- RBAC policies per MCP server, and approval flows that control which roles can access each server.
+- OAuth 2.0 with dynamic discovery to secure tokens.
+- Tracing of every MCP server call, plus prebuilt integrations for tools such as Slack, Confluence and Sentry.
+- The same gateway also handles LLM routing, budgets and guardrails.
+
+**Pros**
+- A real free plan that includes the MCP gateway, with prices for everything else published.
+- One meter for LLM requests and MCP tool calls, so you see whole-agent cost in one place.
+- Approval flows and per-server RBAC are part of the described feature set.
+
+**Cons**
+- I found no open-source code for the gateway on the pages I checked, so there is no self-hosted free path beyond their plans.
+- Every LLM request and every MCP tool call counts as one request. High-volume agents can pass included allowances quickly; the page prices overage at $20 per 100K.
+- SSO and custom roles start on Pro. Custom audit exports and external IdP mapping are Enterprise.
+- The vendor's own pages differ slightly: the MCP product page says "30k tool calls a month" while the pricing page says 10K requests and tool calls per user per month on a plan of up to 3 users. Those match if you use all three seats; the pricing page is the one that governs.
+
+**Benefits for your use case:** If your agents call both models and MCP tools, one gateway means one set of keys, budgets and logs.
+
+**Pricing (as of December 2, 2026, from truefoundry.com/pricing):**
+
+| Plan | Price | Includes |
+| --- | --- | --- |
+| Developer | $0, free forever | Up to 3 users, 10K requests and tool calls per user per month, LLM and MCP gateway, 5 MCP servers, 7-day log retention, community support |
+| Pro | $25 per user/month | Unlimited users, 20K requests and tool calls per user per month (pooled across the team), built-in guardrails, budget limiting, 30-day log retention, SSO and custom roles |
+| Enterprise | Custom annual commitment | Everything in Pro, custom log retention and audit exports, external IdP mapping, SOC 2, HIPAA, data residency, SLA |
+
+The page lists overage at $20 per additional 100K requests, and its FAQ says the MCP Gateway is not priced separately: MCP tool calls count toward usage exactly like LLM requests. The comparison table on the same page caps the Developer plan at 5 MCP servers.
+
+**Free tier / trial:** Developer plan is free. The product page also advertises no credit card for the sandbox.
+
+**Standout use case:** A platform team that wants budgets and approvals across both model calls and tool calls, with a clear per-seat price.
+
+**Skip it if:** You need open-source code you can fork, or you are only governing MCP and not LLM traffic and do not want a metered platform.
+
+## 7. Docker MCP Gateway
+
+{% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-mcp-gateways-2026/logos/docker-mcp-gateway.png" name="Docker MCP Gateway" size=40 /%}
+
+
+**What it is:** The open-source `docker mcp` CLI plugin that powers Docker Desktop's MCP Toolkit. It runs each MCP server as an isolated container with restricted privileges, network access and resources, injects credentials at runtime, and exposes the lot behind one MCP endpoint. The repo is MIT-licensed, has 1,658 stars as of December 2, 2026 and was last pushed November 19, 2026.
+
+**Who it is for:** Individual developers and small teams who want many MCP servers on a laptop without handing any of them the host.
+
+**Key features:**
+- Profiles decide which servers a client can see. Docker's docs: "The Gateway works with profiles to determine which servers are available."
+- Interceptors from Docker's launch blog post: `--verify-signatures` (verify provenance of the MCP container image), `--block-secrets` (scan inbound and outbound payloads for content that looks like secrets) and `--log-calls`.
+- Secrets management through Docker Desktop and built-in OAuth flows for upstream services, per the repo README.
+- Tool filtering: Docker's launch post shows exposing only a subset of tools per server, for example only `brave_web_search` and a few Wikipedia tools.
+- Works in Docker Desktop automatically or as a manually installed plugin on Docker Engine. The README lists Docker Desktop 4.59+ with MCP Toolkit enabled as the prerequisite.
+
+```bash
+docker mcp gateway run \
+  --profile my-dev-profile \
+  --verify-signatures \
+  --log-calls
+```
+
+`--profile` is from the current docs page, and Docker's CLI reference for `docker mcp gateway run` lists `--verify-signatures`, `--log-calls` and `--block-secrets` (the last with a default of `true`). Run `docker mcp gateway run --help` on your version to confirm what it accepts.
+
+**Pros**
+- The strongest isolation story in this list: one container per server, with restricted privileges.
+- Signed catalog images and secret blocking are available as flags.
+- Free, MIT-licensed and close to zero setup if you already use Docker Desktop.
+
+**Cons**
+- Team governance is a separate product. Docker's docs say MCP Gateway as part of Docker AI Governance is an invite-only feature, and Docker's pricing page lists AI Governance as "Custom" (centrally managed network, filesystem and MCP policies, sign-in enforcement, audit logs and SIEM streaming). Docker also markets a separate "MCP Enterprise Gateway" page describing identity, per-call policy and audit; I read that page but could not find a public price or a repo for it.
+- The open-source gateway's own README describes per-server isolation, secrets handling and call tracing, not per-user roles or SSO.
+
+**Benefits for your use case:** You stop running random `npx` servers directly on your machine. If a server is compromised, the blast radius is a container.
+
+**Pricing (as of December 2, 2026, from docker.com/pricing):** The open-source gateway is free. Docker Sandboxes is listed at $0 (free for every developer, per the page). Cloud Sandboxes are $0.07 per hour. AI Governance, which includes centrally managed MCP policies, audit logs and SIEM streaming, is listed as Custom.
+
+**Free tier / trial:** Open-source gateway: free. Org governance: talk to Docker sales.
+
+**Standout use case:** Running a handful of catalog servers (search, docs, GitHub) for Claude Code or Cursor on a developer laptop with signature checks on.
+
+**Skip it if:** You need per-user access control, SSO or an org-wide audit trail and do not want to talk to Docker sales about AI Governance.
+
+## 8. MCPJungle
+
+{% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-mcp-gateways-2026/logos/mcpjungle.png" name="MCPJungle" size=40 /%}
+
+
+**What it is:** A self-hosted MCP gateway with a single endpoint, a CLI and a dashboard UI. The README says it is for "developers and teams who want to manage multiple MCP servers without scattered client configurations, duplicated setup, or inconsistent access control." It is MPL-2.0 licensed with 1,646 stars as of December 2, 2026 and was last pushed November 29, 2026.
+
+{% figure src="https://opengraph.githubassets.com/e13c5939b4ab8a11354161133f0f82b210f84b7c33bc4fca4d7ffe8f4fee2179/mcpjungle/MCPJungle" alt="MCPJungle GitHub repository social card" caption="MCPJungle's GitHub social card. Source: GitHub" /%}
+
+**Who it is for:** Developers who want to start local and grow into a shared team gateway, without a platform team.
+
+**Key features (README):**
+- One MCP endpoint for Claude, Cursor, Copilot and custom agents.
+- One place to register servers, with unified discovery of tools, prompts and resources.
+- Optional tool groups that expose only the tools a client should see.
+- Access control and observability hooks for shared deployments.
+- A docs site with its own MCP server at `https://docs.mcpjungle.com/mcp`.
+
+```bash
+curl -O https://raw.githubusercontent.com/mcpjungle/MCPJungle/refs/heads/main/docker-compose.yaml
+docker compose up -d
+
+brew install mcpjungle/mcpjungle/mcpjungle
+mcpjungle register --name context7 --url https://mcp.context7.com/mcp
+```
+
+The server listens on `http://localhost:8080/mcp` by default, per the README.
+
+**Pros**
+- The shortest path from nothing to a working gateway in this list: two commands and a registered server.
+- Tool groups give you least-privilege exposure without a policy language.
+- Free, with an active repo.
+
+**Cons**
+- The README describes "simple access-control and observability hooks", which is lighter than the SSO, SCIM and audit stacks of Obot or TrueFoundry. I did not find enterprise identity features in the pages I read.
+- No commercial vendor offering was visible, so support is community-based.
+- We did not run it; the quickstart above is quoted from the README.
+
+**Benefits for your use case:** For a team of five who just want one endpoint and tool groups, this is the least overhead.
+
+**Pricing (as of December 2, 2026):** Free, MPL-2.0.
+
+**Free tier / trial:** Everything is free to self-host.
+
+**Standout use case:** A personal or small-team gateway so every client config contains one URL instead of twelve.
+
+**Skip it if:** You need SSO, SCIM, formal audit exports or a vendor SLA.
+
+## 9. Microsoft MCP Gateway
+
+{% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-mcp-gateways-2026/logos/microsoft-mcp-gateway.png" name="Microsoft MCP Gateway" size=40 /%}
+
+**What it is:** An MIT-licensed reverse proxy and management layer for MCP servers in Kubernetes, from Microsoft. The README describes a control plane (deploy, update, delete MCP servers) and a data plane that routes requests, with Azure Entra ID bearer-token authentication and role-based authorization. 930 stars as of December 2, 2026; last pushed December 1, 2026.
+
+**Who it is for:** Azure and AKS teams who want a Kubernetes-native way to host and route many MCP servers with Entra identity.
+
+**Key features (README):**
+- Adapters: logical resources representing MCP servers in the gateway, managed under `/adapters`.
+- Tools and a Tool Gateway Router that directs tool execution to registered tool servers.
+- Entra ID authentication with `mcp.admin` and role values such as `mcp.engineer` for read access; write access is limited to the creator or admins.
+- Proxying local and remote MCP servers.
+- "Agents and Sessions (Preview)": optional, opt-in resources for running LLM-driven agents on registered tools.
+- A 1-click deploy path to Azure.
+
+**Pros**
+- Entra ID is the first-class identity, which is the right default for Microsoft shops.
+- Lifecycle management (deploy, update, delete servers) is built in, not only routing.
+- Free software with a recent push.
+
+**Cons**
+- Kubernetes is required. It is not a laptop tool.
+- The repo's own text disagrees with itself: the GitHub description says "session-aware stateful routing", while the README says "stateless request routing" and warns that the current version requires MCP `2026-07-28` clients and adapters with no legacy session fallback. Read the migration guide before upgrading.
+- Authorization is described as "basic application role authorization", which is coarser than per-tool policy languages.
+
+**Benefits for your use case:** If your clusters and identities already live in Azure, this keeps MCP hosting inside the same operating model.
+
+**Pricing (as of December 2, 2026):** Free software under MIT. You pay for your own cluster and Azure resources.
+
+**Free tier / trial:** Everything is free to self-host.
+
+**Standout use case:** Hosting a fleet of internal MCP servers on AKS behind Entra-authenticated adapters.
+
+**Skip it if:** You are not on Kubernetes or Azure, or you need per-tool, per-group policy. Pomerium or Kong fit better there.
+
+## 10. Lasso MCP Gateway
+
+{% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-mcp-gateways-2026/logos/lasso-mcp-gateway.png" name="Lasso MCP Gateway" size=40 /%}
+
+**What it is:** Two related things that are easy to confuse. First, an MIT-licensed open-source repo, `lasso-security/mcp-gateway`, described as "a plugin-based gateway that orchestrates other MCPs" with security plugins (402 stars; last pushed January 22, 2026). Second, Lasso Security's commercial AI security platform, which has a use-case page on securing MCP connections. The old `lasso.security/mcp-gateway` URL returns 404 as of December 2, 2026, so the commercial product's MCP features are documented on the use-case page instead.
+
+{% youtube id="G8qNEOXqfX0" title="Lasso's Open Source Security Gateway for MCP" /%}
+
+*Lasso's own video on its open-source MCP gateway (channel: Lasso Security).*
+
+**Who it is for:** Security teams that care most about MCP-specific attacks (tool poisoning, prompt injection through tool descriptions, shadow MCP sprawl) and already shop for an AI security platform.
+
+**Key features (vendor-reported, Lasso's MCP security page):**
+- MCP server discovery and inventory across Claude Code and Desktop, Cursor, Windsurf and custom agents, with a risk score per server based on permissions, actions and description.
+- Scanning of MCP tool descriptions and responses for prompt injection and tool poisoning.
+- Data loss prevention for PII, API keys and credentials in tool calls, with masking before content reaches external servers.
+- Role-based permissions on which users and teams can reach which servers.
+- Audit trails of every MCP connection and tool call, exportable to a SIEM, plus compliance reports (the page cites NIST AI RMF and the EU AI Act as drivers).
+- In the open-source repo: plugins enabled with `-p`, for example `basic` (token masking) and `xetrack` (tracing), plus a security scanner that analyzes server reputation and security risks before loading MCP servers.
+
+```bash
+mcp-gateway --mcp-json-path ~/.cursor/mcp.json -p basic -p xetrack
+```
+
+**Pros**
+- The most explicit about MCP-specific threats (tool descriptions with hidden instructions, shadow MCP sprawl).
+- The open-source repo is a cheap way to try plugin-based guardrails.
+- Discovery is a real gap in the other gateways here, which mostly govern servers you already registered.
+
+**Cons**
+- The commercial platform is a sales-led security product. I found no public pricing.
+- The open-source repo has had no push since January 22, 2026, and has 402 stars, so treat it as a reference implementation, not a maintained production gateway.
+- The feature list above is Lasso's own marketing copy; I did not run or test any of it.
+- It is a security layer, not a general MCP registry or hosting platform.
+
+**Benefits for your use case:** It pairs well with a router rather than replacing one. Use it for discovery and threat detection if your main fear is the servers, not the routing.
+
+**Pricing (as of December 2, 2026):** Open-source gateway: free (MIT). Commercial platform: not published on the pages I fetched; contact Lasso.
+
+**Free tier / trial:** Open-source repo only.
+
+**Standout use case:** Finding out which MCP servers your engineers have already connected, and scoring them by risk.
+
+**Skip it if:** You want a self-serve, priced, general-purpose gateway today, or you need a maintained open-source project.
+
+## Pricing at a glance (as of December 2, 2026)
+
+All figures come from the vendor pricing pages or repos named in each section. "Custom" means the vendor lists no public price.
+
+| Product | Entry price | Paid tiers | Notes |
+| --- | --- | --- | --- |
+| Obot | Free (Community, up to 100 users) | Cloud from $199/month (10 users included, +$20/user/month); Enterprise custom | 7-day Cloud trial listed on the pricing page |
+| IBM ContextForge | Free (Apache-2.0) | None found | You pay for your own infrastructure |
+| Pomerium | Zero Personal free (personal use) | Zero Business $9/user/month monthly or $7 annual; Enterprise custom | Directory sync and Rego policies are Enterprise |
+| Cloudflare MCP Portals | Zero Trust Free $0 (teams under 50 users) | Pay-as-you-go $7/user/month; Contract plan custom | No separate MCP portal price found |
+| Kong AI Gateway | Konnect Plus from $25/month plus usage | Hybrid control plane $200/month; extra 1M requests $200/month; Enterprise custom | MCP plugins are enterprise-licensed per Kong |
+| TrueFoundry | Developer $0 (3 users) | Pro $25/user/month; Enterprise custom | MCP tool calls count as requests; overage $20 per 100K |
+| Docker MCP Gateway | Free (MIT) | AI Governance custom; Cloud Sandboxes $0.07/hour | Org MCP governance is invite-only per Docker docs |
+| MCPJungle | Free (MPL-2.0) | None found | Community support only |
+| Microsoft MCP Gateway | Free (MIT) | None found | You pay for your cluster and Azure resources |
+| Lasso MCP Gateway | OSS repo free (MIT) | Commercial platform: not published | OSS repo last pushed January 22, 2026 |
+
+## Feature matrix
+
+Based only on the vendor pages and READMEs we read. **No** means we did not find it documented there, not that it is impossible. **Partial** means a narrower version exists.
+
+| Product | Self-host | Open-source code | SSO / IdP login | Per-tool access control | Upstream OAuth / secrets | Audit of tool calls | Server registry | Also an LLM gateway | Free path |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Obot | Yes | Yes | Yes | Partial | Partial | Yes | Yes | Yes | Yes |
+| IBM ContextForge | Yes | Yes | Yes | Partial | Partial | Partial | Yes | Partial | Yes |
+| Pomerium | Yes | Partial | Yes | Yes | Yes | Yes | No | No | Yes |
+| Cloudflare MCP Portals | No | No | Yes | Partial | Yes | Yes | Partial | No | Partial |
+| Kong AI Gateway | Yes | Partial | Yes | Yes | Partial | Yes | Partial | Yes | No |
+| TrueFoundry | Partial | No | Yes | Partial | Yes | Yes | Yes | Yes | Yes |
+| Docker MCP Gateway | Yes | Yes | No | Partial | Yes | Partial | Yes | No | Yes |
+| MCPJungle | Yes | Yes | No | Partial | No | Partial | Yes | No | Yes |
+| Microsoft MCP Gateway | Yes | Yes | Yes | No | No | No | Partial | No | Yes |
+| Lasso MCP Gateway | Partial | Partial | Partial | Partial | No | Yes | Partial | No | Partial |
+
+Two notes on the matrix. Pomerium is "Partial" on open source because the source stays Apache 2.0 but official builds moved to a Community Edition License. Lasso's audit and discovery claims are the vendor's own copy, and we ran none of it.
+
+## Head-to-head: the closest pairs
+
+### Obot vs TrueFoundry: which to pick
+
+Both give you a catalog of MCP servers, SSO, per-server access rules and a combined LLM and MCP gateway. The difference is the licensing model. Obot's gateway code is MIT-licensed on GitHub and the free Community edition goes up to 100 users. TrueFoundry has a free Developer plan, but we found no open-source code for the gateway, and the plan is capped at 3 users. Pick **Obot** if you want to self-host and read the code. Pick **TrueFoundry** if you want a published per-seat price (Pro at $25/user/month) and approvals on tool access from a vendor.
+
+### Pomerium vs Cloudflare MCP Portals: which to pick
+
+Both put MCP behind your identity provider. Pomerium is an access proxy you run, with tool-level policy (`mcp_tool` criterion) and a free tier for personal use. Cloudflare is a hosted feature of Zero Trust with per-portal tool curation, Code Mode and optional DLP through Gateway. Pick **Cloudflare** if your internal apps already sit behind Cloudflare Access and you accept a managed service. Pick **Pomerium** if you want to run the proxy yourself and write per-tool rules by group. Remember Cloudflare's own caveat about MFA and purpose-justification policies not being enforced for MCP servers authorized through a portal.
+
+### Docker MCP Gateway vs MCPJungle: which to pick
+
+Both are free, self-hosted and small. Docker's strength is isolation: each server runs in its own container, with optional signature verification and secret blocking. MCPJungle's strength is the shortest setup and tool groups. Pick **Docker** if the risk you care about is a server touching your laptop. Pick **MCPJungle** if the problem is twelve client configs and you want one URL for a small team. Neither is documented as having SSO.
+
+## Skills and MCP servers that work with these tools
+
+These are real entries in the agentskills.codes catalog. We opened each page and confirmed it returns 200 on December 2, 2026. Install counts are what the catalog API listed that day, and several are small, so treat them as pointers and read the skill before you use it.
+
+| Skill | Why it fits a gateway project |
+| --- | --- |
+| [mcp-gateway-security](https://agentskills.codes/skills/mcp-gateway-security) | Covers MCP gateway security patterns, token management, request validation and audit logging, the exact checklist in this post. |
+| [opentelemetry-instrumentation-extension](https://agentskills.codes/skills/opentelemetry-instrumentation-extension) | Written for extending OpenTelemetry instrumentation when new operations are added to an MCP gateway; useful with ContextForge, which emits OpenTelemetry traces. |
+| [configuring-oauth2-authorization-flow](https://agentskills.codes/skills/configuring-oauth2-authorization-flow) | Helps with the OAuth 2.0 flows that Pomerium, Kong and Cloudflare all front for MCP servers. |
+| [auth-implementation-patterns](https://agentskills.codes/skills/auth-implementation-patterns) | JWT, OAuth2, session and RBAC patterns for the identity layer behind any gateway. |
+| [audit-logging](https://agentskills.codes/skills/audit-logging) | Guidance on tamper-proof audit trails, relevant to the "who called which tool" requirement. |
+| [secrets-management](https://agentskills.codes/skills/secrets-management) | Vault and cloud secret-store patterns for the upstream credentials a gateway should hold instead of developers. |
+| [docker-expert](https://agentskills.codes/skills/docker-expert) | Container security and Docker Compose help for Docker MCP Gateway and MCPJungle deployments. |
+| [kubernetes-architect](https://agentskills.codes/skills/kubernetes-architect) | Kubernetes and GitOps guidance for Microsoft MCP Gateway and ContextForge clusters. |
+| [cloudflare-manager](https://agentskills.codes/skills/cloudflare-manager) | Cloudflare account management for Workers, DNS and routes; adjacent to MCP Portals, but it does not configure Zero Trust portals itself. |
+
+If you are still choosing individual MCP servers to put behind a gateway, start with [Best MCP Servers for Developers](https://agentskills.codes/blog/best-mcp-servers-for-developers-2026) and [Best MCP Servers for Hermes Agent](https://agentskills.codes/blog/best-mcp-servers-for-hermes-agent-2026). For the protocol background, see [RAG vs MCP vs A2A](https://agentskills.codes/blog/rag-vs-mcp-vs-a2a). If your gateway needs a human to approve risky tool calls, [Best Human-in-the-Loop Tools for AI Agents](https://agentskills.codes/blog/best-human-in-the-loop-tools-for-ai-agents-2026) covers that layer.
+
+## Best for X: decision table
+
+| If you need | Start with | Why |
+| --- | --- | --- |
+| A free, self-hosted control plane for a company | Obot Community | MIT code, up to 100 users, gateway plus registry plus SSO plus audit |
+| Per-tool rules by identity group | Pomerium | `mcp_tool` policy criterion tied to your IdP |
+| MCP behind an existing Cloudflare Access setup | Cloudflare MCP Portals | Same login and logs as your other internal apps |
+| MCP under an existing Kong estate | Kong AI Gateway | One policy engine, but enterprise-licensed plugins |
+| One bill and one meter for LLM and MCP traffic | TrueFoundry | Tool calls count as requests on the same plan |
+| Safe local use of many third-party servers | Docker MCP Gateway | One container per server |
+| The smallest working gateway | MCPJungle | Two commands and a registered server |
+| A Kubernetes-hosted fleet on Azure | Microsoft MCP Gateway | Entra ID auth and lifecycle management |
+| A registry spanning MCP, A2A and REST | IBM ContextForge | Broadest protocol coverage, most stars among MCP-specific repos |
+| Finding unknown MCP servers and scoring risk | Lasso | Discovery and threat detection (vendor-reported) |
+
+## Common mistakes
+
+- **Treating the gateway as the trust boundary.** It controls reach and records calls. A malicious server behind it can still return poisoned content. Vet servers before you register them.
+- **Skipping the default policy question.** Decide whether an unlisted tool is allowed or denied, and test it with a caller who should be refused. This applies to every product here.
+- **Reading "open source" as "every feature is free".** Kong's core gateway is Apache-2.0, but Kong puts the MCP plugins in its enterprise tier. Pomerium's source is Apache 2.0 while its official builds use a Community Edition License.
+- **Assuming a vendor's free tier covers your size.** Pomerium's free tier is labeled personal use, TrueFoundry's is 3 users, and Cloudflare's plans page does not list MCP portal limits.
+- **Forgetting version drift.** Microsoft's README requires MCP `2026-07-28` clients in its current version, and Obot's v0.26.0 notes warned existing installs not to upgrade. Read release notes first.
+- **Mixing up names.** Docker's open-source `docker mcp` gateway and Docker's invite-only AI Governance are different things. So are Lasso's open-source repo and its commercial platform.
+
+## Buying and setup checklist
+
+1. List the MCP servers your teams already use today, including the ones nobody registered. Lasso's discovery pitch exists because this list is usually wrong.
+2. Decide where identity comes from (Entra, Okta, Google, Keycloak) and confirm the gateway supports it on the tier you will actually pay for.
+3. Write down which tools must be per-group. If the answer is "most of them", rule out the thin proxies.
+4. Check where upstream credentials live. Prefer a gateway that holds tokens so clients never see them.
+5. Check the audit record: does it log the caller, tool name and parameters, and where does it export?
+6. Read the license for official builds, not just the repo badge.
+7. Pilot with one low-risk server and one write-capable server, and try a refused call.
+8. Price the real usage: users, requests and tool calls, retention, and the control plane you would run.
+
+## How we evaluated
+
+This is a desk review. On December 2, 2026 we read each vendor's docs, pricing page or repo through a page-fetching tool, queried the GitHub API for stars, licenses and last-push dates, fetched the Obot release notes from GitHub, checked each X post through X's syndication endpoint and each YouTube video through oEmbed, and requested every link to confirm its HTTP status. We did **not** install, deploy or benchmark any gateway, so we make no latency, throughput or reliability claims. Where a statement is a vendor claim, we label it. We found no neutral benchmark that compares MCP gateways, so there are no scores here. The ranking is our judgment on completeness for MCP-specific problems, honesty of the free path, ease of adoption without a sales call, and project activity. No vendor paid for placement and we use no affiliate links.
+
+Two limits to know about. Obot's own pricing page returned HTTP 403 to a plain request, so we read it through the fetch tool and cached copy, and Obot's feature claims come from its pricing page and GitHub release notes. Lasso's original `/mcp-gateway` URL returned 404, so Lasso's commercial claims come from its MCP security use-case page.
+
+## FAQ
+
+### What is an MCP gateway?
+
+A gateway sits between MCP clients (Claude Code, Cursor, your agents) and MCP servers. It centralizes login, per-tool authorization, upstream credentials, logging and, in some products, a registry of approved servers. Instead of each developer configuring each server, clients connect to one endpoint.
+
+### What is the best MCP gateway overall?
+
+For most teams that want to self-host, Obot has the most complete free package here (gateway, registry, SSO, audit, LLM gateway, MIT license, up to 100 users). If identity policy is the main problem, Pomerium is our pick. If you already run Cloudflare Zero Trust or Kong, the matching product is usually the shortest path.
+
+### What is the best open-source MCP gateway?
+
+By GitHub stars as of December 2, 2026, the MCP-specific leader is IBM ContextForge (4,938). Pomerium has 5,125 but is a general identity-aware proxy, and Kong has 44,440 but is a general API gateway. For governance features, Obot is the most complete. For simplicity, MCPJungle. For isolation, Docker MCP Gateway. Check each license: Pomerium's official builds use a Community Edition License even though the source is Apache 2.0.
+
+### What is the best free MCP gateway?
+
+Obot Community (free, up to 100 users, self-hosted), IBM ContextForge, MCPJungle, Microsoft MCP Gateway and Docker MCP Gateway have no price. TrueFoundry's Developer plan is free for 3 users. Cloudflare's Zero Trust Free plan covers teams under 50 users, but we could not confirm MCP portal limits on it.
+
+### What is the best enterprise MCP gateway?
+
+It depends on what you already run. Kong AI Gateway suits Kong shops but its MCP plugins are enterprise-licensed. Cloudflare MCP Portals suits Cloudflare Access shops. Obot Enterprise and TrueFoundry Enterprise are priced on request. Pomerium Enterprise adds directory sync and Rego policies. Docker's AI Governance is custom-priced and invite-only per Docker's docs. We did not test any of them.
+
+### How is an MCP gateway different from an LLM API gateway?
+
+An LLM gateway routes model API calls (provider keys, fallbacks, cost). An MCP gateway governs tool calls from agents to MCP servers (who may call which tool). Obot, Kong and TrueFoundry do both. We cover pure LLM gateways in our sister site's [Best LLM API Gateways](https://agentpedia.codes/blog/best-llm-api-gateways-2026) guide.
+
+### How is an MCP gateway different from an MCP integration platform?
+
+An integration platform provides ready-made connections to SaaS apps. A gateway governs connections you already have. The two are often used together. See [Best MCP Integration Platforms](https://agentpedia.codes/blog/best-mcp-integration-platforms-2026) for that category.
+
+### Do I need a gateway if I am a solo developer?
+
+Usually not. A single laptop with a handful of servers benefits more from isolation than from policy, which is why Docker MCP Gateway or MCPJungle are enough. A gateway starts paying off when several people share servers, when servers hold production credentials, or when you need an audit trail.
+
+### Is Kong's MCP gateway free?
+
+The core Kong Gateway is Apache-2.0 with 44,440 stars as of December 2, 2026. Kong's October 14, 2025 launch post says its MCP Gateway is enterprise-only and uses paid plugins, and its AI MCP Proxy docs say the plugin is available as part of AI Gateway Enterprise. Konnect Plus pricing starts at $25/month plus usage on the pricing page. Check with Kong which plan includes the MCP plugins you need.
+
+### Does Cloudflare charge for MCP server portals?
+
+We found no separate MCP portal price. Cloudflare's plans page lists Zero Trust Free ($0, under 50 users), pay-as-you-go ($7/user/month) and a contract plan. Confirm entitlements in your dashboard before you commit.
+
+### Is the Lasso MCP gateway still maintained?
+
+The open-source `lasso-security/mcp-gateway` repo was last pushed January 22, 2026 and has 402 stars as of December 2, 2026. Lasso's commercial platform is separate and is actively marketed, but its pricing is not public.
+
+### Did Pomerium change its license?
+
+Pomerium's blog dated November 4, 2026 says official builds, binaries and images move to the Pomerium Community Edition License while the source code remains Apache 2.0. The GitHub release notes say this applies starting with v0.34. Read the announcement for eligibility and commercial licensing terms.
+
+### Can I run more than one gateway?
+
+Yes, and some teams do: for example a laptop-side Docker gateway for developers and an identity-aware proxy in front of shared internal servers. Keep one place as the source of truth for who may call what, or the policies will drift.
+
+## Sources
+
+Checked on December 2, 2026 unless noted.
+
+- Docker MCP Gateway: [GitHub repo](https://github.com/docker/mcp-gateway), [Docker docs](https://docs.docker.com/ai/mcp-catalog-and-toolkit/mcp-gateway/), [CLI reference](https://docs.docker.com/reference/cli/docker/mcp/gateway/run/), [launch blog](https://www.docker.com/blog/docker-mcp-gateway-secure-infrastructure-for-agentic-ai/), [pricing](https://www.docker.com/pricing/), [MCP Enterprise Gateway page](https://www.docker.com/products/mcp-enterprise-gateway/)
+- IBM ContextForge: [GitHub repo](https://github.com/IBM/mcp-context-forge)
+- Microsoft MCP Gateway: [GitHub repo](https://github.com/microsoft/mcp-gateway)
+- Cloudflare MCP Portals: [docs](https://developers.cloudflare.com/cloudflare-one/access-controls/ai-controls/mcp-portals/), [Zero Trust plans](https://www.cloudflare.com/plans/zero-trust-services/), [Cloudflare post on X, August 5, 2026](https://x.com/Cloudflare/status/2085018146868469815)
+- Kong: [MCP docs](https://developer.konghq.com/mcp/), [pricing](https://konghq.com/pricing), [Enterprise MCP Gateway post, October 14, 2025](https://konghq.com/blog/product-releases/enterprise-mcp-gateway), [AI Gateway 2.0 GA post, September 1, 2026](https://konghq.com/blog/product-releases/kong-ai-gateway-2-0-ga), [AI Gateway 2.2 post, September 30, 2026](https://konghq.com/blog/product-releases/kong-ai-gateway-2-2), [Kong repo](https://github.com/Kong/kong)
+- MCPJungle: [GitHub repo](https://github.com/mcpjungle/MCPJungle), [docs](https://docs.mcpjungle.com)
+- Obot: [pricing](https://obot.ai/pricing), [GitHub repo](https://github.com/obot-platform/obot), [GitHub releases](https://github.com/obot-platform/obot/releases), [Obot post on X, November 10, 2026](https://x.com/Obots_ai/status/2120201619438542901), [Obot post on X, December 2, 2026](https://x.com/Obots_ai/status/2128152271368417571)
+- Pomerium: [MCP docs](https://www.pomerium.com/docs/capabilities/mcp), [pricing](https://www.pomerium.com/pricing), [blog](https://www.pomerium.com/blog), [GitHub repo](https://github.com/pomerium/pomerium), [GitHub releases](https://github.com/pomerium/pomerium/releases), [Pomerium post on X, November 8, 2026](https://x.com/pomerium_io/status/2119538585103892872)
+- Lasso: [MCP security page](https://www.lasso.security/use-cases/mcp-security), [open-source repo](https://github.com/lasso-security/mcp-gateway)
+- TrueFoundry: [MCP gateway page](https://www.truefoundry.com/mcp-gateway), [pricing](https://www.truefoundry.com/pricing)
+- Protocol: [MCP authorization specification (2025-06-18)](https://modelcontextprotocol.io/specification/2025-06-18/basic/authorization)
+- GitHub API: repository stars, licenses and last-push dates for all repos named above, queried December 2, 2026
+- Catalog: [agentskills.codes skills API](https://agentskills.codes/api/v1/skills) searches run December 2, 2026
