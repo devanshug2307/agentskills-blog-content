@@ -1,0 +1,16 @@
+{
+  "title": "Prompt Caching Explained: Claude Code, OpenAI and Bedrock (2026)",
+  "slug": "prompt-caching-claude-code-openai-bedrock",
+  "category": "Guides",
+  "description": "How prompt caching works on Claude Code, OpenAI, Amazon Bedrock and Gemini: TTLs, write and read pricing, minimum tokens, and what breaks your cache hits.",
+  "publishedDate": "2026-12-02",
+  "author": "Agent Skills",
+  "keywords": [
+    "prompt caching",
+    "prompt caching claude code",
+    "prompt caching openai",
+    "prompt caching bedrock"
+  ],
+  "draft": false,
+  "hero": "https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/prompt-caching-claude-code-openai-bedrock/hero.png"
+}

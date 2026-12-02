@@ -1,0 +1,589 @@
+If you run an agent, a coding assistant or any chat product on a hosted model, most of what you send on each request is the same as the last one: system prompt, tool definitions, project rules, the whole conversation so far. Prompt caching is the feature that stops you paying full price (and waiting full latency) to reprocess that repeated prefix. Every major provider now has some form of it, but they disagree on almost everything that matters: whether it is on by default, how long entries live, what a cache write costs, and how many breakpoints you get.
+
+This guide walks through how prompt caching works at Anthropic (including Claude Code), OpenAI, Amazon Bedrock and Google Gemini, using the vendors' own documentation as of December 2, 2026. It also covers the part most guides skip: how skills, `CLAUDE.md` and MCP tool definitions help or hurt your cache hit rate. Short version: Claude and Bedrock reward you for placing breakpoints deliberately, OpenAI now does both automatic and explicit caching, and Gemini 4 caches implicitly with no write fee at all.
+
+{% youtube id="p6IQ1S1g60Q" title="Prompt Caching Explained: Why Repeated Tokens Cost 90% Less (ThatNotesGuy)" /%}
+
+*An independent explainer of the basic idea. We verified the video exists and its title via YouTube oEmbed; we did not use its claims as sources. Every number below comes from vendor docs.*
+
+## The short answer
+
+Quick picks, as of December 2, 2026:
+
+- **Cheapest reads on paper:** Claude Fable 5.2 and Mythos 5.2 bill cache hits at 0.025x base input, Opus 5.5 and Sonnet 5.5 at 0.05x. Gemini 4 models discount cached input by 95%. OpenAI's GPT-5.6 family reads at 0.1x (a 90% discount); a few newer OpenAI models read at 0.05x.
+- **Simplest to adopt:** Gemini 4 and OpenAI. Both cache implicitly by default, and Gemini charges no write fee or storage fee.
+- **Most control:** Claude (up to 4 explicit breakpoints, 5-minute or 1-hour TTL) and OpenAI GPT-5.6 (explicit breakpoints, 30-minute or 12-hour TTL).
+- **Best if you are already on AWS:** Bedrock. It exposes Claude, OpenAI and Nova models with their own caching rules, and cached input tokens read through Bedrock do not count against your input-tokens-per-minute quota.
+- **Best for coding agents:** Claude Code, because it handles caching for you. Your job is to stop breaking it: do not switch models mid-task, and do not churn tool definitions.
+
+{% callout type="info" %}
+All prices and limits in this post were read from vendor documentation pages on December 2, 2026. Caching rules change often (OpenAI announced 12-hour caching on X on October 20, 2026, and Gemini 4 caches implicitly only). Re-check the linked source before you commit a budget to any number here.
+{% /callout %}
+
+## Master comparison table
+
+| Provider | On by default? | Write cost | Read cost | TTL | Min prefix | Breakpoints |
+| --- | --- | --- | --- | --- | --- | --- |
+| {% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/prompt-caching-claude-code-openai-bedrock/logos/claude.png" name="Claude" size=24 /%} Claude API | No, opt in with `cache_control` | 1.25x (5m), 2x (1h) | 0.1x standard; 0.05x on Opus 5.5 and Sonnet 5.5; 0.025x on Fable 5.2 and Mythos 5.2 | 5 minutes (default), 1 hour | 512 to 4,096 tokens by model | Up to 4 explicit, or one top-level automatic |
+| {% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/prompt-caching-claude-code-openai-bedrock/logos/claude-code.png" name="Claude Code" size=24 /%} Claude Code | Yes, handled for you | Same as the API plan you use | Same as the API plan you use | 1 hour on a subscription within plan usage, otherwise 5 minutes | Same as model | Managed by the harness |
+| {% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/prompt-caching-claude-code-openai-bedrock/logos/openai.png" name="OpenAI" size=24 /%} OpenAI | Yes (implicit) | 1.25x (30m) or 2.5x (12h) on GPT-5.6 and later | 0.1x on most; 0.05x on some GPT-6.x models | 30 minutes minimum, or 12 hours | 1,024 tokens (GPT-5.6 and later) | Up to 4 cache writes per request |
+| {% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/prompt-caching-claude-code-openai-bedrock/logos/amazon-bedrock.png" name="Amazon Bedrock" size=24 /%} Amazon Bedrock | Implicit for Nova and OpenAI models; explicit for Claude | Model-specific; 1.25x for GPT-5.6 family | Model-specific cache-read rate | 5 minutes (many models), 1 hour (Claude), 30 minutes (GPT-5.6, Ergo) | 512 to 4,096 tokens by model | Up to 4 per request |
+| {% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/prompt-caching-claude-code-openai-bedrock/logos/google-gemini.png" name="Google Gemini" size=24 /%} Google Gemini | Yes (implicit on 2.5 and newer) | None for implicit caching | 95% off on Gemini 4; 90% off on Gemini 3.x (80% on Flex and Batch for 3.1 Pro Preview) | Best effort, up to 24 hours, in memory | 4,096 tokens on the models in the docs table | Explicit caches only on Gemini 3 and 2.5 via GenerateContent |
+
+## How prompt caching works (60-second version)
+
+Language models process your prompt token by token and build internal state (the attention key/value cache) as they go. If the next request starts with exactly the same tokens, the provider can reuse that saved state instead of recomputing it. That is a prefix match: the cache covers the start of the prompt up to some boundary, and a single changed token before that boundary invalidates everything after it.
+
+Three consequences drive every strategy in this guide:
+
+1. **Order matters.** Put content that never changes (tools, system instructions, reference documents) first, and content that changes every turn (timestamps, the new user message) last.
+2. **Writes can cost extra, reads are cheap.** Anthropic and OpenAI (GPT-5.6 and later) charge a premium to write a cache entry and a steep discount to read it. Gemini implicit caching has no write premium. You come out ahead only if a prefix is read enough times before it expires.
+3. **There is a minimum size.** Prompts shorter than the model's minimum are processed normally, with no error and no savings. You find out by checking the usage fields in the response.
+
+Anthropic's own engineers put it bluntly in their write-up of building Claude Code: prompt caching is a prefix match, any change anywhere in the prefix invalidates everything after it, and the team alerts on cache hit rate like uptime.
+
+{% x id="2024574133011673516" /%}
+
+*Thariq Shihipar's X article, posted February 19, 2026. Its preview text ("Cache Rules Everything Around Me") matches the Claude Code team's "Lessons from building Claude Code: Prompt caching is everything" write-up, which claude.dev dates April 30, 2026. We verified the post and author through X's syndication endpoint.*
+
+## Anthropic prompt caching (Claude API)
+
+{% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/prompt-caching-claude-code-openai-bedrock/logos/claude.png" name="Claude" size=40 /%}
+
+**What it is.** Prompt caching on the Claude API lets you reuse the prefix of your request across calls. The cached prefix covers `tools`, then `system`, then `messages`, in that order, up to the block you mark. Anthropic's documentation describes two ways to opt in on the Messages API:
+
+- **Automatic caching:** add a single `cache_control` field at the top level of the request. The system applies the breakpoint to the last cacheable block and moves it forward as the conversation grows. This is the easy path for multi-turn chat and agents.
+- **Explicit breakpoints:** place `cache_control` on individual content blocks to cache different sections that change at different rates (for example tools, then system, then a reference document).
+
+{% figure src="https://platform.claude.com/web-api/og/docs/en/build-with-claude/prompt-caching?design-rev=5" alt="Claude API docs card for the prompt caching page" caption="Card for Anthropic's prompt caching reference. Source: platform.claude.com" /%}
+
+{% figure src="https://claude.com/resources/articles/prompt-caching/opengraph-image/og" alt="Claude resources article card for prompt caching" caption="Anthropic's prompt caching article card. Source: claude.com" /%}
+
+Anthropic's Lance Martin summarized the automatic option in an X article: input tokens that hit the prompt cache cost 10% of uncached tokens, and auto-caching had just been added (his post, February 19, 2026; vendor-reported, and the pricing section below shows the newest models now read cheaper than 10%).
+
+{% x id="2024573404888911886" /%}
+
+*Lance Martin's X article post, February 19, 2026. We verified the post, author and the preview text quoted above ("Input tokens that use the prompt cache are 10% the cost of non-cached tokens. Auto-caching was just added") through X's syndication endpoint.*
+
+A minimal automatic-caching request looks like this:
+
+```json
+{
+  "model": "claude-sonnet-5-5",
+  "max_tokens": 1024,
+  "cache_control": { "type": "ephemeral" },
+  "system": "Long, unchanging system prompt...",
+  "messages": [{ "role": "user", "content": "First question" }]
+}
+```
+
+To request the longer lifetime, add a TTL: `{ "cache_control": { "type": "ephemeral", "ttl": "1h" } }`.
+
+**Who it is for.** Anyone building agents, chat products or document Q&A on the Claude API where the same long prefix is reused within minutes.
+
+**Key facts (Anthropic docs, as of December 2, 2026).**
+
+- **TTL:** 5 minutes by default, refreshed at no extra cost each time the cached content is used. A 1-hour TTL is available at higher write cost.
+- **Pricing multipliers:** 5-minute writes are 1.25x the base input price, 1-hour writes are 2x, and reads are 0.1x, with per-model exceptions (0.05x on Opus 5.5 and Sonnet 5.5, 0.025x on Fable 5.2, Fable 5.1, Mythos 5.2 and Mythos 5.1). The multipliers stack with the Batch API discount, long-context pricing and data residency.
+- **Minimum cacheable prompt length:** 512 tokens for Fable 5.2, Mythos 5.2, Fable 5.1, Mythos 5.1, Opus 5.5, Opus 5, Sonnet 5.5, Fable 5, Mythos 5 and Haiku 5.5; 1,024 for Opus 4.8, Sonnet 5 and Sonnet 4.6; 2,048 for Mythos Preview and Opus 4.7; 4,096 for Opus 4.6, Opus 4.5 and Haiku 4.5.
+- **Breakpoints:** up to 4 explicit block-level breakpoints. The lookback window is 20 blocks per breakpoint.
+- **Checking it worked:** if both `cache_creation_input_tokens` and `cache_read_input_tokens` are 0 in the response usage, nothing was cached (usually because the prompt was under the minimum).
+
+**Pros**
+
+- Highest read discounts on the newest models (0.05x or 0.025x).
+- Fine-grained control: four breakpoints let you cache tools, system and documents independently.
+- Cache reads refresh the TTL for free, so a busy agent keeps its prefix warm indefinitely at the 5-minute tier.
+- A single top-level field enables automatic caching for conversations.
+
+**Cons**
+
+- Opt-in: nothing is cached unless you add `cache_control`.
+- Writes cost 25% more (5 minutes) or 100% more (1 hour) than normal input, so a prefix you never read again is a net loss.
+- The 20-block lookback trips up prompts with a varying block near the end: the docs warn that automatic caching places the breakpoint on the last cacheable block, which is the changing one if your per-request content comes last. Put an explicit breakpoint on the last stable block instead.
+- Minimums vary by model (512 to 4,096), so a prompt that caches on one model may silently not cache on another.
+
+**Benefits for your use case.** For a long-running agent, the 5-minute tier at 1.25x write and 0.1x read pays back after a single read: one write plus one read costs 1.35x the base input price of the prefix, against 2x for sending it twice uncached (our arithmetic from the published multipliers). The 1-hour tier needs two reads to beat uncached (2.2x against 3x).
+
+**Standout use case.** A tool-heavy agent with a large system prompt: mark the system prompt and the end of the conversation, and every turn after the first reads almost everything from cache.
+
+**Skip it if** your prompts are short (under the model minimum), your requests are minutes apart with no reuse, or your prefix changes on every call (timestamps or per-user data near the top).
+
+{% callout type="warning" %}
+Vendor pages disagree on one point. Anthropic's prompt caching docs say automatic (top-level `cache_control`) caching is available on every platform except Amazon Bedrock's `bedrock-runtime` endpoint, which returns a 400 for that field. Amazon's Bedrock docs show a `bedrock-runtime` Converse example that passes a top-level `cache_control` through `additionalModelRequestFields`, and list automatic caching as supported on Claude Haiku 4.5, Sonnet 4.6, Opus 4.7, Opus 4.8, Opus 5, Opus 5.5, Sonnet 5, Sonnet 5.5 and Haiku 5.5. We did not test which one is right. Try it on your own endpoint and fall back to explicit `cachePoint` checkpoints if you get a validation error.
+{% /callout %}
+
+## Claude Code: caching you do not configure, but can break
+
+{% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/prompt-caching-claude-code-openai-bedrock/logos/claude-code.png" name="Claude Code" size=40 /%}
+
+**What it is.** Claude Code makes a new API request every time you send a message, re-sending the full context (system prompt, project context, every prior message and tool result). Caching is on by default and Claude Code manages the breakpoints. Anthropic's Claude Code documentation describes the request as layers ordered by how rarely they change:
+
+| Layer | Content | Changes when |
+| --- | --- | --- |
+| System prompt | Core instructions, tool definitions | The set of loaded tool definitions changes |
+| Project context | `CLAUDE.md`, auto memory, unscoped rules | Session starts, or after `/clear` or `/compact` |
+| Conversation | Your messages, Claude's replies, tool results | Every turn |
+
+The match is exact, so a change anywhere in the prefix recomputes everything after it. There is no per-file or per-segment caching.
+
+{% figure src="https://claude.dev/blog/lessons-from-building-claude-code-prompt-caching-is-everything/og.png" alt="Social card for the Claude Code prompt caching lessons article" caption="Card for the Claude Code team's write-up on prompt caching design. Source: claude.dev" /%}
+
+**Who it is for.** Everyone using Claude Code. The cost of not understanding it is a slow, expensive turn after you change something innocent-looking.
+
+### What breaks the cache (per Anthropic's Claude Code docs)
+
+The documented invalidators, as of December 2, 2026:
+
+- Switching models (each model has its own cache). The `opusplan` setting counts too, because each plan-mode toggle switches between Opus and Sonnet.
+- Changing effort level on most models. With an API key or Claude subscription, the cache stays intact by default on Fable 5.1 and later, Opus 5.5, Sonnet 5.5 and Haiku 5.5.
+- Turning fast mode on or off (separate caches for fast and standard speed).
+- Connecting or removing an MCP server, when tool definitions load upfront (details below).
+- Enabling or disabling a plugin that provides MCP servers.
+- Denying an entire tool when tool search is unavailable.
+- Compacting the conversation (`/compact` or auto-compaction replaces the history, so the conversation layer rebuilds).
+- Accumulating many images, which makes Claude Code drop a batch of the oldest ones from the request.
+- Upgrading Claude Code, since a new version typically changes the system prompt or tool definitions.
+
+### What keeps the cache
+
+- Editing files in your repository.
+- Editing `CLAUDE.md` mid-session. Claude Code reads it at session start and holds it in memory; run `/clear` or `/compact`, or restart, to reload it.
+- Changing permission mode or output style.
+- Invoking skills and commands (they inject instructions as user messages at the point of invocation).
+- Running `/recap`, rewinding with `/rewind`, and spawning a subagent (the parent's prefix is untouched).
+
+### Cache lifetime in Claude Code
+
+Claude Code picks a TTL per request. Unless you choose yourself, it requests the one-hour TTL only on a Claude subscription, within your plan's included usage, for the main conversation. With usage credits, an API key or a cloud provider, the default is five minutes. Once a subscription goes over its included usage and draws on credits, Claude Code drops the main conversation to five minutes.
+
+You can override this:
+
+```bash
+export CLAUDE_CODE_PROMPT_CACHE_TTL=1h              ## main conversation: 5m or 1h (Claude Code v2.1.242 or later)
+export CLAUDE_CODE_SUBAGENT_PROMPT_CACHE_TTL=5m     ## subagents, compaction, titles
+export FORCE_PROMPT_CACHING_5M=1                    ## debugging: force 5 minutes for both buckets
+```
+
+To confirm which TTL your writes used, run `claude -p "hello" --output-format json` and read `usage.cache_creation`: one-hour writes show under `ephemeral_1h_input_tokens`, five-minute writes under `ephemeral_5m_input_tokens`. For a per-session summary, `/usage` shows a `Prompt cache (main)` line with hit ratio and miss count (v2.1.251 or later), and from v2.1.260 it names the likely cause of the last miss, for example "tool definitions changed".
+
+### Disabling caching
+
+Disabling is mainly for debugging. Set `DISABLE_PROMPT_CACHING=1` for all models, or the narrower `DISABLE_PROMPT_CACHING_HAIKU`, `_SONNET`, `_OPUS` or `_FABLE` variants. The Sonnet and Opus variants apply to the model the alias resolves to, so a session pinned to another model ID keeps caching; use `DISABLE_PROMPT_CACHING` to cover it.
+
+### Cache scope
+
+The cache is effectively scoped to one machine and directory. The system prompt embeds your auto memory paths and the conversation opens with the working directory, platform, shell and OS version, so two sessions in different directories build different prefixes and miss each other's cache. Parallel sessions in the same directory build matching prefixes and can share.
+
+**Pros**
+
+- Zero setup: caching works out of the box on the Claude API, Bedrock, Google Cloud's Agent Platform and Foundry.
+- Built-in observability (`/usage`, status line fields, OpenTelemetry metrics).
+- Smart defaults: a model switch while the cache is warm triggers a confirmation prompt.
+
+**Cons**
+
+- Easy to break without noticing: a mid-task model switch or effort change on older models costs a full re-read.
+- Through an LLM gateway or custom `ANTHROPIC_BASE_URL`, caching depends on the gateway forwarding the `cache_control` markers. A gateway that strips them while returning success makes your whole history bill as uncached input every turn.
+- Subagents warm a separate cache of their own and default to five minutes even on a subscription.
+
+**Benefits.** If you work in one directory, pick a model and effort level at the start of a session and save `/compact` for natural breaks between tasks, you keep the hit rate high without touching any setting.
+
+**Skip it if** you drive the Claude API directly with your own harness. The Claude Code layer model is useful as a design reference, but you will place breakpoints yourself.
+
+## How skills, CLAUDE.md and MCP tool definitions affect cache hits
+
+This is where most real-world cache misses hide. The Claude Code docs spell out the rules, and they are friendlier to skills than you might expect.
+
+**`CLAUDE.md`.** It lives in the project-context layer, right after the system prompt. It is read at session start, cached with the conversation, and re-read from disk after `/clear` or `/compact` (its cache is rebuilt after compaction even if the file is unchanged). Editing it mid-session does not invalidate the cache because the running session holds the old copy in memory; your edit only takes effect after a reload. The cost shows up elsewhere: a bloated `CLAUDE.md` is a bigger prefix to write and, because Anthropic's cost guidance notes it loads at session start, those tokens sit in context even during unrelated work. Anthropic's cost docs suggest moving workflow-specific instructions (PR reviews, database migrations) out of `CLAUDE.md` into skills that load on demand.
+
+**Skills.** Per the docs, skills and commands inject their instructions as user messages at the point of invocation, so nothing earlier in the conversation changes and the cache stays warm. Skills and commands from plugins are appended after the existing conversation and never invalidate the cache. Two caveats from the docs: a skill or command whose `model` value differs from the session model makes that turn a model switch (full re-read with no cache hits), and a `context: fork` skill runs in a subagent with its own cache. In a Claude Code skill folder, only the name and description are in the always-on prefix; the body arrives later, in the conversation layer. If you are building skills, keep the model field unset unless you need it.
+
+**MCP tool definitions.** Tool definitions are part of the system-prompt layer, so changing the set between turns invalidates everything. Claude Code's defense is tool search: MCP tool definitions are deferred by default on supported models, so only tool names and server instructions enter context until Claude uses a tool. With deferral, Claude Code keeps the tool list from the conversation's first request for the whole conversation, and a server connecting or disconnecting mid-session does not disturb the cache. Without deferral (tool search off or unavailable), the docs give this behavior:
+
+| Mid-session change | Cache | Tool definitions in the next request |
+| --- | --- | --- |
+| A server connects, or a dynamic tool update adds tools | Invalidated | New definitions are added |
+| A server drops out unexpectedly (for example a stdio process exits) | Kept | Definitions stay unchanged |
+| A remote server reconnects automatically | Kept, unless the request adds `WaitForMcpServers`, which invalidates once | Unchanged |
+| You remove a tool on purpose (deny rule, disabling the server in `/mcp`) | Invalidated | The definition is removed |
+
+Editing your MCP config does not itself change the cache; the new config applies after a restart.
+
+The Claude Code team's own lessons article says the same thing from the design side: never add or remove tools mid-session, model state transitions (such as plan mode) as tools rather than changing the tool set, and defer tool loading instead of removing tools.
+
+**Practical rules**
+
+1. Keep `CLAUDE.md` short and stable; push specialized procedures into skills.
+2. Do not set a skill's `model` field unless the speedup justifies a cold turn.
+3. Run `/mcp` before a session to disable servers you will not use, rather than toggling them mid-task.
+4. Prefer CLI tools (`gh`, `aws`, `gcloud`) over MCP servers when they exist: Anthropic's cost docs say they add no per-tool listing.
+5. Check `/usage` for the `Prompt cache (main)` line after a change to see whether it caused a miss.
+
+## OpenAI automatic and explicit prompt caching
+
+{% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/prompt-caching-claude-code-openai-bedrock/logos/openai.png" name="OpenAI" size=40 /%}
+
+**What it is.** On OpenAI models, prompt caching is enabled by default for supported models. The first request writes an eligible prefix to the cache and later requests look for the longest matching cached prefix. For GPT-5.6 and later (released July 9, 2026), OpenAI added explicit control: you can mark exactly which prefixes get cached, or keep using the automatic (implicit) mode.
+
+{% figure src="https://developers.openai.com/og/api/docs/guides/prompt-caching.png" alt="OpenAI developer docs card for the prompt caching guide" caption="Card for OpenAI's prompt caching guide. Source: developers.openai.com" /%}
+
+**Key facts (OpenAI docs, as of December 2, 2026).**
+
+- **Minimum prefix:** 1,024 tokens for GPT-5.6 and later. Earlier models vary by request settings. OpenAI-provided hidden system content does not count toward the minimum.
+- **Write cost:** for GPT-5.6 and later, 1.25x the uncached input rate for the default 30-minute lifetime, or 2.5x for a 12-hour minimum lifetime (Responses API only, added October 20, 2026 per the OpenAI changelog).
+- **Read cost:** 0.1x the ordinary input rate on most of these models, 0.05x on GPT-6.2 Astra, GPT-6.2 Sol, GPT-6.1 Sol and GPT-6.1 Terra, regardless of lifetime.
+- **Worked example from the docs:** at 0.1x reads with 30-minute writes, writing a prefix once and fully reusing it once costs 1.35x its ordinary input cost, against 2x without caching. Ten requests with one write and nine full reads cost 2.15x, against 10x.
+- **Modes:** `prompt_cache_options.mode` is `implicit` (OpenAI places a breakpoint at the end of the latest eligible message) or `explicit` (only your breakpoints are used; no breakpoints means no caching and no write charge). Mark a breakpoint with `prompt_cache_breakpoint: { "mode": "explicit" }` on a supported content block.
+- **Limits:** each request can create up to four cache writes; an implicit breakpoint uses one of them. Top-level `instructions` cannot hold an explicit breakpoint, so put reusable developer instructions in an `input_text` block inside a developer message.
+- **TTL control:** `prompt_cache_options.ttl` of `"30m"` (default) or `"12h"`, overridable per breakpoint. OpenAI may keep entries longer than the minimum; `"12h"` is not a deletion deadline.
+- **Older models:** `prompt_cache_retention` (`in_memory` or `24h`) applies. Without Zero Data Retention the default is `24h`; with ZDR it is `in_memory`. On pre-GPT-5.6 models, a stable `prompt_cache_key` helps route related requests to the same cache; the guide suggests about 15 requests per minute per key for busy groups.
+- **Observability:** read `usage.input_tokens_details.cached_tokens` and `cache_write_tokens`; the Responses API also splits writes into `ttl_30m_tokens` and `ttl_12h_tokens`.
+
+A minimal explicit-mode sketch based on the documented field names:
+
+```json
+{
+  "model": "gpt-5.6-sol",
+  "prompt_cache_options": { "mode": "explicit", "ttl": "30m" },
+  "input": [
+    {
+      "role": "developer",
+      "content": [
+        {
+          "type": "input_text",
+          "text": "Long, stable instructions and reference material...",
+          "prompt_cache_breakpoint": { "mode": "explicit", "ttl": "12h" }
+        }
+      ]
+    },
+    { "role": "user", "content": "Today's question goes here, after the last breakpoint." }
+  ]
+}
+```
+
+Content after the last breakpoint is billed at the ordinary uncached rate with no write charge, which is the point of explicit mode for changing tails.
+
+**Pros**
+
+- No code change needed to benefit: implicit caching is the default, so existing apps get discounts automatically.
+- Explicit mode lets you avoid paying 1.25x to write content that will not be reused.
+- 12-hour caching suits always-on agents whose requests are hours apart.
+- A published formula for net cost, so you can model break-even.
+
+**Cons**
+
+- Since GPT-5.6, writes are no longer free. The migration note in OpenAI's GPT-5.6 guide says to track `cached_tokens` and `cache_write_tokens` to understand net cost, because implicit mode can create writes you would not have chosen.
+- The model-difference table matters: GPT-5.5 uses implicit breakpoints at 2,048-token intervals and does not support explicit breakpoints.
+- The minimum lifetime governs eligibility for cache-read pricing; it does not guarantee that every request reuses stored tensors or has lower latency.
+- `additional_tools` input items do not currently accept `prompt_cache_breakpoint`.
+
+**Benefits for your use case.** OpenAI's pricing page (read December 2, 2026) lists GPT-5.6 Sol at $4.00 per million input tokens, $0.40 cached input, $5.00 for a 30-minute cache write and $10.00 for a 12-hour write. That is 0.1x for reads, 1.25x for 30-minute writes and 2.5x for 12-hour writes. A prefix you read ten times after one write therefore costs roughly $5.00 + 10 x $0.40 = $9.00 per million prefix tokens, against $44.00 uncached (our arithmetic on the listed prices).
+
+**Standout use case.** An agent loop with stable instructions and tools plus a growing transcript: implicit mode caches the growing history, and one explicit breakpoint after the shared instructions makes sure that part is reusable across sessions.
+
+**Skip it if** your prefix is under 1,024 tokens, or you need to guarantee a specific retention window for compliance (the docs describe minimum lifetimes, not guaranteed deletion times).
+
+{% x id="2112603916076781778" /%}
+
+*OpenAI Developers announcing 12-hour prompt caching on October 20, 2026. We verified the post, author and timestamp through X's syndication endpoint.*
+
+## Amazon Bedrock prompt caching
+
+{% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/prompt-caching-claude-code-openai-bedrock/logos/amazon-bedrock.png" name="Amazon Bedrock" size=40 /%}
+
+**What it is.** Bedrock's prompt caching is an optional feature that reduces inference latency and input token cost for supported models. Amazon's docs define two types:
+
+- **Implicit Prompt Caching:** Bedrock and the model automatically try to reuse eligible prefixes. No cache controls needed. It is best effort: repeating an identical prompt does not guarantee a hit.
+- **Explicit Prompt Caching:** you add model-specific cache controls or checkpoints. Claude models on Bedrock are explicit-only: requests without cache controls are not cached.
+
+It works through Converse and ConverseStream (`cachePoint`), InvokeModel and InvokeModelWithResponseStream (`cache_control` for Claude, `prompt_cache_breakpoint` for GPT-5.6 and later), cross-region inference, and Bedrock Prompt management.
+
+**Key facts (Amazon Bedrock docs, as of December 2, 2026).**
+
+- **Minimum tokens per checkpoint:** ranges from 512 to 4,096 depending on the model, counted cumulatively over the whole prefix. Claude Fable 5.2, Sonnet 5.5, Opus 5.5, Haiku 5.5, Opus 5 and the Fable and Mythos 5.x family: 512. Claude Opus 4.8 and Sonnet 5, Sonnet 4.6: 1,024. Opus 4.7, Opus 4.6, Opus 4.5 and Haiku 4.5: 4,096. GPT-5.6 and later: 1,024. Amazon Nova: 1K (with a 20K-token maximum for caching).
+- **Checkpoints per request:** up to 4.
+- **TTL:** the cache TTL resets with each hit. Many models support 5 minutes; Claude models list 5 minutes and 1 hour; the GPT-5.6 family lists 30 minutes (the only supported `ttl` value); Amazon Ergo-1.0 lists 30 minutes. For 1-hour Claude caching, add `"ttl": "1h"` to the `cachePoint` (Converse) or `cache_control` (InvokeModel) object. Including `ttl` on a model that supports only 5 minutes can raise a `ValidationException`.
+- **Billing:** tokens written to cache bill at the model's cache-write rate (which, depending on the model, can exceed the standard input rate), reads bill at the model's cache-read rate, and everything else at the standard rate. For OpenAI GPT-5.6 and later on Bedrock, writes are 1.25x the uncached input rate; for GPT-5.5 and earlier, there is no cache-write fee. Bedrock points to its pricing page for exact per-model figures, and we did not extract a numeric table from it, so we leave those rates out.
+- **Rate limits:** cached input tokens read through caching do not count toward the input-tokens-per-minute quota (documented for OpenAI models and as a benefit of the 1-hour Claude cache).
+- **Usage fields:** the Converse response returns `cacheReadInputTokens` and `cacheWriteInputTokens`, and `total input tokens = inputTokens + cacheReadInputTokens + cacheWriteInputTokens`. Implicit cache reuse on Nova models is not reported in these fields and is not billed as cache reads.
+
+A Converse sketch using the documented `cachePoint` shape:
+
+```python
+import boto3
+
+client = boto3.client("bedrock-runtime")
+response = client.converse(
+    modelId="us.anthropic.claude-sonnet-5-5",
+    system=[
+        {"text": "Long, unchanging system prompt..."},
+        {"cachePoint": {"type": "default", "ttl": "1h"}},
+    ],
+    messages=[{"role": "user", "content": [{"text": "First question"}]}],
+)
+usage = response["usage"]
+print(usage.get("cacheReadInputTokens"), usage.get("cacheWriteInputTokens"))
+```
+
+The `ttl` field belongs only on models that support the 1-hour option; omit it for 5-minute-only models.
+
+**Pros**
+
+- One API surface covers Claude, OpenAI GPT models and Nova, with documented per-model minimums and TTLs in one table.
+- Cached reads do not eat your input-tokens-per-minute quota.
+- Works with cross-region inference and Prompt management.
+
+**Cons**
+
+- Cache entries live on the server that handled the request. A later request in another Region, or sent before an identical request has started its response, writes a new entry instead of reading one. The docs warn that cross-region inference during peak demand can increase cache writes.
+- Support varies by model, API and region; Converse does not support explicit caching for the GPT-5.6 and later models in Bedrock's table.
+- Per-model cache rates sit on a separate pricing page, so you cannot estimate cost from the caching doc alone.
+
+**Benefits for your use case.** If compliance or procurement keeps you on AWS, Bedrock gives you the same explicit-checkpoint model Claude uses elsewhere, with a clear usage-field contract for monitoring. Claude Code on Bedrock caches in your cloud provider's serving infrastructure, and one-hour availability varies by model, so confirm cache token counts are non-zero after you set it up.
+
+**Standout use case.** A document chatbot on Bedrock: put the uploaded document behind a checkpoint with a 1-hour TTL so follow-up questions across a long session hit the cache.
+
+**Skip it if** you need the latest Claude caching features on day one. Check the model card and Bedrock's supported-models table before assuming parity with the Claude API.
+
+## Google Gemini context caching
+
+{% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/prompt-caching-claude-code-openai-bedrock/logos/google-gemini.png" name="Google Gemini" size=40 /%}
+
+**What it is.** Google's Gemini API doc describes two layers. **Implicit caching** reuses matching prompt prefixes with no setup calls or storage fees and is enabled by default on all Gemini 2.5 and newer models. **Explicit caching**, where you create cache objects with a custom TTL, remains for Gemini 3 and Gemini 2.5 on the GenerateContent API; Gemini 4 models and the Interactions API support implicit caching only.
+
+**Key facts (Gemini API docs, as of December 2, 2026).**
+
+| Model | Minimum input tokens | Cache discount | Storage fee |
+| --- | --- | --- | --- |
+| Gemini 4 Neon, Carbon, Hydrogen, Argon | 4,096 | 95% (all tiers) | None |
+| Gemini 3.8 Flash, Gemini 3.6 Flash | 4,096 | 90% (all tiers) | None |
+| Gemini 3.1 Pro Preview | 4,096 | 90% (Standard, Priority), 80% (Flex, Batch) | None |
+
+Other details from the docs:
+
+- Implicit entries live in memory, are isolated to your project, and have a best-effort TTL of up to 24 hours. The server evicts entries based on capacity and routing, so keep-alive requests do not guarantee retention. Send requests that share a prefix close together.
+- In-memory caching works with zero data retention because prefixes are never stored at rest. On the Interactions API, `store=False` opts out of server-side conversation storage while still using implicit caching.
+- Implicit caching is opportunistic with no guaranteed retention window or cost savings. Independent stateless requests with an identical prefix can share an entry on Gemini 4.
+- Cache hits are reported in `usage.total_cached_tokens` on the Interactions API.
+
+**Pros**
+
+- No write surcharge and no storage fee for implicit caching, so there is no downside to leaving it on.
+- Largest documented discount (95% on Gemini 4).
+- Zero-data-retention friendly.
+
+**Cons**
+
+- No guarantees: retention is best effort, so you cannot design a cost model around a hit.
+- No custom TTL on Gemini 4. If you need a long-lived explicit cache, you stay on Gemini 3 or 2.5 and GenerateContent.
+- We did not extract per-model cached-input dollar prices; the pricing page was fetched but we only cite the discount percentages from the caching doc.
+
+**Benefits for your use case.** If you are on Gemini 4 you can stop managing `caches.create`, `caches.update` and TTL renewal. Google's migration checklist tells you to remove those calls and keep the shared prefix identical and early in the prompt.
+
+**Skip it if** you need a guaranteed hit or a fixed, long retention window.
+
+## Pricing and limits table
+
+All figures are per million tokens (MTok), copied from vendor pages on December 2, 2026. Sonnet and Opus rows are from Anthropic's prompt caching pricing table.
+
+| Model | Base input | 5m write | 1h write | Cache read | Output |
+| --- | --- | --- | --- | --- | --- |
+| Claude Fable 5.2 | $8 | $10 | $16 | $0.20 | $40 |
+| Claude Opus 5.5 | $4 | $5 | $8 | $0.20 | $20 |
+| Claude Opus 5 | $5 | $6.25 | $10 | $0.50 | $25 |
+| Claude Sonnet 5.5 | $2 | $2.50 | $4 | $0.10 | $10 |
+| Claude Sonnet 5 | $2 | $2.50 | $4 | $0.20 | $10 |
+| Claude Haiku 5.5 (prompts up to 100,000 tokens) | $0.10 | $0.125 | $0.20 | $0.01 | $0.50 |
+| Claude Haiku 5.5 (prompts over 100,000 tokens) | $0.50 | $0.625 | $1 | $0.05 | $2.50 |
+| Claude Haiku 4.5 | $1 | $1.25 | $2 | $0.10 | $5 |
+| GPT-6.2 Sol (OpenAI, 30m / 12h write) | $2 | $2.50 (30m) | $5 (12h) | $0.10 | $10 |
+| GPT-6.1 Terra (OpenAI, 30m / 12h write) | $1 | $1.25 (30m) | $2.50 (12h) | $0.05 | $5 |
+| GPT-5.6 Sol (OpenAI, 30m / 12h write) | $4 | $5 (30m) | $10 (12h) | $0.40 | $20 |
+| GPT-5.6 Terra (OpenAI, 30m / 12h write) | $2 | $2.50 (30m) | $5 (12h) | $0.20 | $12 |
+| GPT-5.6 Luna (OpenAI, 30m / 12h write) | $0.20 | $0.25 (30m) | $0.50 (12h) | $0.02 | $1.20 |
+
+Notes on the OpenAI rows: they come from the Standard, short-context table on OpenAI's pricing page, read December 2, 2026. For the OpenAI rows, the "5m write" and "1h write" columns hold the 30-minute and 12-hour write prices. The same page lists a separate long-context price (for example $8.00 input and $0.80 cached for GPT-5.6 Sol) and different Batch, Flex and Priority rates, which we do not reproduce. GPT-5.5 and GPT-5.4 are listed with cached input only (GPT-5.5 at $5.00 input and $0.50 cached) and no write price.
+
+| Provider | Cache lifetime options | Write premium | Storage fee | Min tokens |
+| --- | --- | --- | --- | --- |
+| Claude API | 5 minutes, 1 hour | 1.25x or 2x | None stated | 512 to 4,096 |
+| Claude Code | 5 minutes or 1 hour, chosen per request bucket | Same as API | None stated | Same as model |
+| OpenAI GPT-5.6+ | 30 minutes, 12 hours | 1.25x or 2.5x | None stated | 1,024 |
+| Bedrock (Claude) | 5 minutes, 1 hour | Model-specific | None stated | 512 to 4,096 |
+| Bedrock (GPT-5.6+) | 30 minutes | 1.25x | None stated | 1,024 |
+| Bedrock (GPT-5.5 and earlier) | Implicit | None | None stated | 1,024 |
+| Gemini 4 (implicit) | Best effort, up to 24 hours | None | None | 4,096 |
+
+For Bedrock, see the [Amazon Bedrock pricing page](https://aws.amazon.com/bedrock/pricing/) for the cache-write and cache-read dollar rates by model, and check them yourself because the caching doc only says the rates are model-specific.
+
+## Feature matrix
+
+| Feature | Claude API | Claude Code | OpenAI | Bedrock | Gemini |
+| --- | --- | --- | --- | --- | --- |
+| Caching on by default | No | Yes | Yes | Partial (implicit on Nova and OpenAI, explicit on Claude) | Yes (2.5 and newer) |
+| Explicit breakpoints | Yes | Not user-facing | Yes (GPT-5.6+) | Yes | Gemini 3 and 2.5 only |
+| Automatic breakpoint | Yes (top-level field) | Yes | Yes (implicit mode) | Yes on listed Claude models (see warning above) | Yes |
+| 1-hour or longer TTL | Yes (1h) | Yes (1h) | Yes (12h) | Yes (1h, Claude) | Up to 24h best effort |
+| Cache write surcharge | Yes | Yes | Yes (GPT-5.6+) | Model-specific | No |
+| Guaranteed retention | No | No | No (minimum lifetimes) | No | No |
+| Usage fields for hits | Yes | Yes (`/usage`) | Yes | Yes | Yes |
+| Cache reads exempt from rate limits | Not stated | Not stated | Not stated | Yes (input TPM) | Not stated |
+| Zero data retention friendly | Check docs | Check docs | Yes (`in_memory` default under ZDR) | Check docs | Yes |
+
+"Not stated" means we did not find the point in the pages we read, not that it is false.
+
+## Head-to-head: Claude API vs OpenAI
+
+**Pick Claude** when you want maximum control and the highest read discounts. Four explicit breakpoints, 5-minute or 1-hour TTL, and 0.05x or 0.025x reads on the newest models make it the best fit for large, stable prefixes. The price is opting in and reasoning about write cost.
+
+**Pick OpenAI** when you want savings without changing code. Caching is already on, and explicit mode is there if implicit writes start costing you. The 12-hour tier is unusual among these providers and fits agents that sit idle for hours. The catch since GPT-5.6: writes cost 1.25x or 2.5x, so you have to monitor `cache_write_tokens`.
+
+Net: both now charge a write premium and give a roughly 90% read discount on common models. Claude's 1-hour write is 2x and OpenAI's 12-hour write is 2.5x, but the lifetimes differ (1 hour versus 12 hours), so compare them by the idle gaps in your traffic, not by the multiplier alone.
+
+## Head-to-head: Claude API vs Amazon Bedrock
+
+**Pick the direct Claude API** for the newest features first and the simplest documentation. Automatic caching via a top-level field is documented on the Claude API for every platform except `bedrock-runtime`.
+
+**Pick Bedrock** for AWS governance, one invoice and the per-model table of minimums and TTLs. Expect to read the model card per model, and note that caches are per server, so cross-region routing can push up cache writes.
+
+## Head-to-head: Gemini 4 implicit vs explicit caching elsewhere
+
+Gemini 4 asks nothing of you: no breakpoints, no write fee, a 95% discount. Claude, OpenAI and Bedrock ask you to place breakpoints and pay a write premium, and in return you get stronger signals about what will be reused and, on Claude and OpenAI, longer guaranteed minimum lifetimes. If your traffic is bursty and unpredictable, Gemini's best-effort model costs you nothing to try. If you need predictable economics for a known workload, explicit breakpoints are easier to model.
+
+## Worked cost example
+
+Take a 50,000-token stable prefix (tools, system prompt and reference docs) reused across 10 requests within a few minutes on Claude Sonnet 5.5, using the prices in the table above. These figures are our arithmetic, not vendor-published numbers.
+
+| Scenario | Calculation | Prefix cost |
+| --- | --- | --- |
+| No caching | 10 x 50,000 tokens x $2 / MTok | $1.00 |
+| 5-minute cache | 1 write: 50,000 x $2.50 / MTok = $0.125. 9 reads: 450,000 x $0.10 / MTok = $0.045 | $0.17 |
+| 1-hour cache | 1 write: 50,000 x $4 / MTok = $0.20. 9 reads: $0.045 | $0.245 |
+
+The 5-minute cache is about 83% cheaper on the prefix in this scenario, and the 1-hour cache about 76% cheaper. The 1-hour option only wins when the gap between requests exceeds five minutes and would otherwise cause repeated writes. Output tokens and the uncached tail of each request are extra and unchanged.
+
+## Skills and MCP servers that work with these tools
+
+These are real agentskills.codes catalog entries, each confirmed to return HTTP 200 on December 2, 2026. We did not install or run them for this post; the one-liners come from their catalog descriptions.
+
+- [prompt-caching](https://agentskills.codes/skills/prompt-caching): caching strategies for LLM prompts including Anthropic prompt caching, response caching and cache-augmented generation.
+- [continue-enable-defaults](https://agentskills.codes/skills/continue-enable-defaults): about Continue's opt-in prompt caching config, which is off by default.
+- [context-compression](https://agentskills.codes/skills/context-compression): for when you need to compress conversation history, which is the other half of keeping long sessions affordable.
+- [token-budget](https://agentskills.codes/skills/token-budget): manages token budget estimation and tracking to prevent context overflow.
+- [context-degradation](https://agentskills.codes/skills/context-degradation): helps diagnose lost-in-the-middle and related context problems when a bigger cached prefix starts hurting quality.
+- [claude-md-improver](https://agentskills.codes/skills/claude-md-improver): audits `CLAUDE.md` files so the always-cached project-context layer stays lean.
+- [claude-md-enhancer](https://agentskills.codes/skills/claude-md-enhancer): analyzes, generates and enhances `CLAUDE.md` for different project types.
+- [bedrock](https://agentskills.codes/skills/bedrock): AWS Bedrock foundation model guidance for invoking models from your own app.
+- [openai-docs](https://agentskills.codes/skills/openai-docs): points an agent at up-to-date official OpenAI docs, useful because caching rules above changed in 2026.
+- [mcp-builder](https://agentskills.codes/skills/mcp-builder): a guide for building MCP servers, relevant if you keep tool definitions stable on purpose.
+
+More reading on this site: [AGENTS.md vs CLAUDE.md vs SKILL.md vs Cursor rules](https://agentskills.codes/blog/agents-md-vs-claude-md-vs-skill-md-vs-cursor-rules) for what each instruction file loads and when, [Claude Code subagents vs agent teams](https://agentskills.codes/blog/claude-code-subagents-vs-agent-teams) (subagents warm their own cache), and [best MCP servers for developers](https://agentskills.codes/blog/best-mcp-servers-for-developers-2026) if you want to audit which servers are worth the tool definitions they add.
+
+## Best for X: decision table
+
+| You are... | Choose | Why |
+| --- | --- | --- |
+| A Claude Code user | Leave defaults on, stay on one model per task | The harness already caches; model and tool churn is what hurts |
+| Building a Claude agent | Claude API, explicit breakpoints after tools and system | Four breakpoints, 1-hour TTL, highest read discounts |
+| Adding caching with no code changes | OpenAI or Gemini 4 | Implicit by default |
+| An always-on agent idle for hours | OpenAI 12-hour tier or Claude 1-hour tier | Longest documented lifetimes |
+| On AWS with compliance constraints | Bedrock | Per-model table, input TPM relief on cache reads |
+| Running bursty, unpredictable traffic | Gemini 4 implicit | No write fee, no storage fee |
+| Running short prompts (under 512 tokens) | None of them | Below every documented minimum |
+
+## Common mistakes
+
+1. **Putting a timestamp or user name at the top of the prompt.** It changes the prefix on every request. The Claude Code team lists a detailed timestamp in the static system prompt as one way they broke their own cache.
+2. **Putting `cache_control` on the changing block.** Anthropic's docs show that the lookback finds entries earlier requests wrote; a breakpoint on a block that differs each time never reads a hit. Mark the last block that stays the same.
+3. **Switching models mid-conversation.** Each model has its own cache. The Claude Code team's own example: at 100k tokens into an Opus conversation, switching to Haiku for an easy question is more expensive than letting Opus answer, because Haiku's cache must be rebuilt. Use a subagent for hand-offs instead.
+4. **Adding or removing tools mid-session.** Tools sit at the top of the prefix. Defer tool loading instead.
+5. **Not reading the usage fields.** A prompt under the minimum caches nothing and raises no error. Check `cache_read_input_tokens`, `cached_tokens`, `cacheReadInputTokens` or `total_cached_tokens`.
+6. **Assuming implicit means free.** On OpenAI GPT-5.6 and later, implicit mode can create 1.25x writes. Use explicit mode for changing tails.
+7. **Routing through a gateway that strips markers.** In Claude Code, a gateway that removes `cache_control` while returning success makes the whole history bill as uncached input.
+8. **Sending one-off requests with a 1-hour TTL.** You pay the higher write rate and never use the longer window.
+
+## Setup checklist
+
+- [ ] Confirm the model's minimum cacheable prefix (512 to 4,096 on Claude, 1,024 on GPT-5.6+, 4,096 on the Gemini models in the docs table).
+- [ ] Order the prompt: tools, system, reference docs, then conversation, with anything volatile last.
+- [ ] Pick a TTL by your idle gaps (5 minutes versus 1 hour on Claude; 30 minutes versus 12 hours on OpenAI).
+- [ ] On Claude, start with a top-level `cache_control`, then add explicit breakpoints where parts change at different rates.
+- [ ] On OpenAI GPT-5.6+, decide between implicit and explicit mode and track `cache_write_tokens`.
+- [ ] On Bedrock, check the supported-models table and use `cachePoint` (Converse) or `cache_control` (InvokeModel).
+- [ ] Log cache read and write tokens per request and alert when the hit rate drops.
+- [ ] In Claude Code, run `/usage` after changing tools, MCP servers, plugins or models.
+
+## How we evaluated
+
+**What we did.** On December 2, 2026 we fetched and read the official pages listed under Sources: Anthropic's prompt caching reference, Claude Code's prompt caching and cost docs, OpenAI's prompt caching guide, GPT-5.6 launch post and changelog, Amazon Bedrock's prompt caching page, and Google's Gemini caching doc. We copied prices, minimums, TTLs and multipliers from those pages and checked X and YouTube embeds through the syndication and oEmbed endpoints. Every URL used was checked for HTTP status.
+
+**What we did not do.** We did not run the API calls, enable caching in Claude Code, call Bedrock or Gemini, or install any catalog skill. The dollar figures in the worked example and the "implied" OpenAI rates are our arithmetic from published multipliers. We did not read Bedrock's numeric rate card or Gemini's per-model cached-input prices, so those are left out.
+
+**Known gaps and contradictions.** Anthropic's and Amazon's pages differ on whether Bedrock supports automatic top-level `cache_control` (flagged above). OpenAI's guide says reads are 0.1x on most models and 0.05x on four named GPT-6.x models; we did not verify per-model dollar prices on the live pricing page. All "up to 90%" style savings language is vendor-reported. We found no neutral third-party benchmark of cache hit rates across providers.
+
+## FAQ
+
+### What is prompt caching?
+It is a provider feature that stores the processed state of a repeated prompt prefix so later requests that start with the same tokens skip reprocessing it. You pay a discounted rate (and wait less) for the cached portion. The match is exact: change one token early in the prompt and everything after it is recomputed.
+
+### Is prompt caching on by default?
+It depends. OpenAI and Gemini enable it by default for supported models. On the Claude API you opt in with `cache_control`. Claude Code turns it on for you. On Bedrock, Claude models are explicit-only, while Nova and OpenAI models support implicit caching.
+
+### How long does a cache last?
+Claude: 5 minutes by default (refreshed on every hit) or 1 hour. OpenAI GPT-5.6 and later: a 30-minute minimum by default, or 12 hours. Bedrock: 5 minutes on many models, 1 hour on Claude, 30 minutes on the GPT-5.6 family. Gemini implicit caching: best effort, up to 24 hours. None of these are guaranteed retention windows.
+
+### How much does it cost to write to the cache?
+Claude charges 1.25x base input for a 5-minute write and 2x for a 1-hour write. OpenAI GPT-5.6 and later charge 1.25x (30 minutes) or 2.5x (12 hours). Gemini implicit caching has no write fee. On Bedrock the write rate is model-specific, and 1.25x for the GPT-5.6 family.
+
+### How much do cache reads save?
+Claude reads are 0.1x base input on most models (0.05x on Opus 5.5 and Sonnet 5.5; 0.025x on Fable 5.2 and Mythos 5.2). OpenAI reads are 0.1x on most models, 0.05x on some newer ones. Gemini documents a 95% discount on Gemini 4 and 90% on Gemini 3.x models. Those are vendor-published rates.
+
+### What is the minimum prompt length for caching?
+Claude: 512, 1,024, 2,048 or 4,096 tokens depending on the model. OpenAI GPT-5.6 and later: 1,024. Bedrock: 512 to 4,096 per checkpoint depending on the model. Gemini models in the docs table: 4,096. Shorter prompts are processed without caching and without an error.
+
+### How do I know if my request hit the cache?
+Read the usage fields: `cache_creation_input_tokens` and `cache_read_input_tokens` on Claude, `cached_tokens` and `cache_write_tokens` on OpenAI, `cacheReadInputTokens` and `cacheWriteInputTokens` on Bedrock Converse, `total_cached_tokens` on Gemini's Interactions API. In Claude Code, `/usage` shows a `Prompt cache (main)` line.
+
+### Does Claude Code use prompt caching automatically?
+Yes. It orders each request so stable content comes first (system prompt and tools, then `CLAUDE.md` and memory, then the conversation) and handles breakpoints itself. You can disable it with `DISABLE_PROMPT_CACHING=1`, which Anthropic recommends only for debugging.
+
+### Does editing CLAUDE.md break the cache?
+Not mid-session. Claude Code reads `CLAUDE.md` at session start and holds it in memory, so edits do not change the cached prefix until you run `/clear` or `/compact` or restart. A large `CLAUDE.md` still adds tokens to every session start, which is why Anthropic suggests moving specialized instructions into skills.
+
+### Do skills break the prompt cache?
+Not by default. Per the Claude Code docs, skills and commands inject their instructions as user messages at the point of invocation, so earlier content is unchanged. The exception is a skill whose `model` value differs from your session model: that turn is a model switch with no cache hits.
+
+### Do MCP servers hurt cache hits?
+They can. Tool definitions sit in the system-prompt layer, so adding or removing one changes the prefix. Claude Code defers MCP tool definitions by default on supported models, which keeps the tool list stable for the whole conversation. When tools load upfront (tool search off or unavailable), connecting a server or removing a tool on purpose invalidates the cache.
+
+### Is OpenAI prompt caching free now?
+No, not entirely. For GPT-5.6 and later, cache writes cost 1.25x (30 minutes) or 2.5x (12 hours) the uncached input rate, while reads keep a discount. On GPT-5.5 and earlier, Bedrock's docs describe no cache-write fee for OpenAI models. Use explicit mode to avoid writing content you will not reuse.
+
+### Does Bedrock support the same caching as the Anthropic API?
+Mostly, but not identically. Bedrock supports explicit checkpoints for Claude with 5-minute and 1-hour TTLs and up to four per request. Anthropic's and Amazon's docs disagree about top-level automatic caching on Bedrock, so test your endpoint. Caches are server-local, so cross-region routing can cause extra writes.
+
+### Which provider has the cheapest cached input?
+On published discounts, Claude Fable 5.2 and Mythos 5.2 (0.025x), Opus 5.5 and Sonnet 5.5 (0.05x), a few newer OpenAI models (0.05x) and Gemini 4 (95% off) are the deepest. The cheapest total cost still depends on base input price, write premium, how often you hit and your idle gaps, so model your own traffic rather than comparing multipliers alone.
+
+## Sources
+
+All checked December 2, 2026 unless noted.
+
+- [Anthropic: Prompt caching (Claude API docs)](https://platform.claude.com/docs/en/build-with-claude/prompt-caching)
+- [Claude Code docs: How Claude Code uses prompt caching](https://code.claude.com/docs/en/prompt-caching)
+- [Claude Code docs: Manage costs effectively](https://code.claude.com/docs/en/costs)
+- [Claude Code team: Lessons from building Claude Code, Prompt caching is everything (Thariq Shihipar, page dated Apr 30, 2026)](https://claude.dev/blog/lessons-from-building-claude-code-prompt-caching-is-everything/)
+- [Anthropic: Prompt caching article (claude.com)](https://claude.com/resources/articles/prompt-caching)
+- [OpenAI: Prompt caching guide](https://developers.openai.com/api/docs/guides/prompt-caching)
+- [OpenAI: API pricing (Standard table, read Dec 2, 2026)](https://developers.openai.com/api/docs/pricing)
+- [OpenAI: GPT-5.6 launch post (July 9, 2026)](https://openai.com/index/gpt-5-6/)
+- [OpenAI developer changelog (Oct 20, 2026 entry on 12-hour caching)](https://developers.openai.com/api/docs/changelog)
+- [Amazon Bedrock: Prompt caching for faster model inference](https://docs.aws.amazon.com/bedrock/latest/userguide/prompt-caching.html)
+- [Amazon Bedrock pricing](https://aws.amazon.com/bedrock/pricing/)
+- [Google Gemini API: Context caching](https://ai.google.dev/gemini-api/docs/caching)
+- [Google Gemini API: Pricing](https://ai.google.dev/gemini-api/docs/pricing)
+- [X: Thariq (@trq212), Feb 19, 2026](https://x.com/trq212/status/2024574133011673516)
+- [X: Lance Martin (@RLanceMartin), Feb 19, 2026](https://x.com/RLanceMartin/status/2024573404888911886)
+- [X: OpenAI Developers (@OpenAIDevs), Oct 20, 2026](https://x.com/OpenAIDevs/status/2112603916076781778)
+- [YouTube: Prompt Caching Explained: Why Repeated Tokens Cost 90% Less (ThatNotesGuy)](https://www.youtube.com/watch?v=p6IQ1S1g60Q)
