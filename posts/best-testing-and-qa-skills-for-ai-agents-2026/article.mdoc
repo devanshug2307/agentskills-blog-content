@@ -1,0 +1,632 @@
+A coding agent will happily write code and tell you it works. A testing skill is what makes it prove that claim: a SKILL.md folder that tells Claude Code, Codex, Cursor or another agent how to write a failing test first, drive a real browser, structure pytest fixtures, or file a bug report you can act on. The agentskills.codes catalog indexes 11,524 skills as of December 3, 2026. A plain search for "test" returns 1,252 of them, "qa" returns 105, "tdd" 100, "e2e" 79, "playwright" 75 and "unit test" 64 (the terms overlap, so those counts are not additive). Most are thin, many are duplicates, and the install counts are small.
+
+We read the catalog page for 20 candidates and the upstream GitHub source for 14, kept ten, and ranked them on four things: how concrete the procedure is, how recently the source changed, how portable it is across agents, and what it needs beyond the SKILL.md file. **Test-Driven Development** from Superpowers is the best overall pick because it works with any language and any agent. **Playwright Pro** is the most complete end-to-end toolkit. **Webapp Testing** from Anthropic is the best small, bounded browser skill. **Python Testing Patterns** and **Vitest** cover unit tests for their ecosystems, and **Test and Break** is the only pick built for exploratory bug hunting against a deployed app.
+
+{% youtube id="_AifxZGxwuk" title="Playwright v1.56: From MCP to Playwright Agents" /%}
+
+*The official Playwright channel's walkthrough of the v1.56 release, which added the planner, generator and healer test agents covered below. We did not check the video claim by claim; the Playwright docs linked in the sources are the authority.*
+
+## Short answer: which testing skill to install first
+
+- **Best overall:** [Test-Driven Development](https://agentskills.codes/skills/test-driven-development). One rule ("no production code without a failing test first"), a Red-Green-Refactor loop, and a rationalizations table that blocks the excuses an agent produces when it wants to skip the test.
+- **Best end-to-end toolkit:** [Playwright Pro](https://agentskills.codes/skills/playwright-pro). Nine commands, three agents, 55 test templates and ten golden rules. Heavy, and the slash commands only exist as a Claude Code plugin.
+- **Best small browser skill from a vendor:** [Webapp Testing](https://agentskills.codes/skills/webapp-testing) from Anthropic. A decision tree, a server-lifecycle helper and a reconnaissance-then-action pattern in a single short file.
+- **Best for writing and running browser scripts on demand:** [Playwright Browser Automation](https://agentskills.codes/skills/playwright-browser-automation). Version 5.0.0 of the skill, with dev-server detection and current locator guidance.
+- **Best for Python unit tests:** [Python Testing Patterns](https://agentskills.codes/skills/python-testing-patterns), with [Pytest](https://agentskills.codes/skills/pytest) as the tighter, fixture-focused alternative.
+- **Best for Vite and JavaScript unit tests:** [Vitest](https://agentskills.codes/skills/vitest), generated from the Vitest docs against a specific version.
+- **Best for QA process and reporting:** [QA Expert](https://agentskills.codes/skills/qa-expert). Test-case templates, a metrics script, P0 to P4 severity and an OWASP checklist.
+- **Best for exploratory bug hunts:** [Test and Break](https://agentskills.codes/skills/test-and-break). Opens a deployed app, tries edge cases and writes a structured bug report.
+- **Best open source:** nine of the ten carry an MIT, Apache-2.0 or comparable license in their source repo. The exception is Test and Break, whose repo declares no license. Details are in the master table.
+- **Best free option:** all ten cost $0. The only cost is the model usage on your own plan.
+- **Biggest trap:** the catalog's hosted zip contains only `SKILL.md`. For nine of the ten, the upstream folder holds more (helper scripts, reference files, templates), and for Playwright Browser Automation and Webapp Testing the missing files are the ones the instructions tell the agent to run. See the install section before you rely on a zip.
+
+## Start with what your agent already ships
+
+Before you install a testing skill, know what the test tooling itself already gives your agent. Playwright is the clearest example. Its docs page on Test Agents (read December 3, 2026) says Playwright comes with three agents out of the box: a planner that explores the app and produces a Markdown test plan, a generator that turns the plan into Playwright test files, and a healer that runs the suite and repairs failing tests. You add them to a project with one command per client:
+
+```bash
+npx playwright init-agents --loop=claude
+npx playwright init-agents --loop=codex
+npx playwright init-agents --loop=opencode
+npx playwright init-agents --loop=vscode
+```
+
+The docs say the generated definitions should be regenerated whenever Playwright is updated, and that the VS Code route needs VS Code v1.105 (released October 9, 2025). The planner takes an optional seed test that sets up fixtures and global setup, and it writes its plan to a `specs/` file such as `specs/basic-operations.md`.
+
+{% x id="1975223910573785425" /%}
+
+The Playwright account announced the agents on October 6, 2025 with the v1.56 release. The team has since pushed a second route aimed at agents: a command-line tool rather than an MCP server.
+
+{% x id="2014874438005817564" /%}
+
+{% x id="2019849803988103418" /%}
+
+The Playwright account posted a CLI-versus-MCP comparison on February 6, 2026, and later described the CLI's agent features:
+
+{% x id="2048885765606953259" /%}
+
+The latest post we found from the same account, dated September 19, 2026, says the MCP and CLI routes now share a set of features (it lists WebMCP page tools, a find command, leaner snapshots and a record-by-hand-then-get-code flow):
+
+{% x id="2101099626401067367" /%}
+
+These are vendor posts about Playwright, not about any catalog skill, and we did not install or benchmark the agents. They matter for one reason: three of the ten skills below (Playwright Pro, Playwright Browser Automation and E2E Testing Patterns) overlap with what Playwright now ships. Run `init-agents` first if you only need Playwright, and add a skill when you want a procedure the built-ins do not give you, such as locator rules, a migration path from Cypress, or a team standard.
+
+{% figure src="https://opengraph.githubassets.com/1/anthropics/skills" alt="GitHub social card for the anthropics/skills repository" caption="GitHub's social card for the anthropics/skills repository, which holds Webapp Testing. Source: GitHub" /%}
+
+## Master comparison table
+
+Installs and views come from the agentskills.codes API on December 3, 2026. Last commit is the most recent commit touching the skill's folder upstream, read with the GitHub API the same day. All ten skills are free to install. Stars belong to the whole upstream repository, not to the skill.
+
+| Skill | Source repo (stars) | Catalog installs | Price | Open source | License | Last commit | Key limit | Standout |
+| :-- | :-- | --: | :-- | :-- | :-- | :-- | :-- | :-- |
+| {% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-testing-and-qa-skills-for-ai-agents-2026/logos/test-driven-development.png" name="Test-Driven Development" size=24 /%} Test-Driven Development | obra/superpowers (332,137) | 12 | Free | Yes | MIT | Sep 19, 2026 | Strict: tells the agent to delete code written before a test | Rationalizations table and red flags |
+| {% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-testing-and-qa-skills-for-ai-agents-2026/logos/playwright-pro.png" name="Playwright Pro" size=24 /%} Playwright Pro | alirezarezvani/claude-skills (30,873) | 8 | Free | Yes | MIT | Nov 3, 2026 | 100 upstream files, zip has 1; commands need the Claude Code plugin | 55 templates, 9 commands, 3 agents |
+| {% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-testing-and-qa-skills-for-ai-agents-2026/logos/webapp-testing.png" name="Webapp Testing" size=24 /%} Webapp Testing | anthropics/skills (203,979) | 353 | Free | Yes | Apache-2.0 (folder LICENSE.txt) | Apr 20, 2026 | Python Playwright only; helper script not in zip | Server lifecycle helper, decision tree |
+| {% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-testing-and-qa-skills-for-ai-agents-2026/logos/playwright-browser-automation.png" name="Playwright Browser Automation" size=24 /%} Playwright Browser Automation | lackeyjb/playwright-skill (3,338) | 29 | Free | Yes | MIT | Aug 14, 2026 | Needs Node 20+ and a setup step; executor not in zip | Auto-detects dev servers |
+| {% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-testing-and-qa-skills-for-ai-agents-2026/logos/python-testing-patterns.png" name="Python Testing Patterns" size=24 /%} Python Testing Patterns | wshobson/agents (43,185) | 77 | Free | Yes | MIT | Oct 30, 2026 | Detail lives in 2 reference files outside the zip | AAA structure, mocking, markers |
+| {% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-testing-and-qa-skills-for-ai-agents-2026/logos/vitest.png" name="Vitest" size=24 /%} Vitest | antfu/skills (6,114) | 41 | Free | Yes | MIT | Oct 23, 2026 | Generated against Vitest 5.1.0-beta.1; 19 references outside the zip | Version-pinned API index |
+| {% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-testing-and-qa-skills-for-ai-agents-2026/logos/e2e-testing-patterns.png" name="E2E Testing Patterns" size=24 /%} E2E Testing Patterns | wshobson/agents (43,185) | 8 | Free | Yes | MIT | Oct 15, 2026 | Detail lives in one reference file outside the zip | What to test end to end, and what not to |
+| {% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-testing-and-qa-skills-for-ai-agents-2026/logos/qa-expert.png" name="QA Expert" size=24 /%} QA Expert | daymade/claude-code-skills (1,560) | 14 | Free | Yes | MIT | Nov 14, 2026 | Needs `uv` and 14 upstream files not in the zip | QA project scaffold and metrics script |
+| {% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-testing-and-qa-skills-for-ai-agents-2026/logos/pytest.png" name="Pytest" size=24 /%} Pytest | prowler-cloud/prowler (15,385) | 8 | Free | Yes | Apache-2.0 | Nov 4, 2026 | Partly Prowler-specific | Compact fixtures, mocks, parametrize |
+| {% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-testing-and-qa-skills-for-ai-agents-2026/logos/test-and-break.png" name="Test and Break" size=24 /%} Test and Break | rohunj/claude-build-workflow (229) | 1 | Free | Source public, no license declared | None declared | Jan 18, 2026 | Needs the agent-browser CLI; tied to a PRD and Ralph workflow | Edge-case checklist and bug-report format |
+
+## 1. Test-Driven Development (Superpowers)
+
+{% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-testing-and-qa-skills-for-ai-agents-2026/logos/test-driven-development.png" name="Test-Driven Development" size=40 /%}
+
+[Test-Driven Development](https://agentskills.codes/skills/test-driven-development) is the TDD skill from obra's Superpowers library. It is language-agnostic: the SKILL.md never names a test runner. What it does is change the order of work. The core instruction is a single block of text, "NO PRODUCTION CODE WITHOUT A FAILING TEST FIRST", followed by "Write code before the test? Delete it. Start over." The skill then walks the agent through RED (write one minimal failing test), a mandatory "watch it fail" step, GREEN (the smallest code that passes), a second "watch it pass" step, and REFACTOR.
+
+**Who it is for.** Anyone whose agent writes a feature, then writes tests that pass on the first run and prove nothing. The skill's own argument is that tests written after the code answer "what does this do?" while tests written first answer "what should this do?".
+
+**Key features.**
+- A "Common Rationalizations" table that pairs eleven excuses ("Too simple to test", "I'll test after", "Already manually tested", "TDD will slow me down") with a one-line rebuttal each.
+- A "Red Flags" list of thirteen phrases and behaviors that mean the agent should delete its code and start over.
+- A "Good Tests" table (minimal, clear, shows intent), a bug-fix worked example and an eight-item verification checklist.
+- A companion file, `writing-good-tests.md`, that the skill tells the agent to read whenever it writes or changes a test: assert on real behavior rather than mock behavior, keep test-only code out of production classes, and understand a dependency's side effects before mocking it.
+
+**Pros.**
+- Works with any language and any agent that reads SKILL.md.
+- The rationalizations table targets the actual failure mode of coding agents, which is talking themselves out of the test.
+- Bug fixes get the same treatment: "Never fix bugs without a test."
+- MIT licensed, from a repository with 332,137 GitHub stars as of December 3, 2026.
+
+**Cons.**
+- It is strict. The skill lists throwaway prototypes, generated code and configuration files as exceptions to raise with your human partner, so an unattended agent has no automatic way to skip it.
+- "Delete it" can waste a long session when an agent has already produced a large change.
+- It gives no runner commands, so you still need your own test setup.
+- The hosted zip contains only SKILL.md, so the `writing-good-tests.md` companion is missing unless you copy the upstream folder.
+
+**Benefits for your use case.** It is the cheapest way to get a behavior change out of an agent: one short skill file and no tooling. In a testing stack it pairs with the framework skills below, which supply the runner-specific patterns.
+
+**Pricing (as of December 3, 2026).** Free. MIT license. No paid tier. **Free tier:** the whole skill. **Limits:** none beyond the model usage on your plan.
+
+**Standout use case.** Fixing a reported bug: the skill makes the agent write a failing reproduction first, so the fix is proved and a regression test exists.
+
+**Skip it if** you are building a throwaway prototype or generating configuration, or your team does not want a rule that tells the agent to throw away work.
+
+The Superpowers README (checked December 3, 2026) lists this Claude Code marketplace install:
+
+```bash
+/plugin install superpowers@claude-plugins-official
+```
+
+{% figure src="https://opengraph.githubassets.com/1/obra/superpowers" alt="GitHub social card for the obra/superpowers repository" caption="GitHub's social card for the obra/superpowers repository, the home of the Test-Driven Development skill. Source: GitHub" /%}
+
+A third-party review of the Superpowers approach is below. It is from the Blueprint Bytes channel and covers TDD and git worktrees on agents; we did not check its publish date or fact-check it, and the skill's own SKILL.md is the authority.
+
+{% youtube id="kszFdj9_jV8" title="Claude Code Superpowers Review: Enforcing TDD and Git Worktrees on AI Agents" /%}
+
+## 2. Playwright Pro
+
+{% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-testing-and-qa-skills-for-ai-agents-2026/logos/playwright-pro.png" name="Playwright Pro" size=40 /%}
+
+[Playwright Pro](https://agentskills.codes/skills/playwright-pro) is a large end-to-end testing toolkit from alirezarezvani's claude-skills repository. Its description reads: "Use for any Playwright or end-to-end browser testing work: writing tests, fixing flaky ones, migrating from Cypress or Selenium, CI setup, TestRail or BrowserStack." The upstream folder is the biggest of the ten (100 files as of December 3, 2026), and the SKILL.md acts as a router into it.
+
+**Who it is for.** Teams adopting Playwright, or moving to it from Cypress or Selenium, that want conventions and templates the agent applies on every test.
+
+**Key features.**
+- Nine commands under a `/pw:` prefix when installed as a Claude Code plugin: `pw-init`, `generate`, `pw-review`, `fix`, `migrate`, `coverage`, `testrail`, `browserstack` and `report`.
+- Three specialized agents named in the README: test-architect, test-debugger and migration-planner.
+- 55 test templates covering auth, CRUD, checkout, search, forms, dashboards, settings, onboarding, notifications, API and accessibility.
+- Ten "golden rules": `getByRole()` over CSS or XPath, never `page.waitForTimeout()`, `expect(locator)` auto-retries while `expect(await locator.textContent())` does not, isolate every test, `baseURL` in config, retries of 2 in CI and 0 locally, traces on first retry, fixtures over globals, one behavior per test, and mock external services only.
+- A locator priority list: role, label, text, placeholder, test id, then CSS or XPath as a last resort.
+
+**Pros.**
+- The golden rules match current Playwright guidance and are specific enough to review a pull request against.
+- The generate, review, fix loop in the SKILL.md example is concrete: it shows the reviewer flagging a `page.locator('input[type=password]')` and a flaky `waitForTimeout(2000)` being replaced with a web-first assertion.
+- MIT licensed, actively maintained (last folder commit November 3, 2026).
+
+**Cons.**
+- Weight. Most of its value sits in files the catalog's hosted zip does not carry, and the slash commands only exist through the Claude Code plugin. The README says other clients, such as Codex CLI, get a copy of `CLAUDE.md` as `AGENTS.md` instead of the full plugin.
+- The TestRail and BrowserStack MCP servers are not auto-registered. The SKILL.md cites an upstream issue (#978): they failed to connect for every user because no `node_modules` was bundled, so `/pw:testrail` and `/pw:browserstack` fail with "tool not found" until you install and register them yourself.
+- Overlap with Playwright's own planner, generator and healer agents.
+
+**Benefits for your use case.** If you own a Playwright suite, this gives the agent a house style and a review checklist in one install, and the migration guides cover Cypress and Selenium mapping tables.
+
+**Pricing (as of December 3, 2026).** Free. MIT license. The optional TestRail and BrowserStack integrations need accounts with those vendors, and we did not check their pricing. **Free tier:** the whole skill. **Limits:** none from the skill.
+
+**Standout use case.** Reviewing an existing suite for anti-patterns, then fixing flaky tests with the rules as the rubric.
+
+**Skip it if** you only need a handful of browser checks, or you use Codex or Gemini CLI and cannot use the Claude Code plugin commands.
+
+The upstream README (checked December 3, 2026) gives this install command:
+
+```bash
+claude plugin install pw@claude-skills
+```
+
+## 3. Webapp Testing (Anthropic)
+
+{% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-testing-and-qa-skills-for-ai-agents-2026/logos/webapp-testing.png" name="Webapp Testing" size=40 /%}
+
+[Webapp Testing](https://agentskills.codes/skills/webapp-testing) comes from Anthropic's own anthropics/skills repository, and it is the most installed skill on this list at 353 catalog installs as of December 3, 2026 (the next highest of the ten is Python Testing Patterns at 77). The instruction is short: "To test local web applications, write native Python Playwright scripts."
+
+**Who it is for.** Developers who want their agent to open a local app, click through it, take screenshots and read console logs, without installing a full test framework.
+
+**Key features.**
+- A helper, `scripts/with_server.py`, that starts one or more servers, waits for the ports and then runs your script. The SKILL.md shows a single-server call (`--server "npm run dev" --port 5173`) and a two-server call for backend plus frontend.
+- A decision tree: static HTML gets read directly for selectors, a dynamic app with no server running goes through the helper, and a running server goes through reconnaissance-then-action.
+- A reconnaissance-then-action pattern: screenshot and inspect the rendered DOM, identify selectors, then act.
+- Three example scripts: element discovery, static HTML automation and console logging.
+- A hard rule for dynamic apps: wait for `networkidle` before inspecting the DOM.
+
+**Pros.**
+- A vendor-authored skill with a clear procedure and a small surface area.
+- It tells the agent to treat the bundled scripts as black boxes and run them with `--help` first, which keeps the context window small.
+- The folder carries an Apache License 2.0 file.
+
+**Cons.**
+- It is a browser-driving skill, not a test framework. It will not give you a maintained suite with assertions, reports or CI wiring.
+- Python Playwright only.
+- The last commit to the folder was April 20, 2026, older than most of the other picks.
+- The hosted zip has only SKILL.md, so `with_server.py` and the examples are missing. The skill tells the agent to run that script, so a zip-only install fails at the first step.
+
+**Benefits for your use case.** It is the smallest dependable way to give an agent eyes on a running app. For a verify-before-you-claim-done loop, it costs one file and a Playwright install.
+
+**Pricing (as of December 3, 2026).** Free. Apache-2.0 according to the LICENSE.txt in the skill folder (the repository itself reports no single license). **Free tier:** all of it. **Limits:** none from the skill.
+
+**Standout use case.** Starting a frontend and backend together, then checking a login flow and capturing a screenshot as evidence.
+
+**Skip it if** you want a regression suite that lives in your repo and runs in CI.
+
+{% figure src="https://opengraph.githubassets.com/1/lackeyjb/playwright-skill" alt="GitHub social card for the lackeyjb/playwright-skill repository" caption="GitHub's social card for the lackeyjb/playwright-skill repository, which holds the next pick. Source: GitHub" /%}
+
+## 4. Playwright Browser Automation
+
+{% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-testing-and-qa-skills-for-ai-agents-2026/logos/playwright-browser-automation.png" name="Playwright Browser Automation" size=40 /%}
+
+[Playwright Browser Automation](https://agentskills.codes/skills/playwright-browser-automation) is lackeyjb's playwright-skill, at version 5.0.0 according to its frontmatter. Where Webapp Testing is Python, this one is Node: the agent writes reusable scripts to a temp folder and runs them with `node "$SKILL_DIR/run.js"`.
+
+**Who it is for.** JavaScript and TypeScript developers who want their agent to write and run browser scripts against localhost, including responsive checks, login flows and link checks.
+
+**Key features.**
+- Dev-server detection: `detectDevServers()` finds running servers, and the skill tells the agent to use the single result automatically, ask when there are several and offer to start one when there are none.
+- A visible browser by default, headless on request, with environment variables for browser, channel, executable path, slow-motion delay, extra headers, script directory and artifact directory.
+- Current locator advice in priority order: `getByRole()`, `getByLabel()`, `getByText()`, then `getByTestId()`, with web-first assertions instead of `waitForSelector()`, fixed sleeps or `networkidle`.
+- A section on connecting to an existing Chrome session and an API reference for network interception, mocking, auth state, video and device emulation.
+
+**Pros.**
+- The 5.0.0 rewrite reads current: it explicitly steers the agent away from patterns Playwright discourages.
+- A tight workflow that ends with "Do not claim success without checking the resulting page."
+- MIT licensed, and the repository offers installation through the `skills` CLI as well as a Claude Code plugin wrapper.
+
+**Cons.**
+- It needs Node.js 20+, npm and a one-time `npm run setup` that downloads Playwright and Chromium.
+- The executor and helpers are in the upstream folder, not in the hosted zip.
+- It writes scripts, not a test suite. Persisting them needs `PW_SCRIPT_DIR` or an explicit request.
+- Last folder commit was August 14, 2026.
+
+**Benefits for your use case.** It is the better pick than Webapp Testing when your app and your tooling are JavaScript, and it handles the "which port is my dev server on" question itself.
+
+**Pricing (as of December 3, 2026).** Free. MIT license. **Free tier:** all of it. **Limits:** Chromium download on first setup.
+
+**Standout use case.** Responsive checks: the skill's common-tasks section covers viewport sweeps and login flows.
+
+**Skip it if** your stack is Python (use Webapp Testing) or you already run `playwright init-agents`.
+
+## 5. Python Testing Patterns
+
+{% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-testing-and-qa-skills-for-ai-agents-2026/logos/python-testing-patterns.png" name="Python Testing Patterns" size=40 /%}
+
+[Python Testing Patterns](https://agentskills.codes/skills/python-testing-patterns) lives in wshobson's agents repository under the python-development plugin. Its description is a "comprehensive guide to implementing robust testing strategies in Python using pytest, fixtures, mocking, parameterization, and test-driven development practices."
+
+**Who it is for.** Python teams whose agent writes tests that are structurally inconsistent: no Arrange-Act-Assert, shared state, real network calls, sleep-based timing.
+
+**Key features.**
+- Core concepts: test types, the AAA structure, coverage and test isolation.
+- A project layout with `conftest.py`, separate `test_unit/`, `test_integration/` and `test_e2e/` folders, and a naming pattern of `test_<unit>_<scenario>_<expected>`.
+- Worked examples for retry behavior using `Mock` side effects, time mocking with Freezegun, and `pytest -m slow` style markers.
+- A pointer to `references/details.md` and an advanced-patterns file for the long worked examples.
+
+**Pros.**
+- Broad: it covers unit, integration and async tests, mocking and database isolation in one skill.
+- The retry example shows how to assert a call count with `side_effect` lists, a pattern agents often get wrong.
+- MIT licensed, from a repository with 43,185 stars; last folder commit October 30, 2026.
+
+**Cons.**
+- Generic. Anything project-specific (your fixtures, your factories) is yours to add.
+- The two reference files that hold the long examples are not in the hosted zip.
+- Property-based testing is listed as a use case, but the main file defers it, along with async and database testing, to a reference file.
+
+**Benefits for your use case.** A good baseline for any Python service: one install changes the default test style across the repo.
+
+**Pricing (as of December 3, 2026).** Free. MIT license. **Free tier:** all of it. **Limits:** none.
+
+**Standout use case.** Adding tests to untested service code with mocks for external calls and markers for slow tests.
+
+**Skip it if** you want a compact fixtures-only reference (see Pytest below) or your project is not Python.
+
+## 6. Vitest (Anthony Fu)
+
+{% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-testing-and-qa-skills-for-ai-agents-2026/logos/vitest.png" name="Vitest" size=40 /%}
+
+[Vitest](https://agentskills.codes/skills/vitest) is part of antfu's skills collection. It is generated from the Vitest documentation, and its frontmatter pins a version: "version 2026.10.23", with a note that it is based on Vitest 5.1.0-beta.1 and generated on 2026-10-23. The source line says the skill was "Generated from https://github.com/vitest-dev/vitest, scripts located at https://github.com/antfu/skills".
+
+**Who it is for.** Vite, Vue, React and TypeScript projects that already use or want to adopt Vitest, and agents that keep reaching for Jest syntax.
+
+**Key features.**
+- An index of 19 reference pages in three groups. Core: config, CLI, test API, describe, expect and hooks. Features: mocking, snapshots, coverage, test context and fixtures, concurrency, filtering, tags, reporters and benchmarking. Advanced: `vi` utilities, environments, type testing and projects.
+- The framing that Vitest is Jest-compatible with native ESM, TypeScript and JSX support, V8 or Istanbul coverage, and a watch mode that reruns only affected tests.
+
+**Pros.**
+- The agent reads an index and opens only the reference page it needs, which keeps context small.
+- Version-pinned and dated, so you can judge how stale it is.
+- MIT licensed, folder commit October 23, 2026.
+
+**Cons.**
+- It is a documentation digest, not a procedure: no test-writing workflow, no rules about what to test.
+- Pinned to a beta (5.1.0-beta.1) at generation time, so check your installed Vitest version before trusting an API detail.
+- The 19 reference files are outside the hosted zip, so a zip install carries an index that points at files that are not there.
+
+**Benefits for your use case.** It fixes the common agent mistake of mixing Jest and Vitest APIs, and it covers newer features like test tags and `aroundEach` hooks that a model's training data may lack.
+
+**Pricing (as of December 3, 2026).** Free. MIT license. **Free tier:** all of it. **Limits:** none.
+
+**Standout use case.** Configuring coverage, mocking modules and filtering tests by tag in a Vite project.
+
+**Skip it if** you do not use Vitest. If you work in Vue, compare it with the dedicated Vue testing skill in the "also considered" list.
+
+{% figure src="https://vitest.dev/og.jpg" alt="Vitest social card from vitest.dev" caption="The Vitest project's social card. Source: Vitest" /%}
+
+## 7. E2E Testing Patterns
+
+{% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-testing-and-qa-skills-for-ai-agents-2026/logos/e2e-testing-patterns.png" name="E2E Testing Patterns" size=40 /%}
+
+[E2E Testing Patterns](https://agentskills.codes/skills/e2e-testing-patterns) is the second wshobson/agents entry, this one from the developer-essentials plugin. It is framework-neutral: its examples use both Playwright and Cypress.
+
+**Who it is for.** Teams deciding what belongs in the end-to-end layer, and agents that over-test through the browser.
+
+**Key features.**
+- A "what to test" and "what not to test" split: critical journeys, complex interactions and real API integration go in; unit-level logic, API contracts and edge cases (too slow) stay out.
+- A testing pyramid diagram and eight best practices, including `data-testid` selectors, independent tests, cleanup and page objects.
+- A pitfalls list (flaky tests, slow tests, over-testing, coupled tests, poor selectors, no cleanup) and a debugging section with `--headed`, `--debug`, trace viewer, `test.step` and `page.pause()`.
+
+**Pros.**
+- It argues for restraint, which is the useful correction for an agent that wants to cover everything with browser tests.
+- The debugging recipe uses real Playwright commands such as `npx playwright show-trace`.
+- MIT licensed; last folder commit October 15, 2026.
+
+**Cons.**
+- Short, with detail in `references/details.md`, which the hosted zip omits.
+- It mixes Cypress and Playwright snippets, and the Cypress selector example needs `@testing-library/cypress` (the SKILL.md notes this).
+- Only 8 catalog installs as of December 3, 2026.
+
+**Benefits for your use case.** It sets the test-layer policy before any browser tool runs. Pair it with Playwright Browser Automation or Webapp Testing for execution.
+
+**Pricing (as of December 3, 2026).** Free. MIT license. **Free tier:** all of it. **Limits:** none.
+
+**Standout use case.** Reviewing a suite that has grown slow and flaky and deciding what to move down the pyramid.
+
+**Skip it if** you already installed Playwright Pro, which covers the same ground with more rules and templates.
+
+## 8. QA Expert
+
+{% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-testing-and-qa-skills-for-ai-agents-2026/logos/qa-expert.png" name="QA Expert" size=40 /%}
+
+[QA Expert](https://agentskills.codes/skills/qa-expert) comes from daymade's claude-code-skills repository. It is the process-and-reporting entry on this list: "Standardizes software testing, bug tracking, and security auditing processes using proven industry methodologies", in the catalog's words.
+
+**Who it is for.** QA leads and solo developers who want a structured test project (cases, execution tracking, bug log, metrics) that an agent can run through, plus handoff documents for a third-party QA team.
+
+**Key features.**
+- A one-command scaffold, `uv run "<qa-expert-dir>/scripts/init_qa_project.py" "<project-name>" "<project-root>"`, which creates the `tests/` structure from templates. The skill warns that initialization overwrites its template files, so use a fresh destination.
+- A metrics script, `calculate_metrics.py`, that reads a tracking CSV and prints execution progress, pass rate, linked bug IDs and quality-gate status. The SKILL.md states plainly that it prints failing checks but still exits 0, "a report, not a release gate".
+- Test-case writing with AAA compliance, P0 to P4 bug severity, daily and weekly reports, and an OWASP Top 10 security testing section.
+- Sizing guidance for small (50 tests, 2 weeks), medium (200 tests, 4 weeks) and large (500+ tests, 8 to 10 weeks) projects.
+
+**Pros.**
+- Honest about its limits: the SKILL.md says coverage, OWASP mitigation and release acceptance need project evidence and that initialization "does not run tests or install a scheduler".
+- Includes a master prompt for autonomous execution with interruption recovery.
+- MIT licensed, with a folder commit on November 14, 2026 and an active repository.
+
+**Cons.**
+- Process-heavy. A one-person project will not need a CSV tracker and a Day 1 onboarding guide.
+- Needs `uv` and the scripts and 11 reference files that live upstream; the hosted zip carries none of them.
+- It manages a QA process around tests more than it writes or runs tests.
+
+**Benefits for your use case.** If you need an audit trail of what was tested and what failed, it gives the agent a structure to fill in rather than a free-form summary.
+
+**Pricing (as of December 3, 2026).** Free. MIT license. **Free tier:** all of it. **Limits:** none from the skill.
+
+**Standout use case.** A release candidate where someone needs a pass rate, a bug list by severity and a handoff pack.
+
+**Skip it if** you want code-level testing help. Use a framework skill instead.
+
+## 9. Pytest (Prowler)
+
+{% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-testing-and-qa-skills-for-ai-agents-2026/logos/pytest.png" name="Pytest" size=40 /%}
+
+[Pytest](https://agentskills.codes/skills/pytest) is the pytest skill from the Prowler cloud-security project's repository. It is a compact, fixture-first reference: basic test structure, fixtures with teardown, `conftest.py`, mocking with `patch` and `MagicMock`, `parametrize`, markers and async tests.
+
+**Who it is for.** Python developers who want tighter guidance than Python Testing Patterns, and contributors to Prowler itself.
+
+**Key features.**
+- Fixtures with `yield` teardown, a reminder to prefer the built-in `tmp_path` over hard-coded `/tmp` paths, and fixture scopes.
+- Mocking examples for success and failure paths with `patch` and `side_effect`.
+- A "Prowler Test Environment" table covering `pytest-xdist` (`-n auto`), `pytest-randomly` (random order, so tests must not depend on each other) and `pytest-env`.
+- A command cheat sheet using `uv run pytest` with `-x`, `-k`, `-m`, `--cov` and `-n auto`.
+
+**Pros.**
+- Short and consistent. Frontmatter lists allowed tools (Read, Edit, Write, Glob, Grep, Bash, WebFetch, WebSearch, Task), which makes the intended scope clear.
+- Apache-2.0 licensed. Last folder commit November 4, 2026.
+- The random-ordering note catches a real class of hidden test coupling.
+
+**Cons.**
+- Partly Prowler-specific: a Prowler environment table, `mcp_server/tests` paths and pointers to `prowler-test-api` and `prowler-test-sdk` skills that are not in this catalog entry.
+- The Prowler reference file is not in the hosted zip.
+- Only 8 catalog installs as of December 3, 2026.
+
+**Benefits for your use case.** Easy to read in full and easy to adapt: strip the Prowler section and you have a small pytest house style.
+
+**Pricing (as of December 3, 2026).** Free. Apache-2.0. **Free tier:** all of it. **Limits:** none.
+
+**Standout use case.** Refactoring tests that share state, using fixtures and random ordering to expose the coupling.
+
+**Skip it if** you already installed Python Testing Patterns and do not need a second pytest skill.
+
+## 10. Test and Break
+
+{% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-testing-and-qa-skills-for-ai-agents-2026/logos/test-and-break.png" name="Test and Break" size=40 /%}
+
+[Test and Break](https://agentskills.codes/skills/test-and-break) is the odd one out and the reason this list is more than a set of framework cheat sheets. It is an autonomous QA skill: "opens a deployed app, goes through user flows, tries to break things, and writes detailed bug reports", meant for use after deploying to staging. It comes from rohunj's claude-build-workflow repository and is built around the agent-browser CLI.
+
+**Who it is for.** Teams that ship fast with agents and want a second agent to poke at the deployed result.
+
+**Key features.**
+- A six-step job: read the PRD, open the deployed app in agent-browser, go through each major flow, try to break things, document bugs and output a structured report.
+- An edge-case checklist grouped as input (empty, 500+ characters, script injection strings, unicode and emoji, negative numbers, invalid dates), interaction (double-click, back button mid-operation, refresh mid-flow, two tabs), state (log out mid-operation, expired sessions, direct URL access) and visual or UX issues.
+- A four-level severity table (Critical, High, Medium, Low), a bug-report template with a "Positive Findings" section and an optional conversion of bugs into user stories for the Ralph loop.
+
+**Pros.**
+- The only skill here that tests like an adversarial user rather than a developer.
+- The report format is directly usable as tickets.
+- The edge-case list is useful on its own, even without the browser tooling.
+
+**Cons.**
+- It needs `agent-browser` installed globally and a deployed URL, and it reads `tasks/prd.md` and `tasks/architecture.md`, so it assumes the author's workflow.
+- The repository declares no license as of December 3, 2026, so reuse terms are unclear. Treat that as a reason to read it and copy ideas rather than redistribute.
+- One catalog install and a single upstream file; last commit January 18, 2026.
+- Injection strings in the checklist are test inputs, so run it against staging, never production data.
+
+**Benefits for your use case.** It finds the bugs that unit tests miss because nobody thought to type 500 characters into a name field.
+
+**Pricing (as of December 3, 2026).** Free to install. No license declared. **Free tier:** all of it. **Limits:** none from the skill; it needs agent-browser.
+
+**Standout use case.** A last pass on a staging build before release, producing a severity-ranked bug report.
+
+**Skip it if** you do not use agent-browser, you cannot test against a staging URL or your legal team needs a declared license.
+
+## Pricing and license table
+
+Every skill here is a text file in a public GitHub repository, so none has a price. What differs is the license and what you need around it. All data as of December 3, 2026, from the GitHub API and the skill files.
+
+| Skill | Price | License | What you also need | Paid add-ons mentioned in the skill |
+| :-- | :-- | :-- | :-- | :-- |
+| Test-Driven Development | $0 | MIT | A test runner of your choice | None |
+| Playwright Pro | $0 | MIT | Playwright; Claude Code for the `/pw:` commands | TestRail and BrowserStack (optional, not auto-registered, we did not check their pricing) |
+| Webapp Testing | $0 | Apache-2.0 (folder LICENSE.txt) | Python, Playwright | None |
+| Playwright Browser Automation | $0 | MIT | Node.js 20+, npm, Chromium download | None |
+| Python Testing Patterns | $0 | MIT | Python, pytest | None |
+| Vitest | $0 | MIT | A Vite or Vitest project | None |
+| E2E Testing Patterns | $0 | MIT | Playwright or Cypress | None |
+| QA Expert | $0 | MIT | `uv`, a project for the tests folder | None |
+| Pytest | $0 | Apache-2.0 | Python, pytest, `uv` for the commands shown | None |
+| Test and Break | $0 | None declared | `agent-browser` CLI, a staging URL | None |
+
+The real cost is model usage. A skill adds its text to the context when it triggers, so a long skill costs more tokens per run than a short one. Vitest and E2E Testing Patterns are built to load an index first and read details only when needed.
+
+## Feature matrix
+
+"Partial" means the skill touches the area but defers the detail to a file or to your own setup.
+
+| Skill | Test-first workflow | Unit test patterns | Browser and E2E | Bug reports | Bundled scripts or templates upstream | Works from the hosted zip alone |
+| :-- | :-- | :-- | :-- | :-- | :-- | :-- |
+| Test-Driven Development | Yes | Partial | No | No | No | Partial (companion file missing) |
+| Playwright Pro | No | No | Yes | Partial | Yes | No |
+| Webapp Testing | No | No | Yes | No | Yes | No |
+| Playwright Browser Automation | No | No | Yes | No | Yes | No |
+| Python Testing Patterns | Partial | Yes | No | No | No | Partial |
+| Vitest | No | Yes | No | No | No | No |
+| E2E Testing Patterns | No | No | Yes | No | No | Partial |
+| QA Expert | No | Partial | No | Yes | Yes | No |
+| Pytest | No | Yes | No | No | No | Partial |
+| Test and Break | No | No | Yes | Yes | No | Yes (but needs `agent-browser`) |
+
+## Head-to-head: the closest pairs
+
+### Webapp Testing vs Playwright Browser Automation: which to pick
+
+Both let an agent drive a browser against localhost. Pick **Webapp Testing** when your project is Python or you want the smallest dependable option: one helper script starts your servers and the agent writes Python Playwright. Pick **Playwright Browser Automation** when your stack is Node and you want dev-server detection and the current locator guidance. Webapp Testing has 353 catalog installs against 29, and a vendor behind it. Playwright Browser Automation was updated more recently on the Playwright side (version 5.0.0 of the skill, last folder commit August 14, 2026 against April 20, 2026). Neither builds a regression suite. If you need one, move to Playwright Pro or Playwright's own agents.
+
+### Python Testing Patterns vs Pytest: which to pick
+
+Both teach pytest. **Python Testing Patterns** is broader: test types, project layout, naming, retry testing, time mocking and markers, with long examples in reference files. **Pytest** is tighter and more opinionated about fixtures, `tmp_path`, `parametrize` and random ordering, but it carries a Prowler-specific section you should cut. Install one, not both: two overlapping style guides produce contradictory instructions. If your project has no tests yet, start with Python Testing Patterns. If you have a suite with shared-state failures, the Pytest skill's random-ordering note is the more useful fix.
+
+### Test and Break vs QA Expert: which to pick
+
+These two sit at opposite ends of QA. **Test and Break** is an adversarial exploratory pass on a deployed app, run by an agent with a browser. **QA Expert** is a process scaffold: templates, a tracking CSV, a metrics script and severity levels. Use Test and Break to find bugs and QA Expert to record, count and report them. The catch is that Test and Break has no declared license and a single upstream file, so you may prefer to copy its edge-case checklist into your own skill.
+
+## Skills and MCP servers that work with these tools
+
+The ten above are the shortlist. These other catalog entries (all returned HTTP 200 on December 3, 2026) fill gaps or came close:
+
+- [Playwright MCP](https://agentskills.codes/skills/playwright-mcp): a skill for driving the Playwright MCP server with navigation, interaction and validation tools. It lives inside a Snowflake dbt demo repository, so treat it as a worked example rather than a maintained product.
+- [QA Test Planner](https://agentskills.codes/skills/qa-test-planner): test plans, manual test cases, regression suites, bug reports and Figma design checks through the Figma MCP. It only triggers when called by name (`/qa-test-planner`). MIT, from the davila7 claude-code-templates repository, last folder commit January 25, 2026.
+- [Test Cases](https://agentskills.codes/skills/test-cases): turns a PRD into structured test cases with IDs such as TC-F and TC-ERR, traceability to requirements and a coverage check. The skill's frontmatter says MIT but the GitHub API reports the cexll/myclaude repository as AGPL-3.0, so check which applies before you reuse it. The summary step is written in Chinese.
+- [Vue Testing Best Practices](https://agentskills.codes/skills/vue-testing-best-practices): from the vuejs-ai organization, covering Vitest, Vue Test Utils, component testing and Playwright for E2E. MIT. Use it instead of the generic Vitest skill for Vue projects, or alongside it.
+- [Testing Python](https://agentskills.codes/skills/testing-python): focused, self-contained unit tests with async and parameterized cases, taken from the FastMCP repository's `python-tests` skill folder. We did not read it in depth.
+- [QA Tester](https://agentskills.codes/skills/qa-tester): a browser-automation QA agent with a "stop and report" protocol for critical errors. The source repository's last push was November 2025 and declares no license, so we left it out of the ten.
+
+For related reading, see our posts on the [best browser MCP servers and skills](https://agentskills.codes/blog/best-browser-mcp-servers-and-skills-2026), the [best Claude Code skills for developers](https://agentskills.codes/blog/best-claude-code-skills-for-developers-2026), the [best AI code review skills](https://agentskills.codes/blog/best-ai-code-review-skills-2026) and the [best Codex skills](https://agentskills.codes/blog/best-codex-skills-2026).
+
+## Install commands
+
+The catalog hosts a zip for each skill. Replace the folder with the skills directory your client reads (see the next section).
+
+| Skill | Catalog id | Command |
+| :-- | --: | :-- |
+| Test-Driven Development | 562 | `curl -L https://agentskills.codes/api/skills/download/562 -o skill.zip && unzip skill.zip -d ~/.claude/skills/test-driven-development` |
+| Playwright Pro | 2101 | `curl -L https://agentskills.codes/api/skills/download/2101 -o skill.zip && unzip skill.zip -d ~/.claude/skills/playwright-pro` |
+| Webapp Testing | 47 | `curl -L https://agentskills.codes/api/skills/download/47 -o skill.zip && unzip skill.zip -d ~/.claude/skills/webapp-testing` |
+| Playwright Browser Automation | 58 | `curl -L https://agentskills.codes/api/skills/download/58 -o skill.zip && unzip skill.zip -d ~/.claude/skills/playwright-browser-automation` |
+| Python Testing Patterns | 138 | `curl -L https://agentskills.codes/api/skills/download/138 -o skill.zip && unzip skill.zip -d ~/.claude/skills/python-testing-patterns` |
+| Vitest | 1479 | `curl -L https://agentskills.codes/api/skills/download/1479 -o skill.zip && unzip skill.zip -d ~/.claude/skills/vitest` |
+| E2E Testing Patterns | 139 | `curl -L https://agentskills.codes/api/skills/download/139 -o skill.zip && unzip skill.zip -d ~/.claude/skills/e2e-testing-patterns` |
+| QA Expert | 2817 | `curl -L https://agentskills.codes/api/skills/download/2817 -o skill.zip && unzip skill.zip -d ~/.claude/skills/qa-expert` |
+| Pytest | 2282 | `curl -L https://agentskills.codes/api/skills/download/2282 -o skill.zip && unzip skill.zip -d ~/.claude/skills/pytest` |
+| Test and Break | 6212 | `curl -L https://agentskills.codes/api/skills/download/6212 -o skill.zip && unzip skill.zip -d ~/.claude/skills/test-and-break` |
+
+We downloaded each of these zips on December 3, 2026 and listed the contents: every one holds a single file, `SKILL.md`. That is enough for Test-Driven Development's core rule, Test and Break and the process-only parts of the others. It is not enough for Webapp Testing (`scripts/with_server.py` and three examples are upstream), Playwright Browser Automation (executor and helpers), Playwright Pro (100 upstream files), Vitest (19 reference pages), QA Expert (scripts and references) or the Python skills' reference files. For those, copy the whole upstream folder instead. For example:
+
+```bash
+git clone --depth 1 https://github.com/anthropics/skills /tmp/anthropic-skills
+cp -r /tmp/anthropic-skills/skills/webapp-testing ~/.claude/skills/webapp-testing
+```
+
+Treat any downloaded skill as untrusted code until you have read it. These skills tell an agent to run shell commands, start servers and open browsers.
+
+## Works-with matrix
+
+Every skill here is a plain SKILL.md folder, so it loads in any client that reads that format. We took the directories from each client's documentation on December 3, 2026 and did not install each skill in each client. The "Yes" column means the client documents loading a SKILL.md from a skills directory, not that we ran the skill there.
+
+| Client | Where it reads skills (from its docs) | Plain SKILL.md skills (TDD, Python, Vitest, E2E, Pytest, Test and Break) | Skills with helper scripts (Webapp Testing, Playwright Browser Automation, QA Expert) | Playwright Pro |
+| :-- | :-- | :-- | :-- | :-- |
+| Claude Code | `~/.claude/skills/`, `.claude/skills/` | Yes | Yes, with the upstream folder | Yes, full plugin with `/pw:` commands |
+| Codex | `.agents/skills` in the repo and user directories | Yes | Yes, with the upstream folder | Partial: skill text only, no plugin commands |
+| Cursor | `.cursor/skills/`, `.agents/skills/`, also `.claude/skills/` and `.codex/skills/` | Yes | Yes, with the upstream folder | Partial: skill text only |
+| Gemini CLI | `~/.gemini/skills/`, `.gemini/skills/`, `.agents/skills/` | Yes | Yes, with the upstream folder | Partial: skill text only |
+| OpenCode | `.opencode/skills/`, `~/.config/opencode/skills`, plus `.claude/skills` and `.agents/skills` | Yes | Yes, with the upstream folder | Partial: skill text only |
+| Hermes | `~/.hermes/skills/`, plus extra paths such as `~/.agents/skills` through `skills.external_dirs` | Yes | Yes, with the upstream folder | Partial: skill text only |
+
+Two practical notes. First, the helper scripts need Python, Node or `uv` on your machine whatever the client. Second, Playwright's own agents are a separate route: `npx playwright init-agents --loop=claude`, `codex`, `opencode` or `vscode` writes agent definitions into your project, and none of the ten skills replace that.
+
+## Best for X: decision table
+
+| If you need | Install | Why |
+| :-- | :-- | :-- |
+| An agent that writes the test before the code | Test-Driven Development | The only test-first procedure on the list, with an anti-excuse table |
+| A full Playwright suite with conventions | Playwright Pro | Golden rules, templates, review and fix commands |
+| A bounded way to let an agent look at your running app | Webapp Testing | One helper script, one decision tree |
+| The same, in a Node stack | Playwright Browser Automation | Dev-server detection and Node helpers |
+| Consistent Python unit tests | Python Testing Patterns | Broad structure plus mocking and markers |
+| A short pytest fixture reference | Pytest | Compact, with random-order guidance |
+| Correct Vitest APIs, not Jest ones | Vitest | Version-pinned reference index |
+| A policy for what goes in E2E | E2E Testing Patterns | What to test and what to push down |
+| Test tracking, metrics and handoff | QA Expert | Scaffold, metrics script, severity levels |
+| An adversarial pass on staging | Test and Break | Edge-case checklist and bug-report format |
+
+## Common mistakes with testing skills
+
+1. **Installing three overlapping skills.** Playwright Pro, Playwright Browser Automation and E2E Testing Patterns cover related ground. Competing instructions make an agent pick one at random. Install one per layer.
+2. **Trusting the hosted zip.** It is a single file. Check the upstream folder for scripts and references before you count a skill as installed.
+3. **Letting the agent mark its own work.** A skill that says "do not claim success without checking the resulting page" only helps if the agent actually runs the check. Read the output.
+4. **Running adversarial skills on production.** Test and Break's checklist includes injection strings and rapid double submits. Use staging and test accounts.
+5. **Skipping the unit layer.** Browser tests are slow and flaky. E2E Testing Patterns says edge cases belong lower in the pyramid, and the framework skills (Vitest, Python Testing Patterns, Pytest) exist for that layer.
+6. **Ignoring licenses.** Test and Break declares none and the Test Cases repository is AGPL-3.0 at the repo level. Read the license before you copy a skill into a company repository.
+7. **Treating pinned docs as current.** The Vitest skill is generated against 5.1.0-beta.1. Check your own version.
+
+## Setup checklist
+
+- [ ] Pick one skill per layer: process (TDD), unit (Vitest or Python), end to end (Playwright route), exploratory (Test and Break).
+- [ ] Decide whether you need Playwright's own `init-agents` first.
+- [ ] Download the hosted zip, then compare it with the upstream folder and copy what is missing.
+- [ ] Read each SKILL.md in full before enabling it, especially the commands it tells the agent to run.
+- [ ] Put the skill in the directory your client reads and restart the client if it does not appear.
+- [ ] Run one real task and check that the agent shows a failing test or a screenshot, not just a claim.
+- [ ] Record the date and the upstream commit so you can see when the skill goes stale.
+
+## How we evaluated
+
+**What we did.** On December 3, 2026 we queried the agentskills.codes API for the terms test, tdd, playwright, e2e, qa, unit test, test driven, pytest, jest and vitest, sorted by installs, and merged and deduplicated the results (300 unique skills). We pulled the catalog page for 20 candidates, read the full SKILL.md of the ten we kept and most of those we dropped, and read the upstream GitHub folder listings and license data for 14 of them with the GitHub API. We downloaded 16 hosted zips and listed what each contains. We read each client's skills documentation for the works-with matrix and Playwright's Test Agents documentation for the section on built-ins. We verified the five X posts through the public syndication endpoint (author, date and text) and the two YouTube videos through oEmbed (title and channel); the four GitHub and Vitest social images were checked with `curl -I` for HTTP 200 and an image content type.
+
+**What we did not do.** We did not run any of these skills, install Playwright's agents or execute a test suite with them. We did not benchmark them against each other, and no neutral benchmark of testing skills exists that we could find. Every judgment about how a skill behaves comes from reading its instructions, so treat "pros" and "cons" as a reading of the source, not a field report. Star counts, install counts and commit dates are snapshots from December 3, 2026.
+
+**How we ranked.** Concrete procedure (does it tell the agent what to do, in what order), source freshness (last commit to the skill's folder), portability across agents, what it needs beyond the SKILL.md, and license clarity. Install counts were a tiebreaker, not a ranking input, because they are small across the whole category. We did not accept payment or affiliate links from any skill author.
+
+**Why these ten and not others.** We dropped skills that duplicated a pick (Playwright Pro covers the Playwright ground the other Playwright entries share), were tied to one project (Playwright MCP and Testing Python come from demo and server repositories), or had a stale or unlicensed source (QA Tester).
+
+## FAQ
+
+### What are the best ai agent testing best practices for coding agents?
+
+Make the agent prove its work. Write the failing test first (Test-Driven Development), keep most tests at the unit layer (Python Testing Patterns, Vitest), keep the end-to-end layer small and about user journeys (E2E Testing Patterns), and run the app in a real browser before you accept a "done" (Webapp Testing or Playwright Browser Automation). Then read the output yourself. A skill raises the odds that the agent behaves; it does not replace a human reading the test results.
+
+### What is the best ai agent for qa testing?
+
+No agent is best on its own, because the quality of the QA comes from the procedure the agent follows. For exploratory QA of a deployed app, Test and Break is the most direct fit on this list. For QA process and reporting, QA Expert is. For an agent that writes and maintains Playwright tests, start with Playwright's own planner, generator and healer agents, or Playwright Pro.
+
+### What is the best ai agent for software testing?
+
+For unit and integration testing, the agent matters less than the skill and the test runner. Claude Code, Codex, Cursor, Gemini CLI, OpenCode and Hermes all document loading SKILL.md folders, so you can use the same testing skills in whichever you prefer. We did not benchmark the agents against each other.
+
+### What is a testing skill for an AI coding agent?
+
+A folder with a SKILL.md file. The file has a name, a description that tells the agent when to use it, and instructions. Some skills also carry scripts, templates and reference pages. The agent loads the skill when a task matches its description.
+
+### Do I need Playwright Pro if Playwright has its own agents?
+
+Not always. Playwright's `init-agents` command generates a planner, a generator and a healer for Claude Code, Codex, OpenCode or VS Code. Playwright Pro adds golden rules, 55 templates, a migration path from Cypress or Selenium, and review and fix commands. If you only need the agent loop, use the built-ins. If you want a team style guide for tests, add Playwright Pro.
+
+### Are these skills free?
+
+Yes. All ten are free to download and use as of December 3, 2026. Nine carry an open license (MIT or Apache-2.0). Test and Break's repository declares none. Your cost is the model tokens the agent uses while following them.
+
+### Why does the hosted zip contain only SKILL.md?
+
+We cannot say why, but we checked all 16 zips we downloaded and each contains a single `SKILL.md`. Skills that rely on scripts or reference files need the upstream folder. Compare the zip with the GitHub source before you rely on it.
+
+### Does Test-Driven Development work with any language?
+
+The skill never names a language or runner. It says to write one minimal failing test, watch it fail for the expected reason, write the smallest code that passes, then refactor. You supply the runner. The framework skills (Vitest, Pytest, Python Testing Patterns) supply the runner-specific detail.
+
+### Can I use these skills in Codex, Cursor or Gemini CLI, or only in Claude Code?
+
+Each client's documentation describes loading skills from its own directories, and several also read `.agents/skills` or `.claude/skills`. Plain SKILL.md skills should load in all of them. Playwright Pro's slash commands only exist as a Claude Code plugin; elsewhere you get the skill text. We did not install each skill in each client.
+
+### Which testing skill is the most installed?
+
+Webapp Testing from Anthropic, with 353 catalog installs as of December 3, 2026, followed by Python Testing Patterns (77) and Vitest (41). Install counts here are small, so they say little about quality.
+
+### Should I use a skill or an MCP server for browser testing?
+
+Both are valid. The Playwright team's own posts describe CLI and MCP as two routes that share features, and its docs ship the planner, generator and healer agents. A skill like Webapp Testing is plain instructions plus a script, which is easier to read and audit. An MCP server gives the agent live tools. We did not compare them for token cost or reliability, so this is your call. See our [browser MCP servers and skills post](https://agentskills.codes/blog/best-browser-mcp-servers-and-skills-2026) for the MCP side.
+
+### How do I keep an agent from writing tests that always pass?
+
+Use the test-first rule and make the agent show the failing run. The TDD skill's checklist asks whether each test "failed for expected reason (feature missing, not typo)". Its companion file also says to assert on real behavior, not on mock behavior. Then review the tests, not only the code.
+
+### Is Test and Break safe to run?
+
+Run it against staging with test data. Its edge-case list deliberately includes script-injection strings, rapid double submits, session expiry and direct URL access. It also needs `agent-browser` installed globally, and its repository declares no license, so read it before you run it.
+
+## Sources
+
+All sources were fetched on December 3, 2026 unless noted.
+
+- agentskills.codes catalog API: `https://agentskills.codes/api/v1/skills` (queries and install counts)
+- Catalog pages: [Test-Driven Development](https://agentskills.codes/skills/test-driven-development), [Playwright Pro](https://agentskills.codes/skills/playwright-pro), [Webapp Testing](https://agentskills.codes/skills/webapp-testing), [Playwright Browser Automation](https://agentskills.codes/skills/playwright-browser-automation), [Python Testing Patterns](https://agentskills.codes/skills/python-testing-patterns), [Vitest](https://agentskills.codes/skills/vitest), [E2E Testing Patterns](https://agentskills.codes/skills/e2e-testing-patterns), [QA Expert](https://agentskills.codes/skills/qa-expert), [Pytest](https://agentskills.codes/skills/pytest), [Test and Break](https://agentskills.codes/skills/test-and-break)
+- Upstream sources: [obra/superpowers](https://github.com/obra/superpowers), [alirezarezvani/claude-skills](https://github.com/alirezarezvani/claude-skills), [anthropics/skills](https://github.com/anthropics/skills), [lackeyjb/playwright-skill](https://github.com/lackeyjb/playwright-skill), [wshobson/agents](https://github.com/wshobson/agents), [antfu/skills](https://github.com/antfu/skills), [daymade/claude-code-skills](https://github.com/daymade/claude-code-skills), [prowler-cloud/prowler](https://github.com/prowler-cloud/prowler), [rohunj/claude-build-workflow](https://github.com/rohunj/claude-build-workflow)
+- GitHub REST API: license, stars, last push and last-commit-per-path data for each repository
+- Playwright Test Agents documentation: [playwright.dev/docs/test-agents](https://playwright.dev/docs/test-agents)
+- Playwright account on X: posts of October 6, 2025, January 24, 2026, February 6, 2026, April 27, 2026 and September 19, 2026
+- Skills documentation: [Claude Code](https://code.claude.com/docs/en/skills), [Codex](https://developers.openai.com/codex/skills), [Gemini CLI](https://geminicli.com/docs/cli/skills/), [OpenCode](https://opencode.ai/docs/skills/), [Cursor](https://cursor.com/docs/skills), [Hermes](https://hermes-agent.nousresearch.com/docs/user-guide/features/skills)
+- Vitest: [vitest.dev](https://vitest.dev)
