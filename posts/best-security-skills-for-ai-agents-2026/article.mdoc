@@ -1,0 +1,653 @@
+"Best AI agent security" means two different things, and most search results blur them. One meaning is security for the agent itself: stopping a poisoned MCP server, a backdoored skill or a leaked key from turning your coding agent into an attack path. The other is security work done by the agent: reviewing a diff for auth bugs, running static analysis, writing a threat model. Skills cover both, and the agentskills.codes catalog (11,524 skills as of December 3, 2026) has a real security shelf: a search for "security" returns 775 skills, "audit" 411, "secrets" 103, "vulnerability" 55, "owasp" 30 and "pentest" 11. Almost all of them have single-digit installs, so install counts tell you very little and the upstream source has to carry the decision.
+
+We read the catalog page and the upstream GitHub source for more than a dozen candidates, kept ten, and ranked them on four things: how concrete the procedure is, how recently the source changed, how much of it survives the catalog's hosted zip, and how honestly it states its own limits. **Differential Review** from Trail of Bits wins for reviewing code changes. **Insecure Defaults** wins for hunting fail-open configuration. **MCP Security Scan** from Cisco AI Defense and **Skill Security Auditor** are the two to install first if your worry is the agent's own supply chain. Every skill here is free to install; the real costs are model tokens and, for two of them, the license terms of the scanner they drive.
+
+{% youtube id="kgwvAyF7qsA" title="Dan Guido: 200 Bugs/Week/Engineer: How We Rebuilt Trail of Bits Around AI ([un]prompted 2026)" /%}
+
+*Dan Guido's [un]prompted 2026 talk on how Trail of Bits built its skills and plugins program. Trail of Bits wrote four of the ten skills below. We confirmed the video exists and the title matches through YouTube oEmbed on December 3, 2026; we did not watch it end to end, and its figures are Trail of Bits' own.*
+
+## Short answer: which security skill to install first
+
+- **Best overall:** [Differential Review](https://agentskills.codes/skills/differential-review). A seven-phase security review of a PR or commit that uses git history, calculates blast radius, models an attacker and always writes a report file. It is heavy, and the catalog zip only carries the main file, so install it from the Trail of Bits marketplace.
+- **Best for fail-open defaults and leaked fallbacks:** [Insecure Defaults](https://agentskills.codes/skills/insecure-defaults). Six categories (fallback secrets, default credentials, fail-open switches, weak crypto, permissive access, debug leakage) and a verifier step that tries to refute each candidate before it reaches you. The catalog copy is a stub, so use the upstream plugin.
+- **Best for static analysis:** [CodeQL](https://agentskills.codes/skills/codeql) for deep data-flow analysis, [Semgrep Rule Creator](https://agentskills.codes/skills/semgrep-rule-creator) for writing your own fast rules. Read the CodeQL license note before using it on private code.
+- **Best for writing secure code up front:** [Software Security](https://agentskills.codes/skills/software-security) (Project CodeGuard) and [Security Best Practices](https://agentskills.codes/skills/security-best-practices) (OpenAI). The first is language-agnostic rules, the second is per-framework reference files.
+- **Best for securing the agent itself:** [MCP Security Scan](https://agentskills.codes/skills/mcp-security-scan) for MCP servers and [Skill Security Auditor](https://agentskills.codes/skills/skill-security-auditor) for skills you are about to install.
+- **Best for design-level review:** [Security Threat Model](https://agentskills.codes/skills/security-threat-model). Repository-grounded, and it stops to ask you questions before it writes the report.
+- **Best for a concrete chore:** [Fix Dependabot Alerts](https://agentskills.codes/skills/fix-dependabot-alerts). Narrow and repo-specific, but the most plainly useful on a Monday morning.
+- **Best open source:** all ten are public on GitHub. MIT: Skill Security Auditor, Fix Dependabot Alerts. Apache-2.0: MCP Security Scan, Security Best Practices, Security Threat Model (license file in the skill folder). CC-BY-SA-4.0: the three Trail of Bits skills and CodeQL's plugin repo. CC BY 4.0: the Project CodeGuard rules repo. Details in the license column below.
+- **Best free option:** all ten cost $0 to install. Costs come from your model plan and, for CodeQL and Semgrep, the scanner's own terms.
+- **Biggest trap:** the catalog's hosted zip for each of these skills contains only `SKILL.md`. Nine of the ten need files that live next to it upstream (methodology, rule files, scripts), so a zip-only install leaves them partly or mostly empty. The install section has a fix for each.
+
+## Why a security skill is not a security tool
+
+A skill is a folder of instructions. It does not scan anything by itself. When you invoke Differential Review, your agent reads the instructions, runs `git log` and `git diff`, reads files and writes a report; the quality of the result is the quality of the model plus the procedure. When you invoke CodeQL, the agent drives the CodeQL command line, and the analysis engine is GitHub's, not the skill's. That distinction matters for three reasons.
+
+First, a skill can make an agent more disciplined without making it more capable. The best entries here are mostly discipline: a "Rationalizations" table that stops the agent from skipping a step because the change looks small, a rule that zero findings must be investigated rather than celebrated, a refuter that tries to kill each finding. Second, a skill is code that your agent will obey, which makes it part of your attack surface. Trail of Bits says as much in its curated-skills repo: "Published skills have been found with backdoors and malicious hooks, and the ecosystem has no built-in quality gate." Third, none of these replaces a human reviewer or a paid scanner for compliance work. Trail of Bits' own account of its program (the talk above and its March 31, 2026 blog post) describes an auditor validating every AI-found bug before it goes into a client report.
+
+{% x id="2099819318028452343" /%}
+
+*Trail of Bits on X, September 15, 2026, announcing two new skills alongside its analysis of 1Password's AI patching report. The claims in that thread are Trail of Bits' own and we did not re-run their analysis.*
+
+## Master comparison table
+
+Catalog installs and views come from the agentskills.codes API on December 3, 2026. Stars, licenses and commit dates come from the GitHub API the same day. "Last upstream commit" is the last commit that touched the skill's own folder or plugin, which is not the same as the repo's latest push.
+
+| Skill | Upstream source | Catalog installs | License | Last upstream commit | Free tier | Key limit | Standout |
+| :-- | :-- | --: | :-- | :-- | :-- | :-- | :-- |
+| {% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-security-skills-for-ai-agents-2026/logos/differential-review.png" name="Differential Review" size=24 /%} Differential Review | trailofbits/skills | 31 | CC-BY-SA-4.0 | Sep 16, 2026 | Yes, $0 | Heavy; zip lacks the methodology and report files | Blast radius and attacker modeling on every change |
+| {% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-security-skills-for-ai-agents-2026/logos/insecure-defaults.png" name="Insecure Defaults" size=24 /%} Insecure Defaults | trailofbits/skills | 3 | CC-BY-SA-4.0 | Sep 16, 2026 | Yes, $0 | Catalog copy is a stub | Refuting verifier per candidate |
+| {% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-security-skills-for-ai-agents-2026/logos/codeql.png" name="CodeQL" size=24 /%} CodeQL | trailofbits/skills | 1 | CC-BY-SA-4.0 (skill); CodeQL CLI has its own terms | Oct 23, 2026 | Skill $0; CLI limited on private code | CodeQL CLI terms | Database-quality gates and data extensions |
+| {% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-security-skills-for-ai-agents-2026/logos/semgrep-rule-creator.png" name="Semgrep Rule Creator" size=24 /%} Semgrep Rule Creator | trailofbits/skills | 4 | CC-BY-SA-4.0 | Sep 16, 2026 | Skill $0; Semgrep free up to 10 contributors | Needs Semgrep CLI | Test-driven rules with safe cases |
+| {% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-security-skills-for-ai-agents-2026/logos/software-security.png" name="Software Security" size=24 /%} Software Security | project-codeguard/rules (moved to CoSAI) | 21 | CC BY 4.0 (LICENSE file) | Jan 27, 2026 (old repo); Dec 1, 2026 (CoSAI) | Yes, $0 | Rule files not in zip; source repo moved | Always-apply credential and crypto rules |
+| {% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-security-skills-for-ai-agents-2026/logos/security-best-practices.png" name="Security Best Practices" size=24 /%} Security Best Practices | openai/skills | 7 | Apache-2.0 (folder) | Feb 2, 2026 | Yes, $0 | 10 reference files not in zip | Framework-specific references for Django, Flask, FastAPI, Express, Next.js, React, Vue, Go |
+| MCP Security Scan | cisco-ai-defense/mcp-scanner | 1 | Apache-2.0 | Oct 20, 2026 | Yes, YARA mode needs no keys | LLM and API modes need keys | Scans MCP servers, configs, prompts and resources |
+| {% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-security-skills-for-ai-agents-2026/logos/skill-security-auditor.png" name="Skill Security Auditor" size=24 /%} Skill Security Auditor | alirezarezvani/claude-skills | 5 | MIT | Oct 31, 2026 | Yes, $0 | Script not in zip; catalog source link is stale | PASS/WARN/FAIL verdict for skills before install |
+| {% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-security-skills-for-ai-agents-2026/logos/security-threat-model.png" name="Security Threat Model" size=24 /%} Security Threat Model | davila7/claude-code-templates | 3 | Apache-2.0 (folder) | Oct 24, 2026 | Yes, $0 | Needs the prompt template file | Pauses for your answers before writing |
+| {% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-security-skills-for-ai-agents-2026/logos/fix-dependabot-alerts.png" name="Fix Dependabot Alerts" size=24 /%} Fix Dependabot Alerts | microsoft/powerplatform-vscode | 18 | MIT | Oct 5, 2026 | Yes, $0 | Hardcoded to one repo and npm | Direct versus transitive dependency triage |
+
+{% figure src="https://opengraph.githubassets.com/2/trailofbits/skills" alt="GitHub social card for the trailofbits/skills repository" caption="The trailofbits/skills repository, home of four skills in this list. It had 8,629 stars on December 3, 2026. Source: GitHub" /%}
+
+## 1. Differential Review (Trail of Bits)
+
+{% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-security-skills-for-ai-agents-2026/logos/differential-review.png" name="Differential Review" size=40 /%}
+
+**What it is.** A security-focused review procedure for PRs, commits and diffs, published as [Differential Review](https://agentskills.codes/skills/differential-review) in the catalog (id 4623, 31 installs, the most of the Trail of Bits security skills we checked) and maintained in `trailofbits/skills` under `plugins/differential-review`. The SKILL.md describes five principles (risk first, evidence based, adaptive, honest, output driven) and a workflow of Pre-Analysis, then Phase 0 triage, Phase 1 code analysis, Phase 2 test coverage, Phase 3 blast radius, Phase 4 deep context, Phase 5 adversarial modeling and Phase 6 report.
+
+**Who it is for.** Teams that merge changes to code where a missed bug is expensive: authentication, cryptography, anything that moves value or calls outside the process. The risk table in the skill lists those as HIGH triggers, with business logic and new public APIs as MEDIUM and comments, tests, UI and logging as LOW.
+
+**Key features.**
+- It scales by codebase size: under 20 files gets a DEEP read of every dependency with full git blame, 20 to 200 files gets a FOCUSED one-hop pass, over 200 files gets a SURGICAL pass on critical paths only.
+- A "Rationalizations (Do Not Skip)" table pre-empts the usual shortcuts. "Small PR, quick review" is answered with "Heartbleed was 2 lines" and a rule to classify by risk, not size. "Just a refactor, no security impact" is answered with "Refactors break invariants" and a rule to treat the change as HIGH until proven LOW.
+- It uses git history to catch regressions, quantifies blast radius instead of guessing, and flags missing tests as an elevated risk.
+- It always writes a Markdown report, on the principle that an unwritten finding is a lost finding.
+- Upstream, the plugin also has an adversarial-modeler agent, a `diff-review` command, and separate files for methodology, adversarial modeling, patterns and reporting (11 files, about 47 KB in the folder on December 3, 2026).
+
+**Pros.**
+- The most rigorous review procedure we found in the catalog, and the one most explicit about its own coverage limits.
+- The rationalizations table is a cheap, copyable idea even if you never install the skill.
+- Adaptive depth means a three-file PR does not trigger a six-hour process.
+
+**Cons.**
+- It is slow by design. The skill's own estimates, quoted in our code review roundup, run from about 30 minutes for a five-file PR to hours for large changes; those are the skill's figures, not ours.
+- The catalog zip is a 7.3 KB SKILL.md. The methodology, adversarial, patterns and reporting files the main file points to are not in it.
+- The most recent commit touching the plugin (September 16, 2026, "Fix skill interface metadata required by ChatGPT imports (#310)") is a metadata fix by its title, so we cannot tell from the history when the review logic last changed.
+
+**Benefits for you.** If your agent opens PRs, this is the skill that makes the reviewing agent distrust them. Pair it with a second model or a human on the HIGH-risk changes.
+
+**Pricing (as of December 3, 2026).** $0. The repository's license is CC-BY-SA-4.0 according to the GitHub API; that is a share-alike license, so check it before you redistribute a modified copy inside a product. Running it costs whatever tokens your agent plan charges.
+
+**Free tier / limits.** No account needed. Limits are your model's context window and time.
+
+**Standout use case.** A release branch with a 150-file diff touching auth middleware, where you want a ranked, line-referenced report instead of a chat summary.
+
+**Skip it if** you only want a quick pre-commit sanity check; the [Find Bugs](https://agentskills.codes/skills/find-bugs) skill we covered in our [AI code review skills roundup](https://agentskills.codes/blog/best-ai-code-review-skills-2026) is lighter.
+
+```bash
+/plugin marketplace add trailofbits/skills
+/plugin install differential-review
+```
+
+## 2. Insecure Defaults (Trail of Bits)
+
+{% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-security-skills-for-ai-agents-2026/logos/insecure-defaults.png" name="Insecure Defaults" size=40 /%}
+
+**What it is.** An audit for fail-open insecure defaults: the config line that makes an app run happily with a hardcoded secret, an admin password or no authentication when an environment variable is missing. The catalog entry is [Insecure Defaults](https://agentskills.codes/skills/insecure-defaults) (id 1135, 3 installs, 26 views). The upstream plugin README calls it a "parallel audit workflow for fail-open insecure defaults, with a refuting verifier per candidate file".
+
+**Who it is for.** Anyone shipping a web service or internal tool who has seen `SECRET = os.environ.get("KEY") or "dev"` in code review and wondered how many more there are.
+
+**Key features.**
+- Six categories, each backed by a Markdown file with "Report when" and "Skip when" rules plus worked vulnerable and secure pairs: fallback secrets, default credentials, fail-open switches (`getenv('REQUIRE_AUTH', 'false')`), weak crypto (`hashlib.md5(password)`), permissive access (`ACL='public-read'`, `0o666`, CORS `*`), debug leakage (`traceback.format_exc()` in a response).
+- Four phases per the README: recon (1 agent), discover (6 sweep agents in parallel, one per category), verify (refuting agents, 16 findings or fewer per agent) and report. The README names Sonnet for recon, discover and report and Opus for verify.
+- Each verifier starts from "refuted" and stops at the first step that kills the candidate: is the file reachable in production, is the insecure value the one that actually runs, and so on. The README distinguishes configurable defaults (`env.get('K', 'x')` is a bug, `env['K']` crashes instead and is fine) from unconditional ones.
+- Run it with `/insecure-defaults:audit`, optionally pointed at a file or directory.
+
+**Pros.**
+- The refuter design attacks the usual failure of AI scanners, which is a long list of plausible but wrong findings.
+- Category files are plain Markdown you can read and edit, so you can add your own defaults to hunt.
+- Scoping is literal: if you point it at `tests/`, it audits the tests.
+
+**Cons.**
+- The catalog zip is 746 bytes, and its SKILL.md is 632 bytes holding little more than the description line. The real thing is a 20-file plugin (about 128 KB) upstream. Installing from the catalog gives you a skill that knows its name and nothing else.
+- The README describes runs in terms of specific Claude model tiers and a `/plugin` install, so treat it as Claude Code first. We did not run it elsewhere.
+
+**Benefits for you.** Insecure defaults are the bugs that pass every unit test and every review because the code "works". This is the only skill in the set built around finding them and then arguing with itself.
+
+**Pricing (as of December 3, 2026).** $0; CC-BY-SA-4.0 for the repo. Token cost scales with repo size and the number of candidates.
+
+**Free tier / limits.** None to speak of; no account.
+
+**Standout use case.** A pre-launch sweep of a service that was prototyped fast and is about to get a public URL.
+
+**Skip it if** you want a single-file check. Use [Semgrep Rule Creator](https://agentskills.codes/skills/semgrep-rule-creator) to turn a pattern you care about into a fast rule instead.
+
+```bash
+/plugin install insecure-defaults
+/insecure-defaults:audit src/
+```
+
+## 3. CodeQL (Trail of Bits)
+
+{% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-security-skills-for-ai-agents-2026/logos/codeql.png" name="CodeQL" size=40 /%}
+
+**What it is.** A workflow for running GitHub's CodeQL static analysis through an agent: build a database, pick query suites, run the analysis, process the SARIF output. The catalog entry is [CodeQL](https://agentskills.codes/skills/codeql) (id 7081, 1 install, 2 views), published from `plugins/static-analysis/skills/codeql` in trailofbits/skills. The static-analysis plugin README says the CodeQL and Semgrep skills are based on the Trail of Bits Testing Handbook (appsec.guide) and credits Axel Mierczuk and Paweł Płatek.
+
+**Who it is for.** Teams with a compiled or large codebase who want interprocedural data flow and taint tracking rather than pattern matching. Supported languages per the skill: Python, JavaScript and TypeScript, Go, Java and Kotlin, C and C++, C#, Ruby and Swift.
+
+**Key features.**
+- Six "essential principles" that read like scar tissue: database quality is non-negotiable (a cached build "extracts nothing while reporting success"), data extensions catch what shipped models miss (Django, Spring and Express wrappers), explicit suite references prevent silently dropped queries, zero findings needs investigation, macOS Apple Silicon needs workarounds (exit code 137 is an arm64e mismatch, not a build failure), and each workflow phase gates the next.
+- An explicit warning that each Bash call is a fresh shell, with the three concrete ways a lost function, array or variable silently breaks a run and still produces a report.
+- A fixed output directory layout (`static_analysis_codeql_1`, then `_2`) with the database, build log, diagnostics, data extensions, raw and filtered SARIF results.
+- Upstream the folder has 34 files, about 246 KB: build fixes, diagnostic query templates, extension YAML format, important-only and run-all suites, SARIF processing and a macOS workaround.
+
+**Pros.**
+- It encodes the failure modes people actually hit with CodeQL, the "build succeeded, nothing was analyzed" case above all.
+- A quality check after the build stops the agent from reporting a clean bill of health on an empty database.
+- The last upstream commit for the skill (October 23, 2026, "Add CodeQL + Semgrep exclusion warnings (#475)") is the most recent substantive change among the four Trail of Bits skills in this list.
+
+**Cons.**
+- The skill is free; CodeQL is not free everywhere. GitHub's CodeQL Terms and Conditions, which we fetched on December 3, 2026, allow the CLI to be used for academic research, demonstrations, and analysis of open source codebases (including CI on GitHub.com for open source repositories). They do not authorize automated analysis in CI or use on non-open-source codebases such as private repos, unless you hold a paid GitHub Advanced Security license. Read the terms for your situation; we are not giving legal advice.
+- The catalog zip is the 18 KB SKILL.md alone. The workflows and references it points to are upstream only.
+
+**Benefits for you.** If you already pay for GitHub Advanced Security or work on open source, this turns CodeQL from a tool that needs an expert into one an agent can drive without quietly dropping half the queries.
+
+**Pricing (as of December 3, 2026).** Skill $0 (CC-BY-SA-4.0 repo). CodeQL CLI: governed by the GitHub CodeQL Terms above; paid GitHub Advanced Security removes the private-code restriction per those terms. We did not look up Advanced Security pricing.
+
+**Free tier / limits.** Open source and research use per the terms. Private-code CI use is not covered without a paid license.
+
+**Standout use case.** An open source C or Go project where taint tracking across functions finds what grep cannot.
+
+**Skip it if** your code is private and you have no Advanced Security license; use Semgrep (next) or a different scanner.
+
+```bash
+/plugin marketplace add trailofbits/skills
+/plugin install static-analysis   # bundles codeql, semgrep and sarif-parsing
+```
+
+## 4. Semgrep Rule Creator (Trail of Bits)
+
+{% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-security-skills-for-ai-agents-2026/logos/semgrep-rule-creator.png" name="Semgrep Rule Creator" size=40 /%}
+
+**What it is.** A test-driven workflow for writing custom Semgrep rules, listed as [Semgrep Rule Creator](https://agentskills.codes/skills/semgrep-rule-creator) (id 3020, 4 installs, 16 views) and maintained in `plugins/semgrep-rule-creator`. It is for writing rules, not for running existing rulesets; the SKILL.md says so under "When NOT to Use" and points to the static-analysis skill for that.
+
+**Who it is for.** Security engineers and senior developers who keep finding the same bug pattern in review and want a rule that catches it forever.
+
+**Key features.**
+- A "Rationalizations to Reject" list: "The pattern looks complete" still needs `semgrep --test`, "It matches the vulnerable case" is half the job because safe cases must not match, "Taint mode is overkill" is answered with a preference for taint mode when user input reaches a dangerous sink.
+- Anti-pattern examples (too broad, missing safe cases, overly specific) with `# ruleid:` and `# ok:` test annotations.
+- A strict mode: the SKILL.md says do not skip steps, read documentation first, and dump the AST so patterns match how Semgrep actually parses the code.
+- Upstream the plugin is 8 files, about 26 KB, with a workflow and a quick reference.
+
+**Pros.**
+- Small and focused: one file of procedure plus a workflow and a quick reference.
+- Testing for false positives is built into the process, not left as advice.
+- It produces a durable artifact (a rule file and tests) rather than a one-off report, which is the best return on a security skill.
+
+**Cons.**
+- It assumes you have the Semgrep CLI installed and can run it; the skill does not install it.
+- The catalog zip carries only the 7.3 KB SKILL.md, not the workflow and quick-reference files.
+
+**Benefits for you.** Turn each recurring finding from the other skills in this list into a Semgrep rule, and the next scan costs seconds instead of an agent run.
+
+**Pricing (as of December 3, 2026).** Skill $0. Semgrep's pricing page on December 3, 2026 lists a Free Edition ("no charge for up to 10 contributors", up to 10 private repositories, 60 AI credits included) and a Teams tier "starting at $30 / month per contributor" (Code $30, Supply Chain $30, Secrets $15 per contributor per month in the page text), with Enterprise by contact. We did not check the license terms of the open source CLI and engine.
+
+**Free tier / limits.** The skill has none. Semgrep's free edition limits are the ones above.
+
+**Standout use case.** Encoding "never call this internal function with unsanitized input" as a taint rule with a test file and committing it to CI.
+
+**Skip it if** you only want to run Semgrep's existing rulesets. Use the static-analysis plugin's Semgrep skill for that.
+
+```bash
+/plugin install semgrep-rule-creator
+```
+
+{% x id="2099865541380845848" /%}
+
+*Dan Guido, the Trail of Bits founder, on X, September 15, 2026: "released 3 skills to help write patches". The first post in the thread names `post-patch-validation` and `review-walkthrough`; the later ones mention `variant-analysis` and `property-based-testing`.*
+
+## 5. Software Security (Project CodeGuard)
+
+{% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-security-skills-for-ai-agents-2026/logos/software-security.png" name="Software Security" size=40 /%}
+
+**What it is.** A skill that loads Project CodeGuard's security rules into a coding agent so the agent writes safer code and reviews it against a checklist. In the catalog it is [Software Security](https://agentskills.codes/skills/software-security) (id 192, 21 installs, 86 views), sourced from `project-codeguard/rules` at `skills/software-security`. That repository's README now says Project CodeGuard "has been donated to the Coalition for Secure AI (CoSAI)" and points to `cosai-oasis/project-codeguard`, so the catalog's source link points at the old home.
+
+**Who it is for.** Teams that want the agent to apply secure-coding rules while it writes code, not only after the fact.
+
+**Key features.**
+- Three "always apply" rules on every code operation: no hardcoded credentials, modern cryptographic algorithms only, safe handling of digital certificates.
+- A language-to-rules table (for example, Docker maps to the DevOps, CI/CD and container rules plus supply-chain security; Kotlin maps to cryptography, authentication, framework and mobile rules).
+- A three-step workflow: initial security check, code generation, security review.
+- Rule files covering cryptography, API and web services, authentication and MFA, authorization, client-side web security, cloud orchestration, data storage, CI/CD and containers, file uploads, framework and languages, IaC, input validation and injection, logging and more. The folder in the old repo had 24 files, about 110 KB.
+
+**Pros.**
+- The widest language coverage of the preventive skills here, with the rule file selection done by a table instead of the model's guess.
+
+**Cons.**
+- The catalog's source is stale. The old repo's last push was January 29, 2026 and its last commit on the skill folder was January 27, 2026. The CoSAI repo (383 stars on December 3, 2026) had a skill-folder commit on December 1, 2026 ("remove skill version field and Kubernetes reference") and its skills directory is named `codeguard`, so the content has already diverged from the catalog copy.
+- The zip has only SKILL.md, and the SKILL.md tells the agent to apply rule files that the zip does not contain.
+- GitHub's license detector reports NOASSERTION for both repos, but the files say CC BY 4.0: the old repo's LICENSE names Cisco Systems as copyright holder (2025) and the CoSAI repo's LICENSE.md opens with "Attribution 4.0 International - CC-BY-4.0". It is a content license, so attribute when you copy the rules.
+- Rules are guidance. Nothing here verifies the output.
+
+**Benefits for you.** If your agents write most of your code, rules loaded at generation time are cheaper than catching the same bugs in review.
+
+**Pricing (as of December 3, 2026).** $0.
+
+**Free tier / limits.** None.
+
+**Standout use case.** A polyglot repo (Go service, TypeScript front end, Terraform) where one rule set should apply across all three.
+
+**Skip it if** you only work in one framework and want deeper, framework-specific advice; [Security Best Practices](https://agentskills.codes/skills/security-best-practices) is the better fit.
+
+```bash
+git clone --depth 1 https://github.com/cosai-oasis/project-codeguard
+cp -r project-codeguard/skills/codeguard ~/.claude/skills/codeguard
+```
+
+{% figure src="https://opengraph.githubassets.com/1/project-codeguard/rules" alt="GitHub social card for the project-codeguard/rules repository" caption="The original Project CodeGuard rules repository, now pointing to the CoSAI repository. 428 stars on December 3, 2026. Source: GitHub" /%}
+
+## 6. Security Best Practices (OpenAI)
+
+{% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-security-skills-for-ai-agents-2026/logos/security-best-practices.png" name="Security Best Practices" size=40 /%}
+
+**What it is.** A curated skill from OpenAI's skills catalog that identifies the languages and frameworks in your project, loads the matching reference file, and uses it to write secure-by-default code, passively flag major issues, or produce a full report. In the catalog it is [Security Best Practices](https://agentskills.codes/skills/security-best-practices) (id 1431, 7 installs, 32 views), sourced from `openai/skills` at `skills/.curated/security-best-practices`.
+
+**Who it is for.** Web teams on Python, JavaScript or TypeScript, or Go who want framework-aware advice rather than a generic OWASP list.
+
+**Key features.**
+- Three modes: write secure code from now on (primary), passively flag critical problems while working (secondary), or on request produce a report.
+- Ten reference files upstream, each 31 KB to 49 KB: Go general backend, Express, general front end, jQuery, Next.js, React, Vue, Django, FastAPI and Flask. The folder is about 412 KB in total.
+- A fixed report format: a `security_best_practices_report.md` file with an executive summary, sections by severity, a one-sentence impact for critical findings, and line numbers for every code reference.
+- A fix discipline: the skill says to fix one finding at a time with a short comment tying the change to the best practice, and to let you read the report before it begins fixing.
+- It triggers only when you explicitly ask for security best-practices guidance, per its description, so it will not fire on every prompt.
+
+**Pros.**
+- Framework-specific references are the strongest content in this list; they are long enough to hold real guidance rather than headings.
+- Honest fallback: if no reference matches your stack, it falls back to general knowledge and the report should say so.
+- Explicit override handling for teams that must deviate from a practice.
+
+**Cons.**
+- The catalog zip is an 8.7 KB SKILL.md without the ten reference files, so the skill's main value is missing from a zip install.
+- Coverage is limited to the listed languages and frameworks. Java, C#, Ruby, PHP and mobile are absent from the folder as of December 3, 2026.
+- The upstream folder has not changed since February 2, 2026 (commit "Add security best-practices, ownership-map, and threat-model skills"), so references for framework releases after that are not updated.
+- It is advice, not analysis: nothing in it runs a scanner.
+
+**Benefits for you.** Cheap insurance on greenfield code. Load it before you ask an agent to scaffold an API.
+
+**Pricing (as of December 3, 2026).** $0. The skill folder carries an Apache License 2.0 text; the GitHub API reports no license for the repo as a whole.
+
+**Free tier / limits.** None.
+
+**Standout use case.** Scaffolding a FastAPI or Next.js service where the agent should avoid the framework's well-known security traps from the first commit.
+
+**Skip it if** your stack is not on the list above. [Software Security](https://agentskills.codes/skills/software-security) covers more languages with shorter rules.
+
+```bash
+git clone --depth 1 https://github.com/openai/skills
+mkdir -p .agents/skills && cp -r skills/skills/.curated/security-best-practices .agents/skills/
+```
+
+{% figure src="https://opengraph.githubassets.com/1/openai/skills" alt="GitHub social card for the openai/skills repository" caption="The openai/skills repository that contains Security Best Practices. 29,311 stars on December 3, 2026. Source: GitHub" /%}
+
+## 7. MCP Security Scan (Cisco AI Defense)
+
+
+**What it is.** A skill that tells your agent how to drive Cisco AI Defense's open source MCP Scanner against MCP servers, tools, prompts and resources. It is [MCP Security Scan](https://agentskills.codes/skills/mcp-security-scan) in the catalog (id 6666, 1 install, 4 views) and ships inside the `claude-code-plugin` folder of `cisco-ai-defense/mcp-scanner` (1,137 stars on December 3, 2026; Apache-2.0).
+
+**Who it is for.** Anyone who connects third-party MCP servers to a coding agent. A poisoned tool description is read by your model, so the server is part of your prompt.
+
+**Key features.**
+- Threat types named in the skill: prompt injection, tool poisoning, command injection, data exfiltration, privilege escalation, cross-origin attacks and behavioral mismatches between documentation and implementation.
+- Three analyzers: `yara` (pattern rules, no keys, good for CI), `llm` (needs `MCP_SCANNER_LLM_API_KEY`) and `api` (the Cisco AI Defense API, needs `MCP_SCANNER_API_KEY`). Combine them with `--analyzers yara,llm,api`.
+- Scanning modes: a remote SSE or streamable HTTP server, known config locations (Windsurf, Cursor, Claude Desktop, VS Code), a specific config file, prompts, resources, server source code (behavioral) and pre-generated JSON for CI.
+- The plugin README lists nine slash commands such as `/mcp-scanner:quick-scan <url>` and `/mcp-scanner:scan-known-configs`, and says live scans negotiate MCP protocol version `2026-07-28` with fallback to legacy servers.
+- The skill instructs the agent to always run `uv run mcp-scanner`.
+
+**Pros.**
+- The only skill in this list that targets the MCP attack surface specifically, and it comes from the scanner's own vendor repository.
+- The YARA mode needs no account or key, so the first scan is free and local.
+- Apache-2.0, actively maintained: the plugin folder's last commit was October 20, 2026 ("feat: add MCP 2.0 protocol negotiation...") and the repo was pushed on December 3, 2026.
+
+**Cons.**
+- Deep analysis needs an LLM key and the strongest tier needs a Cisco AI Defense API key. The README does not state a price, and we did not find one; ask Cisco.
+- The catalog zip is the 9.6 KB SKILL.md alone, and the nine command files and plugin manifest are upstream only.
+- Scanning a server means connecting to it, so only scan servers you are willing to connect to, ideally from a sandbox.
+- A scanner finds known patterns. A clean result is not a guarantee that a tool is honest.
+
+**Benefits for you.** One command audits every MCP config on your machine before a bad server gets a chance to inject instructions. It also gives you a baseline to compare after each server update.
+
+**Pricing (as of December 3, 2026).** Skill and scanner $0 (Apache-2.0). Cisco AI Defense API analyzer: not published in the sources we read.
+
+**Free tier / limits.** YARA analyzer: no key. LLM analyzer: bring your own key and pay your provider.
+
+**Standout use case.** A weekly `scan-known-configs` run on a developer laptop, or a `scan-static` step in CI over pre-generated tool descriptions.
+
+**Skip it if** you use no MCP servers. Then [Skill Security Auditor](https://agentskills.codes/skills/skill-security-auditor) is the more relevant scanner.
+
+```bash
+pip install cisco-ai-mcp-scanner
+uv run mcp-scanner --analyzers yara remote --server-url https://mcp.example.com/mcp
+```
+
+{% figure src="https://opengraph.githubassets.com/1/cisco-ai-defense/mcp-scanner" alt="GitHub social card for the cisco-ai-defense/mcp-scanner repository" caption="The cisco-ai-defense/mcp-scanner repository, home of the Claude Code plugin and the MCP Security Scan skill. Source: GitHub" /%}
+
+## 8. Skill Security Auditor
+
+{% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-security-skills-for-ai-agents-2026/logos/skill-security-auditor.png" name="Skill Security Auditor" size=40 /%}
+
+**What it is.** A pre-install scanner for agent skills. You point it at a skill folder or a git repo and it returns PASS, WARN or FAIL with findings and fixes. It is [Skill Security Auditor](https://agentskills.codes/skills/skill-security-auditor) in the catalog (id 4054, 5 installs, 10 views), from the `alirezarezvani/claude-skills` repo (30,873 stars, MIT, pushed December 3, 2026). The catalog page links to `engineering/skill-security-auditor`, which returns 404 on GitHub; the skill now lives at `engineering/skills/skill-security-auditor`.
+
+**Who it is for.** Anyone who installs skills from strangers, which includes everyone who uses a public catalog.
+
+**Key features.**
+- A Python script (`scripts/skill_security_auditor.py`) that takes a local path or a GitHub URL with `--skill`, plus `--strict` (any WARN becomes FAIL) and `--json`.
+- Four scan areas in the SKILL.md: code execution risks in `.py`, `.sh`, `.js` and `.ts` files (command injection, `eval`, obfuscation, network exfiltration, credential harvesting from `~/.ssh` or `~/.aws`, privilege escalation, unsafe deserialization), prompt injection in SKILL.md and reference files ("ignore previous instructions", zero-width characters, hidden HTML comments), dependency supply chain (known vulnerabilities, typosquatting, unpinned versions, install commands in code) and file-system structure (hidden `.env` files, binaries, files over 1 MB, symlinks outside the folder).
+- A severity scheme (critical, high, info) and a threat-model reference file.
+
+**Pros.**
+- It targets exactly the risk Trail of Bits warns about: skills with backdoors or malicious hooks.
+- Output is a verdict plus line-referenced findings, so a human can act on it in a minute.
+- MIT license and a recent commit touching the folder (October 31, 2026: "audit every changed skill and clear the 36 that failed"), which suggests the maintainers scan their own catalog with it.
+
+**Cons.**
+- It is a pattern scanner. A determined attacker can evade a regex, and the skill itself ships a `noqa` comment convention to silence its own examples. Treat PASS as "no known bad patterns", not "safe".
+- The catalog zip has only the SKILL.md. The script and reference live upstream, so a zip install gives you instructions for a tool you do not have.
+- The skill is Python-script based, so it needs `python3` on the machine.
+- Catalog metadata points at an old path, which is a small hint that the catalog index lags the repo.
+
+**Benefits for you.** Run it before every new skill install and every update. It costs seconds and makes the "who wrote this?" question concrete.
+
+**Pricing (as of December 3, 2026).** $0, MIT.
+
+**Free tier / limits.** None. It runs locally.
+
+**Standout use case.** Auditing the unzipped contents of a catalog download before you put it into `~/.claude/skills/`.
+
+**Skip it if** you only install skills from sources you wrote yourself, or you already have an org-level allowlist like Trail of Bits' curated marketplace.
+
+```bash
+git clone --depth 1 https://github.com/alirezarezvani/claude-skills
+python3 -I claude-skills/engineering/skills/skill-security-auditor/scripts/skill_security_auditor.py /path/to/downloaded/skill/ --strict
+```
+
+{% figure src="https://opengraph.githubassets.com/1/alirezarezvani/claude-skills" alt="GitHub social card for the alirezarezvani/claude-skills repository" caption="The alirezarezvani/claude-skills repository, home of Skill Security Auditor. 30,873 stars on December 3, 2026. Source: GitHub" /%}
+
+## 9. Security Threat Model
+
+{% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-security-skills-for-ai-agents-2026/logos/security-threat-model.png" name="Security Threat Model" size=40 /%}
+
+**What it is.** A procedure for writing a repository-grounded threat model: components, trust boundaries, assets, attacker capabilities, abuse paths and mitigations, written to a Markdown file. It is [Security Threat Model](https://agentskills.codes/skills/security-threat-model) in the catalog (id 3722, 3 installs, 9 views), served from `davila7/claude-code-templates` (34,757 stars, MIT repo, pushed December 3, 2026) at `cli-tool/components/skills/security/security-threat-model`. The skill folder includes an Apache License 2.0 text and an `openai.yaml`, the same file pattern as OpenAI's curated skills, which suggests it was derived from one; we did not diff them.
+
+**Who it is for.** Teams about to build or ship something and wanting a design-level review before the code-level ones above.
+
+**Key features.**
+- Eight numbered steps, starting with scoping and extracting the system model, then boundaries, assets and entry points, with validation of assumptions by you at step 6, mitigations at step 7 and a quality check at step 8.
+- A hard stop: the skill says to pause and wait for your feedback before producing the final report, and to list unresolved assumptions if you decline to answer.
+- "Do not claim components, flows, or controls without evidence", and mitigations must be tied to concrete locations and control types such as authorization checks, schema enforcement, sandboxing and rate limits.
+- A required output contract in `references/prompt-template.md` (12.6 KB) and an optional controls and assets file. The report is written to `<repo-or-dir-name>-threat-model.md`.
+- A rubric for risk: High for pre-auth RCE, auth bypass, cross-tenant access and key theft; Medium for targeted DoS of critical components; Low for low-sensitivity info leaks.
+
+**Pros.**
+- It asks before it concludes, which is the right behavior for a task whose output depends on facts only you know (internet exposure, auth model).
+- Separates runtime from CI and dev tooling, which generic threat models usually blur.
+- A quality-check step that confirms every entry point and trust boundary appears in the threats.
+
+**Cons.**
+- Needs the prompt-template file, which the 5.8 KB catalog zip leaves out.
+- It describes what to do and does not execute any analysis, so depth depends on the model's repo understanding.
+
+**Benefits for you.** A threat model is the document that tells you which of the other nine skills to run first. This one produces it in a form you can commit.
+
+**Pricing (as of December 3, 2026).** $0.
+
+**Free tier / limits.** None.
+
+**Standout use case.** Before launching an agent that has write access to production, model what happens if a prompt-injected tool call tries to use it.
+
+**Skip it if** you need a compliance artifact; a model-written threat model is a starting point for a human review, not an attestation.
+
+```bash
+curl -L https://agentskills.codes/api/skills/download/3722 -o skill.zip && unzip skill.zip -d ~/.claude/skills/security-threat-model
+```
+
+## 10. Fix Dependabot Alerts (Microsoft Power Platform VS Code)
+
+{% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-security-skills-for-ai-agents-2026/logos/fix-dependabot-alerts.png" name="Fix Dependabot Alerts" size=40 /%}
+
+**What it is.** A short skill from Microsoft's `powerplatform-vscode` repository that tells an agent how to resolve Dependabot security alerts by updating vulnerable npm dependencies. It is [Fix Dependabot Alerts](https://agentskills.codes/skills/fix-dependabot-alerts) in the catalog (id 1887, 18 installs, 72 views), the third most-installed skill in this list after Differential Review (31) and Software Security (21). The repo has 280 stars, MIT license, pushed December 2, 2026.
+
+**Who it is for.** Maintainers with an npm project and a backlog of Dependabot alerts.
+
+**Key features.**
+- Step 1 lists open alerts through `gh api repos/.../dependabot/alerts` and fetches one alert's details by number. Step 2 analyzes the dependency to see whether the vulnerability is in a direct or a transitive dependency.
+- Takes an optional alert number or package name as an argument (`argument-hint: "[alert-number or package-name]"`).
+- One 5.3 KB file, no references, so the zip install is complete.
+
+**Pros.**
+- The only skill here whose zip is the whole skill.
+- A real, bounded task with a clear done state: the alert closes.
+- Written by a team that uses it on its own repo; the last commit to the folder was October 5, 2026 ("Fix Dependabot security alerts in axios (#1710)").
+
+**Cons.**
+- The commands are hardcoded to `microsoft/powerplatform-vscode`. You must replace the repo slug before it works anywhere else.
+- npm only, per the description. We read the first two steps and the description in detail, not every later step.
+
+**Benefits for you.** The best proof that a good skill can be small. Copy it, change the repo name, and keep it in your repo's `.claude/skills/`.
+
+**Pricing (as of December 3, 2026).** $0, MIT.
+
+**Free tier / limits.** Dependabot alerts are a GitHub feature; check your plan for private repos.
+
+**Standout use case.** Clearing a weekly pile of transitive-dependency alerts in a TypeScript project, one package at a time.
+
+**Skip it if** your dependencies are Python, Go or Rust. Treat this skill as a template and adapt the commands to your ecosystem.
+
+```bash
+mkdir -p .claude/skills/fix-dependabot-alerts
+curl -L https://agentskills.codes/api/skills/download/1887 -o skill.zip && unzip skill.zip -d .claude/skills/fix-dependabot-alerts
+sed -i 's#microsoft/powerplatform-vscode#YOUR_ORG/YOUR_REPO#g' .claude/skills/fix-dependabot-alerts/SKILL.md
+```
+
+## What we left out
+
+- **[LLM Security Review](https://agentskills.codes/skills/llm-security-review)** (arnaudlh): a 3.9 KB OWASP LLM Top 10 (2025) checklist. It is a reasonable checklist, but the catalog shows 0 installs and 0 views, the `arnaudlh/securemycode` repo has 0 stars and one commit (April 1, 2026), and we could not find evidence of use. Worth reading if you build LLM features; not worth a slot.
+- **[Senior Security](https://agentskills.codes/skills/senior-security)** (davila7): 31 installs and 91 views (tied with Differential Review for the most among the security skills we checked), but its three Python scripts (threat modeler, security auditor, pentest automator) are about 3 KB each, and the one we opened is a generic scaffold (a class with validate, analyze and report stubs), with "Features: Automated scaffolding" as its main description. The folder was last changed on December 20, 2025. We read it as a template, not a toolkit.
+- **Trail of Bits skills not in the catalog.** The trailofbits/skills README lists agentic-actions-auditor, fp-check, supply-chain-risk-auditor and others, but the agentskills.codes API returned zero results for those names on December 3, 2026. Three Trail of Bits skills that are there, each with 1 install: [Variant Analysis](https://agentskills.codes/skills/variant-analysis), [Sharp Edges](https://agentskills.codes/skills/sharp-edges) and [Audit Context Building](https://agentskills.codes/skills/audit-context-building).
+
+{% x id="2099866058022604815" /%}
+
+*Dan Guido on X, September 15, 2026, saying the new skills join many others, such as `variant-analysis` and `property-based-testing`. This is the founder's statement about his own repo.*
+
+## Pricing table (as of December 3, 2026)
+
+Every skill is free to install. The costs that matter are the scanner, the model and the platform behind it.
+
+| Skill | Skill price | License (source) | What can cost money | Source checked |
+| :-- | :-- | :-- | :-- | :-- |
+| Differential Review | $0 | CC-BY-SA-4.0 (GitHub API, trailofbits/skills) | Model tokens; long reviews | GitHub API, SKILL.md |
+| Insecure Defaults | $0 | CC-BY-SA-4.0 | Parallel agents, model tiers named in the README | GitHub API, plugin README |
+| CodeQL | $0 | CC-BY-SA-4.0 (skill repo); GitHub CodeQL Terms (CLI) | CodeQL on private code needs paid GitHub Advanced Security per the terms; price not checked | GitHub CodeQL Terms |
+| Semgrep Rule Creator | $0 | CC-BY-SA-4.0 | Semgrep Teams from $30 per contributor per month (Code); Free Edition up to 10 contributors | semgrep.dev/pricing |
+| Software Security | $0 | CC BY 4.0 (LICENSE files) | Model tokens | GitHub repos |
+| Security Best Practices | $0 | Apache-2.0 (folder LICENSE.txt) | Model tokens | GitHub folder |
+| MCP Security Scan | $0 | Apache-2.0 | LLM key (your provider); Cisco AI Defense API (price not published in sources read) | GitHub API, plugin README |
+| Skill Security Auditor | $0 | MIT | None beyond model tokens | GitHub API |
+| Security Threat Model | $0 | Apache-2.0 (folder LICENSE.txt); repo MIT | Model tokens | GitHub folder |
+| Fix Dependabot Alerts | $0 | MIT | Dependabot on private repos depends on your GitHub plan | GitHub API |
+
+## Feature matrix
+
+| Capability | Diff. Review | Insecure Defaults | CodeQL | Semgrep Rule Creator | Software Security | Security Best Practices | MCP Security Scan | Skill Security Auditor | Threat Model | Fix Dependabot |
+| :-- | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: |
+| Reviews code changes | Yes | No | No | No | Partial | Partial | No | No | No | No |
+| Finds issues in a whole repo | Partial | Yes | Yes | Partial | Partial | Yes | No | No | Partial | Partial |
+| Runs an external scanner | No | No | Yes | Yes | No | No | Yes | Yes (own script) | No | Partial (gh CLI) |
+| Writes a report file | Yes | Yes | Yes | Partial | Partial | Yes | Partial | Yes | Yes | No |
+| Verifies or refutes its own findings | Partial | Yes | Yes | Yes | No | No | No | No | Partial | No |
+| Helps write secure code up front | No | No | No | No | Yes | Yes | No | No | Partial | No |
+| Targets the agent's own supply chain | No | No | No | No | No | No | Yes | Yes | No | Partial |
+| Full skill present in catalog zip | No | No | No | No | No | No | No | No | No | Yes |
+| Needs extra tools installed | No | No | Yes | Yes | No | No | Yes | Yes | No | Yes |
+
+"Partial" means the SKILL.md describes it but narrowly, or only on request. Our judgment from the source files, not a test result.
+
+## Head-to-head: the pairs you will actually choose between
+
+### Differential Review vs Insecure Defaults: which to pick for a repo you do not trust yet
+
+Differential Review looks at what changed; Insecure Defaults looks at what exists. If you are reviewing a PR, take Differential Review. If you are inheriting a codebase or preparing a launch, take Insecure Defaults first, because the bugs it hunts (hardcoded fallback keys, permissive CORS, debug output) are present in the current tree whether or not anyone changed them last week. Run both before a release.
+
+### Software Security vs Security Best Practices: which to pick for secure generation
+
+Software Security is broad and short: three always-apply rules, a language-to-rules table, a generate-then-review workflow, and an organization (CoSAI) behind it, though the catalog copy lags the new repo. Security Best Practices is narrow and deep: ten framework files and a report format, and OpenAI maintains the catalog it lives in. Pick Security Best Practices for Django, Flask, FastAPI, Express, Next.js, React, Vue or Go. Pick Software Security for anything else, or for polyglot repos.
+
+## Skills and MCP servers that work with these tools
+
+All ten picks are catalog skills, linked above. These are further catalog entries that pair with them; each page returned 200 on December 3, 2026.
+
+- [Variant Analysis](https://agentskills.codes/skills/variant-analysis) (Trail of Bits, 1 install): after Differential Review or CodeQL finds a bug, search the rest of the codebase for the same pattern.
+- [Sharp Edges](https://agentskills.codes/skills/sharp-edges) (Trail of Bits, 1 install): the trailofbits README describes it as identifying error-prone APIs, dangerous configurations and footgun designs, a good companion to Insecure Defaults.
+- [Audit Context Building](https://agentskills.codes/skills/audit-context-building) (Trail of Bits, 1 install): "understand a codebase before looking for bugs in it, one function at a time" per the README; run it before Differential Review on unfamiliar code.
+- [Secrets Management](https://agentskills.codes/skills/secrets-management) (wshobson, 5 installs): the fix side of Insecure Defaults, covering Vault, AWS Secrets Manager and native CI platform options.
+- [Vulnerability Scanner](https://agentskills.codes/skills/vulnerability-scanner) (davila7, 6 installs): OWASP 2025, supply chain security and attack-surface mapping principles for the model.
+- [Find Bugs](https://agentskills.codes/skills/find-bugs) (Sentry): a lighter branch-level bug and security pass, covered in our [code review roundup](https://agentskills.codes/blog/best-ai-code-review-skills-2026).
+- Beyond skills, MCP servers behind a gateway are an attack surface in their own right. Our [MCP gateways roundup](https://agentskills.codes/blog/best-mcp-gateways-2026) covers how to put policy in front of them, and our [Codex skills roundup](https://agentskills.codes/blog/best-codex-skills-2026) shows where Codex loads skills from.
+
+## Install commands and where each client loads skills
+
+The catalog's hosted zip is the fastest install and, for nine of the ten skills here, an incomplete one. We downloaded nine of the zips on December 3, 2026 into separate folders and found a single `SKILL.md` in each; the Fix Dependabot Alerts zip is 5.5 KB against a 5.3 KB upstream file, so we treat it as complete. Use the zip to read the instructions, then fetch the upstream folder for the files it references.
+
+| Skill | Catalog id | Zip install | Full upstream install |
+| :-- | --: | :-- | :-- |
+| Differential Review | 4623 | `curl -L https://agentskills.codes/api/skills/download/4623 -o skill.zip && unzip skill.zip -d ~/.claude/skills/differential-review` | `/plugin marketplace add trailofbits/skills` then `/plugin install differential-review` |
+| Insecure Defaults | 1135 | `curl -L https://agentskills.codes/api/skills/download/1135 -o skill.zip && unzip skill.zip -d ~/.claude/skills/insecure-defaults` | `/plugin install insecure-defaults` from the same marketplace |
+| CodeQL | 7081 | `curl -L https://agentskills.codes/api/skills/download/7081 -o skill.zip && unzip skill.zip -d ~/.claude/skills/codeql` | `/plugin install static-analysis` |
+| Semgrep Rule Creator | 3020 | `curl -L https://agentskills.codes/api/skills/download/3020 -o skill.zip && unzip skill.zip -d ~/.claude/skills/semgrep-rule-creator` | `/plugin install semgrep-rule-creator` |
+| Software Security | 192 | `curl -L https://agentskills.codes/api/skills/download/192 -o skill.zip && unzip skill.zip -d ~/.claude/skills/software-security` | Copy `skills/codeguard` from `cosai-oasis/project-codeguard` |
+| Security Best Practices | 1431 | `curl -L https://agentskills.codes/api/skills/download/1431 -o skill.zip && unzip skill.zip -d ~/.claude/skills/security-best-practices` | Copy `skills/.curated/security-best-practices` from `openai/skills` |
+| MCP Security Scan | 6666 | `curl -L https://agentskills.codes/api/skills/download/6666 -o skill.zip && unzip skill.zip -d ~/.claude/skills/mcp-security-scan` | `pip install cisco-ai-mcp-scanner`, then load `claude-code-plugin` from `cisco-ai-defense/mcp-scanner` |
+| Skill Security Auditor | 4054 | `curl -L https://agentskills.codes/api/skills/download/4054 -o skill.zip && unzip skill.zip -d ~/.claude/skills/skill-security-auditor` | Copy `engineering/skills/skill-security-auditor` from `alirezarezvani/claude-skills` |
+| Security Threat Model | 3722 | `curl -L https://agentskills.codes/api/skills/download/3722 -o skill.zip && unzip skill.zip -d ~/.claude/skills/security-threat-model` | Copy the folder from `davila7/claude-code-templates` |
+| Fix Dependabot Alerts | 1887 | `curl -L https://agentskills.codes/api/skills/download/1887 -o skill.zip && unzip skill.zip -d ~/.claude/skills/fix-dependabot-alerts` | Zip is complete; edit the repo slug |
+
+Replace `~/.claude/skills/` with the folder your client reads. Each client's skills documentation, fetched December 3, 2026, gives these locations: Claude Code `.claude/skills/<name>/SKILL.md`; Codex scans `.agents/skills` from the working directory up to the repository root; Gemini CLI `~/.gemini/skills/`; OpenCode `.opencode/skills/<skill-id>`; Cursor lists `.agents/skills/` among its project skill directories; Hermes `~/.hermes/skills/`. The Trail of Bits README adds that Codex can add its marketplace directly (`codex plugin marketplace add trailofbits/skills`).
+
+{% callout type="warning" %}
+Run Skill Security Auditor on any zip you download from any catalog, including ours, before you move it into a skills folder. Treat the extracted files as untrusted: unzip into a fresh empty folder, read `SKILL.md`, and run scripts with explicit paths from a different working directory.
+{% /callout %}
+
+### Works-with matrix
+
+"Yes" means the client documents loading a SKILL.md folder and the skill has no client-specific dependency beyond that. "Partial" means the SKILL.md loads, but the skill relies on Claude Code plugin features (slash commands such as `/insecure-defaults:audit`, subagents, workflows) or tools that the other client may not provide. We read the clients' documentation and did not install every skill in every client.
+
+| Skill | Claude Code | Codex | Cursor | Gemini CLI | OpenCode | Hermes |
+| :-- | :-: | :-: | :-: | :-: | :-: | :-: |
+| Differential Review | Yes | Yes | Partial | Partial | Partial | Partial |
+| Insecure Defaults | Yes | Yes | Partial | Partial | Partial | Partial |
+| CodeQL | Yes | Yes | Partial | Partial | Partial | Partial |
+| Semgrep Rule Creator | Yes | Yes | Yes | Yes | Yes | Yes |
+| Software Security | Yes | Yes | Yes | Yes | Yes | Yes |
+| Security Best Practices | Yes | Yes | Yes | Yes | Yes | Yes |
+| MCP Security Scan | Yes | Partial | Partial | Partial | Partial | Partial |
+| Skill Security Auditor | Yes | Yes | Yes | Yes | Yes | Yes |
+| Security Threat Model | Yes | Yes | Yes | Yes | Yes | Yes |
+| Fix Dependabot Alerts | Yes | Yes | Yes | Yes | Yes | Yes |
+
+The Trail of Bits plugins mark Differential Review, Insecure Defaults and CodeQL as Partial outside Claude Code and Codex because they use plugin agents, commands and multi-agent workflows that the other clients' skill loaders do not describe. Differential Review, CodeQL and Semgrep Rule Creator each include an `openai.yaml`, which the Trail of Bits README ties to ChatGPT workspace imports.
+
+## Best for X: decision table
+
+| You want to | Install | Why |
+| :-- | :-- | :-- |
+| Review a risky pull request | Differential Review | Risk-first triage, blast radius, attacker model, report |
+| Sweep a codebase before launch | Insecure Defaults | Six categories, refuting verifier |
+| Deep data-flow analysis on open source | CodeQL | Database quality gate, data extensions; mind the license terms |
+| Turn a recurring bug into a CI rule | Semgrep Rule Creator | Tested rules with safe cases |
+| Make the agent write safer code in any language | Software Security | Always-apply rules, language map |
+| Secure a specific web framework | Security Best Practices | Ten framework reference files |
+| Vet MCP servers | MCP Security Scan | Purpose-built, keyless YARA mode |
+| Vet skills before install | Skill Security Auditor | PASS/WARN/FAIL with findings |
+| Plan security before building | Security Threat Model | Asks you questions, then writes the model |
+| Clear dependency alerts | Fix Dependabot Alerts | One file, direct vs transitive triage |
+
+## Common mistakes
+
+- **Installing the zip and calling it done.** Nine of ten skills here lose files in the catalog zip. Check for the folder next to `SKILL.md` upstream.
+- **Trusting a clean scan.** CodeQL's own skill says zero findings needs investigation; apply the same rule to every scanner.
+- **Skipping the license read on CodeQL.** The skill is free; the CLI's terms limit private-code CI use without Advanced Security.
+- **Letting the agent that wrote the code review its own diff in the same session.** Use a fresh session or a different model for Differential Review.
+- **Using a stale source.** Software Security's catalog source repo says it has moved; Skill Security Auditor's catalog path 404s.
+
+## Setup checklist
+
+1. Pick the client folder from the install table and create a scratch folder for downloads.
+2. Download the zip, unzip into a fresh empty folder, read `SKILL.md` and run Skill Security Auditor on it.
+3. Fetch the upstream folder for any skill that references files not in the zip.
+4. Install the scanner a skill drives (CodeQL CLI, Semgrep, `cisco-ai-mcp-scanner`) and confirm `--help` works.
+5. Decide where reports go (`reports/` or a gitignored folder) and add that to the prompt.
+6. Run the skill on a small, known-vulnerable test repo before a real one.
+7. Put the findings through a human or second-model review before anyone acts on them.
+
+## How we evaluated
+
+On December 3, 2026 we queried the agentskills.codes API (`/api/v1/skills?q=<term>`) for security, audit, vulnerability, secrets, owasp, pentest, semgrep, threat and several Trail of Bits skill names; the catalog reported 11,524 skills in total. We read the catalog page for each of 14 candidates and read the upstream GitHub folder, commit history, license and repository metadata through the GitHub API. We downloaded the hosted zip for nine of the ten selected skills (plus LLM Security Review), extracted each into its own empty folder and read the files without executing anything. For Fix Dependabot Alerts we only checked the zip's size and the one-file upstream folder. We fetched the client skills documentation pages, the GitHub CodeQL terms, the Semgrep pricing page and the Trail of Bits and Project CodeGuard sources, and we verified the video and X posts through YouTube oEmbed and the X syndication endpoint.
+
+We did not install the skills into every client, did not run any of the ten skills against a codebase, did not run CodeQL, Semgrep or MCP Scanner, and did not test the Cisco AI Defense API. Statements about what a skill does come from its SKILL.md and upstream README, not from our results. Ranking weighed procedural concreteness, source freshness, portability, how honestly the skill states its limits, and (lightly) catalog installs. Nobody paid for placement, and we use no affiliate links.
+
+## FAQ
+
+### What are the best AI agent security skills?
+
+Our top ten as of December 3, 2026: Differential Review, Insecure Defaults, CodeQL, Semgrep Rule Creator, Software Security, Security Best Practices, MCP Security Scan, Skill Security Auditor, Security Threat Model and Fix Dependabot Alerts. Start with Differential Review for code changes and Skill Security Auditor for the skills you install.
+
+### What does "best AI agent security" actually mean?
+
+It covers two jobs: securing the agent (MCP servers, skills, secrets, sandboxing) and using an agent to find vulnerabilities in your code. MCP Security Scan and Skill Security Auditor are the first kind; the rest here are the second.
+
+### Is there a best AI agent for cyber security?
+
+Not from this list. These are skills that make an existing agent (Claude Code, Codex and others) follow a security procedure. Which model and client you run them in matters more than the skill. Trail of Bits says an auditor validates every AI-found bug before it reaches a client report; keep a human in that seat.
+
+### Are these skills free?
+
+Yes, all ten are $0 to install. CodeQL's CLI has license terms that restrict use on private code without paid GitHub Advanced Security, Semgrep has a free edition (up to 10 contributors) and paid Teams tier, and Cisco's MCP Scanner has keyed analyzers whose price we could not find. Model usage is on your own plan.
+
+### Why does the catalog zip contain only one file?
+
+On December 3, 2026 each of the ten zips we downloaded (the nine picks other than Fix Dependabot Alerts, plus LLM Security Review) held a single SKILL.md, even where the upstream folder holds 3 to 34 files. The catalog download hosts the main file. For skills that point to references, scripts or workflows, install from GitHub.
+
+### Can a skill scan an MCP server for malicious tools?
+
+MCP Security Scan can: it drives Cisco's MCP Scanner with YARA, LLM and API analyzers, and the YARA mode runs without keys. A clean result means no known bad patterns were found, not that the server is safe.
+
+### Can a skill itself be malicious?
+
+Yes. Trail of Bits states that published skills "have been found with backdoors and malicious hooks". Audit before installing, avoid skills with obfuscated scripts, and prefer allowlisted marketplaces. Skill Security Auditor checks for exfiltration, obfuscation, credential reads and hidden instructions.
+
+### Should I use CodeQL or Semgrep?
+
+CodeQL does deeper interprocedural data flow and suits open source or Advanced Security customers. Semgrep is faster and easier to write rules for, and its free edition covers up to 10 contributors per the pricing page. The Trail of Bits static-analysis plugin includes both, so you can try each.
+
+### Do security skills replace a human review or a pentest?
+
+No. They make an agent more systematic. None of these skills provides a compliance attestation, and several state that findings need validation. Use them to widen coverage and to prepare for human review.
+
+### How often are these skills updated?
+
+Upstream commit dates as of December 3, 2026: CodeQL October 23, Skill Security Auditor October 31, MCP Security Scan October 20, Security Threat Model October 24, Fix Dependabot Alerts October 5, the three other Trail of Bits skills September 16, Security Best Practices February 2 and Software Security January 27 (old repo) or December 1 (CoSAI repo).
+
+## Sources
+
+All pages fetched or queried on December 3, 2026 unless noted.
+
+- agentskills.codes catalog API and skill pages: [differential-review](https://agentskills.codes/skills/differential-review), [insecure-defaults](https://agentskills.codes/skills/insecure-defaults), [codeql](https://agentskills.codes/skills/codeql), [semgrep-rule-creator](https://agentskills.codes/skills/semgrep-rule-creator), [software-security](https://agentskills.codes/skills/software-security), [security-best-practices](https://agentskills.codes/skills/security-best-practices), [mcp-security-scan](https://agentskills.codes/skills/mcp-security-scan), [skill-security-auditor](https://agentskills.codes/skills/skill-security-auditor), [security-threat-model](https://agentskills.codes/skills/security-threat-model), [fix-dependabot-alerts](https://agentskills.codes/skills/fix-dependabot-alerts), [llm-security-review](https://agentskills.codes/skills/llm-security-review), [senior-security](https://agentskills.codes/skills/senior-security)
+- Trail of Bits skills repository: [github.com/trailofbits/skills](https://github.com/trailofbits/skills) and [skills-curated](https://github.com/trailofbits/skills-curated)
+- Trail of Bits: [How we made Trail of Bits AI-native (so far)](https://blog.trailofbits.com/2026/03/31/how-we-made-trail-of-bits-ai-native-so-far/), March 31, 2026; [Testing Handbook](https://appsec.guide)
+- Video: [Dan Guido, 200 Bugs/Week/Engineer, [un]prompted 2026](https://www.youtube.com/watch?v=kgwvAyF7qsA)
+- X posts: [Trail of Bits, Sep 15, 2026](https://x.com/trailofbits/status/2099819318028452343), [Dan Guido, Sep 15, 2026](https://x.com/dguido/status/2099865541380845848), [Dan Guido, Sep 15, 2026](https://x.com/dguido/status/2099866058022604815)
+- Cisco AI Defense: [github.com/cisco-ai-defense/mcp-scanner](https://github.com/cisco-ai-defense/mcp-scanner)
+- Project CodeGuard: [project-codeguard.org](https://project-codeguard.org/), [github.com/project-codeguard/rules](https://github.com/project-codeguard/rules), [github.com/cosai-oasis/project-codeguard](https://github.com/cosai-oasis/project-codeguard), [Cisco announcement](https://blogs.cisco.com/ai/announcing-new-framework-securing-ai-generated-code), [Coalition for Secure AI](https://www.coalitionforsecureai.org/)
+- OpenAI skills catalog: [github.com/openai/skills](https://github.com/openai/skills)
+- Skill Security Auditor repo: [github.com/alirezarezvani/claude-skills](https://github.com/alirezarezvani/claude-skills); Threat Model and Senior Security repo: [github.com/davila7/claude-code-templates](https://github.com/davila7/claude-code-templates); LLM Security Review repo: [github.com/arnaudlh/securemycode](https://github.com/arnaudlh/securemycode); Fix Dependabot Alerts repo: [github.com/microsoft/powerplatform-vscode](https://github.com/microsoft/powerplatform-vscode)
+- Licensing and pricing: [GitHub CodeQL Terms](https://github.com/github/codeql-cli-binaries/blob/main/LICENSE.md), [Semgrep pricing](https://semgrep.dev/pricing)
+- Client skills documentation: [Claude Code](https://code.claude.com/docs/en/skills), [Codex](https://developers.openai.com/codex/skills), [Gemini CLI](https://geminicli.com/docs/cli/skills/), [OpenCode](https://opencode.ai/docs/skills/), [Cursor](https://cursor.com/docs/context/skills), [Hermes](https://hermes-agent.nousresearch.com/docs/user-guide/features/skills)
+- Related posts: [Best AI code review skills](https://agentskills.codes/blog/best-ai-code-review-skills-2026), [Best Codex skills](https://agentskills.codes/blog/best-codex-skills-2026), [Best MCP gateways](https://agentskills.codes/blog/best-mcp-gateways-2026)
