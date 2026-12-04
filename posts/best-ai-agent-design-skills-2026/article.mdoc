@@ -1,0 +1,796 @@
+If you search for the best AI design agent, you will find two different things sold under one name: products that generate designs for you, and small instruction packages (skills) that make the coding agent you already use better at design. This post covers the second kind. We compared ten design skills from the [agentskills.codes catalog](https://agentskills.codes/) that handle UI, brand and graphics work, ranked them on source freshness, install counts, license and how much of the skill survives the hosted download, and wrote down what each one will and will not do.
+
+The short version: UI UX Pro Max is the broadest UI skill, Frontend Design is the best free pick for avoiding generic AI pages, SVG Precision is the only one here that builds and validates vector graphics with a script, and the two Figma skills from OpenAI are what you want if a designer hands you a Figma file. Everything below is dated December 4, 2026, and every number is labelled with where it came from.
+
+{% youtube id="C0fNUdjQxeY" title="Code to Canvas: Claude Code | Figma (official Figma video)" /%}
+
+*Figma's official video on Claude Code to Figma (title and channel confirmed through YouTube oEmbed). It is relevant to the two Figma read skills below, which cover the opposite direction, Figma into code.*
+
+## Short answer: which design skills to install first
+
+- **Best overall for UI work:** [UI UX Pro Max](https://agentskills.codes/skills/ui-ux-pro-max). Largest install count of the ten (1,909 as of December 4, 2026), MIT licensed, and the upstream repo had a commit the same day we checked.
+- **Best free pick for distinctive front-end design:** [Frontend Design](https://agentskills.codes/skills/frontend-design) from Anthropic. A 9,462 byte `SKILL.md` that mostly teaches the agent what to avoid.
+- **Best for graphics and diagrams:** [SVG Precision](https://agentskills.codes/skills/svg-precision). A deterministic build, validate and render CLI. We built and validated an SVG with it (details in the section).
+- **Best for design-to-code from Figma:** [Figma](https://agentskills.codes/skills/figma) plus [Figma Implement Design](https://agentskills.codes/skills/figma-implement-design). Both need the Figma MCP server and a seat that allows enough tool calls.
+- **Best open source for Figma automation without the official MCP:** [Figma Use](https://agentskills.codes/skills/figma-use), an MIT CLI with a skill on top. It drives the Figma desktop app.
+- **Best for icons:** [Better Icons](https://agentskills.codes/skills/better-icons), a skill and MCP server that searches 200+ Iconify libraries.
+- **Best for posters and static art:** [Canvas Design](https://agentskills.codes/skills/canvas-design), which outputs PNG and PDF.
+- **Best for infographics:** [Infographic Creation](https://agentskills.codes/skills/infographic-creation) from the AntV team.
+- **Best for brand consistency:** [Brand Guidelines](https://agentskills.codes/skills/brand-guidelines), best used as a template you rewrite with your own palette and fonts.
+
+None of these is an "agent" on its own. A skill is a folder with a `SKILL.md` that your agent loads when the task matches. Anthropic's Claude Code documentation describes it as: "Create a SKILL.md file with instructions, and Claude adds it to its toolkit." OpenAI's Codex documentation says the agent starts with each skill's name and description and loads the full instructions only when it decides to use the skill. That progressive loading is why you can install ten design skills without paying for ten sets of instructions on every prompt.
+
+{% callout type="warning" %}
+**Read this before you install from the catalog.** We downloaded the hosted zip for each pick on December 4, 2026 and every one contained a single file, `SKILL.md`. For skills whose upstream repo ships scripts, fonts, references or data (UI UX Pro Max, SVG Precision, Canvas Design, both Figma skills), the hosted zip alone gives you the instructions but not those extra files. Install from the upstream GitHub folder when a skill depends on them. Each section says which.
+{% /callout %}
+
+## How we ranked them
+
+We built the candidate pool by querying the catalog API (`https://agentskills.codes/api/v1/skills?q=<term>&limit=50&sort=installs`) for design, figma, brand, graphic, svg, image and canva, merging the results by slug, and reading the `SKILL.md` for every serious candidate. For the shortlist we then pulled the upstream GitHub repository for each skill and checked four things:
+
+1. **Installs and views on agentskills.codes** as of December 4, 2026. These are the catalog's own counters, not GitHub downloads, and they only measure installs made through this site.
+2. **Source freshness.** The date of the last commit touching the skill's folder, read from the GitHub API on December 4, 2026, plus repository stars where useful.
+3. **License.** Taken from the repository or the skill's own `LICENSE` file. "None detected" means the GitHub API reported no license for the repository, not that the author forbids use.
+4. **Scope fit and honesty of the package.** Does the `SKILL.md` do what its description says, and does the hosted download contain everything it needs?
+
+We did not run any of these skills inside Claude Code, Codex, Cursor, Gemini CLI, OpenCode or Hermes, and we did not measure output quality. What we did run is listed in [How we evaluated](#how-we-evaluated). If you want a narrower web-UI-only list, our earlier roundup [Best Claude Code skills for web design](https://agentskills.codes/blog/best-claude-code-skills-for-web-design-2026) covers ten web design skills, and this post deliberately widens the scope to brand, vector and Figma work.
+
+## Master comparison table
+
+Installs are from the agentskills.codes API on December 4, 2026. "Last commit" is the last commit touching the skill's upstream folder (GitHub API, same date). All ten skills are free to download; costs come from your AI client, from Figma seats where Figma is involved, and from any API keys a skill needs.
+
+| Skill | Install count (Dec 4, 2026) | Pricing | Free tier | Open source | Key limit | Standout |
+|---|---|---|---|---|---|---|
+| {% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-ai-agent-design-skills-2026/logos/ui-ux-pro-max.png" name="UI UX Pro Max" size=24 /%} UI UX Pro Max | 1,909 | Free (MIT) | Whole skill | Yes (MIT) | Hosted zip has SKILL.md only; search script is upstream | Searchable styles, palettes, fonts, UX rules and stack guidelines |
+| {% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-ai-agent-design-skills-2026/logos/frontend-design.png" name="Frontend Design" size=24 /%} Frontend Design | 481 | Free (Apache 2.0 license file in folder) | Whole skill | Yes | Pure instructions, no tooling | Calls out the default look of AI-generated pages |
+| {% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-ai-agent-design-skills-2026/logos/svg-precision.png" name="SVG Precision" size=24 /%} SVG Precision | 527 | Free (no license detected) | Whole skill | Source public, license unclear | PNG render needs CairoSVG; hosted zip lacks scripts | Spec in, validated SVG out |
+| {% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-ai-agent-design-skills-2026/logos/figma.png" name="Figma" size=24 /%} Figma | 22 | Free skill; needs Figma MCP access | Figma Starter, tight MCP limits | Source public, Figma Developer Terms | Beta; Figma may change or stop it | Fetches design context, screenshots, variables and assets |
+| {% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-ai-agent-design-skills-2026/logos/figma-implement-design.png" name="Figma Implement Design" size=24 /%} Figma Implement Design | 24 | Free skill; needs Figma MCP access | Figma Starter, tight MCP limits | Source public, same repo as Figma | Needs a working Figma MCP connection | Seven-step node-to-code workflow |
+| Infographic Creation | 120 | Free (MIT) | Whole skill | Yes (MIT) | Hosted SKILL.md reads like the project README | Infographics from plain text via the AntV framework |
+| {% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-ai-agent-design-skills-2026/logos/canvas-design.png" name="Canvas Design" size=24 /%} Canvas Design | 26 | Free (Apache 2.0 license file in folder) | Whole skill | Yes | Fonts live upstream (81 entries in canvas-fonts) | Poster and static art as PNG or PDF |
+| {% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-ai-agent-design-skills-2026/logos/better-icons.png" name="Better Icons" size=24 /%} Better Icons | 35 | Free (MIT) | Whole skill | Yes (MIT) | Needs Node (npx) or the MCP server | 200+ icon libraries via Iconify |
+| {% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-ai-agent-design-skills-2026/logos/figma-use.png" name="Figma Use" size=24 /%} Figma Use | 9 | Free (MIT) | Whole skill | Yes (MIT) | Drives the Figma desktop app; Figma 126+ needs a patch or pipe mode | 100+ CLI commands to create and edit Figma nodes |
+| {% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-ai-agent-design-skills-2026/logos/brand-guidelines.png" name="Brand Guidelines" size=24 /%} Brand Guidelines | 9 | Free (Apache 2.0 license file in folder) | Whole skill | Yes | Encodes Anthropic's brand, not yours | Template for brand colors and fonts |
+
+## How a design skill loads in each client
+
+All six clients we list later document the same file format: a folder containing `SKILL.md` with a name and description. Where they differ is the folder. The paths below come from each client's own documentation (checked December 4, 2026):
+
+| Client | Skill folder (from docs) | Docs |
+|---|---|---|
+| Claude Code | `.claude/skills/<name>/` (project) and `~/.claude/skills/` (user) | [code.claude.com/docs/en/skills](https://code.claude.com/docs/en/skills) |
+| Codex | A directory with `SKILL.md`, plus optional `scripts/`, `references/`, `assets/` | [developers.openai.com/codex/skills](https://developers.openai.com/codex/skills) |
+| Cursor | `.agents/skills/` and `.cursor/skills/` | [cursor.com/docs/context/skills](https://cursor.com/docs/context/skills) |
+| Gemini CLI | `~/.gemini/skills/` or the `~/.agents/skills/` alias; workspace `.gemini/skills/` | [geminicli.com/docs/cli/skills](https://geminicli.com/docs/cli/skills/) |
+| OpenCode | `.opencode/skills/<skill-id>/` | [opencode.ai/docs/skills](https://opencode.ai/docs/skills/) |
+| Hermes | `~/.hermes/skills/` | [Hermes skills docs](https://hermes-agent.nousresearch.com/docs/user-guide/features/skills) |
+
+{% x id="1978855432123723909" /%}
+
+*Anthropic's October 16, 2025 post introducing Skills for Claude, the packaging format the other clients in the table now document too.*
+
+Design work adds one wrinkle: the agent often needs to see the result, so skills that call a browser, a Figma MCP server or a render script only help if your client can run those tools. That is why each pick below lists what it needs.
+
+## The 10 picks
+
+### 1. UI UX Pro Max
+
+{% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-ai-agent-design-skills-2026/logos/ui-ux-pro-max.png" name="UI UX Pro Max" size=40 /%}
+
+**What it is.** A UI and UX knowledge base wrapped in a skill. The `SKILL.md` (18,462 bytes in the hosted copy) describes itself as searchable local guidance: 80 searchable styles (51 active), 194 product palettes with reasoning profiles, 74 font pairings, 141 UX guidelines, 105 curated icons, 20 GSAP presets, 25 chart types and 23 technology stacks. Those are the skill's own figures in its body text. Its YAML description lists smaller numbers (50 styles, 21 palettes, 50 font pairings, 20 charts, 8 stacks), so the description is out of date relative to the body. We trust neither number as a quality measure; they describe the size of the data set.
+
+**Who it is for.** Developers who ship UI without a designer and want the agent to pick a coherent style, palette and type pairing, then apply stack-specific rules for React, Next.js, Vue, Svelte, SwiftUI, React Native, Flutter or Tailwind.
+
+**Key features.**
+
+- A prioritized rule table: accessibility first (contrast of 4.5:1, alt text, keyboard navigation), then touch targets (minimum 44 by 44 px), performance, style selection, layout, typography and color, animation, forms, navigation and charts.
+- A search script, run as `python scripts/search.py "<query>" --domain <domain>`, with a `--design-system` mode for new pages and a `--stack` mode for implementation detail. It needs Python 3 and no external packages, per the skill.
+- A workflow that persists a design system as a master file plus per-page overrides, and can export design tokens.
+- A pre-delivery checklist for app UI.
+
+**Pros.**
+
+- Biggest adoption in this list: 1,909 installs and 2,023 views on agentskills.codes as of December 4, 2026.
+- Actively maintained: the upstream repo (nextlevelbuilder/ui-ux-pro-max-skill, MIT) showed a commit at 2026-12-04T16:04:37Z and about 158,698 stars when we queried GitHub on December 4, 2026.
+- Rules are ordered by priority, so the agent is told to fix accessibility before polish.
+- The skill tells the agent to treat search results as recommendations that never override the user or the repo's conventions.
+
+**Cons.**
+
+- The hosted zip is one file. The search script, data and references live upstream, so a catalog-only install gives you the instructions without the data they point to.
+- The body and the description disagree on the size of the data set.
+- Breadth means opinionated defaults; on a project with an existing design system you need to tell the agent to follow that system instead.
+- A large skill: 18 KB of instructions plus on-demand references costs context when it triggers.
+
+**Benefits for your use case.** If you want one skill that covers style choice, palette, type, accessibility and stack conventions, this is the one that tends to replace three or four smaller ones. It is the most reasonable "install first" pick for general UI work.
+
+**Pricing and free tier.** Free and MIT licensed. No paid plan found in the repository or the skill (as of December 4, 2026).
+
+**Limits.** Requires Python 3 for the search script. Hosted zip lacks the script and data.
+
+**Standout use case.** Starting a new dashboard or landing page: run the `--design-system` query once, persist the result, and make every later page prompt reference it.
+
+**Skip it if** you already have a mature design system and only need implementation help, or you want a short instruction file instead of a data-backed skill.
+
+**Setup.**
+
+```bash
+ # Hosted zip (SKILL.md only, id 191)
+curl -L https://agentskills.codes/api/skills/download/191 -o skill.zip && unzip skill.zip -d ~/.claude/skills/ui-ux-pro-max
+
+ # For the scripts and data, copy the upstream folder instead:
+ # https://github.com/nextlevelbuilder/ui-ux-pro-max-skill/tree/main/.claude/skills/ui-ux-pro-max
+ # Then run from inside the installed skill folder:
+python3 scripts/search.py "fintech dashboard" --design-system
+```
+
+### 2. Frontend Design
+
+{% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-ai-agent-design-skills-2026/logos/frontend-design.png" name="Frontend Design" size=40 /%}
+
+**What it is.** Anthropic's own front-end design skill from the anthropics/skills repository. It is a 9,462 byte `SKILL.md` plus a `LICENSE.txt` (Apache License 2.0). The catalog lists it with 481 installs and 544 views as of December 4, 2026. The last commit touching its folder was 2026-09-03 (GitHub API), and the parent repository had more than 204,000 stars the same day.
+
+**Who it is for.** Anyone who has asked an agent for a landing page and received the same cream background, serif headline and rounded cards as everyone else.
+
+**Key features.**
+
+- It frames the agent as the design lead at a studio known for distinct visual identities, and tells it to ground the design in the actual subject matter before choosing a look.
+- It names the defaults to avoid. The skill lists clusters of generated-page tells, including a warm cream background with a high-contrast serif and a terracotta accent, near-black with one bright accent, the "identical rounded cards" kit, and template chrome such as an all-caps eyebrow above every heading.
+- A two-pass process: write a compact plan (4 to 6 named hex colors, type roles, layout concept, principles), review it against the brief, then build and critique.
+- Typography rules, such as keeping line lengths under 80 characters and choosing typefaces deliberately.
+- A restraint rule: spend boldness in one place and keep the rest disciplined.
+
+**Pros.**
+
+- Easy to audit: the whole skill reads in a few minutes.
+- Official Anthropic source with a clear license file.
+- Brief-first: it says the brief's own words win over its defaults.
+
+**Cons.**
+
+- No scripts, no token export, no component library. It changes how the agent thinks, not what it can produce.
+- The "tells" list is a snapshot of what generated pages look like now; the skill itself says these traits are legitimate for some briefs.
+- No visual verification step: it does not tell the agent to render and inspect the page.
+
+**Benefits for your use case.** If your main complaint is that agent-built interfaces look generic, this is the highest-leverage 9 KB you can add. It costs almost nothing in context and does not impose a stack.
+
+**Pricing and free tier.** Free. The folder carries an Apache License 2.0 file.
+
+**Limits.** None technical. Output quality depends on the model and on how specific your brief is.
+
+**Standout use case.** Marketing pages and portfolio sites where identity matters more than components.
+
+**Skip it if** you need a data-backed system (palettes, font pairings, checklists) or you are implementing a fixed design from Figma, where the design already decided the look.
+
+**Setup.**
+
+```bash
+curl -L https://agentskills.codes/api/skills/download/1 -o skill.zip && unzip skill.zip -d ~/.claude/skills/frontend-design
+```
+
+### 3. SVG Precision
+
+{% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-ai-agent-design-skills-2026/logos/svg-precision.png" name="SVG Precision" size=40 /%}
+
+**What it is.** A skill for deterministic SVG generation, validation and rendering, from the dkyazzentwatwa/chatgpt-skills repository (141 stars on December 4, 2026). The catalog lists 527 installs and 1,229 views, the highest view count among the non-UI picks. The hosted `SKILL.md` is only 1,013 bytes; the upstream folder also has `scripts/svg_cli.py`, a `svg_skill` package, `self_test.py`, `references/spec.md`, `references/recipes.md`, `agents/openai.yaml` and example specs. The last commit touching the folder was 2026-04-08. GitHub reported no license for the repository.
+
+**Who it is for.** Anyone who wants icons, diagrams, charts, UI mockups or technical drawings as real SVG files with correct structure, rather than a model's free-hand path coordinates.
+
+**Key features.**
+
+- A five-step workflow: turn the request into a spec with fixed dimensions and coordinates, build the SVG from the spec, validate it, and optionally render a PNG preview.
+- Rules that keep output predictable: set `viewBox`, width and height explicitly, prefer absolute coordinates and simple shapes, treat text as risky when exact rendering matters, avoid exotic filters.
+- A CLI with four subcommands: `build`, `validate`, `render` and `diff`.
+
+**What we ran.** On December 4, 2026 we sparse-cloned the folder, ran `python3 -I scripts/svg_cli.py --help` (it listed build, validate, render and diff), built `scripts/examples/ui_card.json` into a 991 byte SVG, and validated it: the validator returned `"errors": []` and `"warnings": []`. The `render` command failed with "CairoSVG not available", so we did not test PNG output or `diff`. We did not review the rendered picture.
+
+**Pros.**
+
+- Verified working build and validate path with no network and no packages beyond Python.
+- Spec-first design makes output reproducible and diffable in git.
+- Small instruction file, so low context cost.
+- High catalog traction for a non-UI skill (527 installs).
+
+**Cons.**
+
+- The hosted zip contains only the 1 KB `SKILL.md`; without the upstream `scripts/` the workflow cannot run.
+- No license detected on the source repository, which matters for team or commercial adoption.
+- PNG render and diff require CairoSVG (and Pillow for diff), which we did not install.
+- Not a design-judgment skill: it makes SVG correct, not good-looking.
+
+**Benefits for your use case.** For diagrams and icons that must survive code review and re-rendering, a spec file plus a validator beats asking a model to emit raw SVG every time.
+
+**Pricing and free tier.** Free. License unclear (none detected on GitHub as of December 4, 2026), so check with the author before redistributing.
+
+**Limits.** Needs Python 3 for the CLI; CairoSVG for PNG.
+
+**Standout use case.** Architecture diagrams and UI mockups kept as versioned SVG specs.
+
+**Skip it if** you want illustration or a polished brand mark. This is for structure, not art direction.
+
+**Setup.**
+
+```bash
+ # Get the full folder (the hosted zip, id 405, has SKILL.md only)
+git clone --depth 1 --filter=blob:none --sparse https://github.com/dkyazzentwatwa/chatgpt-skills
+cd chatgpt-skills && git sparse-checkout set svg-precision-skill
+python3 svg-precision-skill/scripts/svg_cli.py build svg-precision-skill/scripts/examples/ui_card.json card.svg
+python3 svg-precision-skill/scripts/svg_cli.py validate card.svg
+```
+
+### 4. Figma
+
+{% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-ai-agent-design-skills-2026/logos/figma.png" name="Figma" size=40 /%}
+
+**What it is.** OpenAI's curated Figma skill from the openai/skills catalog (the "Skills Catalog for Codex", 29,326 stars on December 4, 2026). The hosted `SKILL.md` is 3,246 bytes and tells the agent how to use the Figma MCP server for design-driven implementation. The upstream folder also contains `references/figma-mcp-config.md`, `references/figma-tools-and-prompts.md`, an `agents` folder and an `assets` folder. The catalog shows 22 installs and 66 views. The last commit touching the folder was 2026-03-25.
+
+**Who it is for.** Teams where a designer owns the source of truth in Figma and the agent writes the React or other front-end code.
+
+**Key features.**
+
+- A required flow the agent must follow: call `get_design_context` for the node, fall back to `get_metadata` if the response is too large, call `get_screenshot` for a visual reference, download assets, translate the output into the project's conventions, then validate against Figma.
+- Rules that treat the MCP output (usually React plus Tailwind) as a representation of the design, not as final code style, and push the agent to reuse the project's tokens and components.
+- Asset rules: if the server returns a localhost source for an image or SVG, use it directly and do not add new icon packages or placeholders.
+- Link-based prompting: copy the frame link, hand it to the client, and the client extracts the node ID.
+
+**Pros.**
+
+- Backed by the vendor ecosystem: the skill's folder carries a Figma license file and the MCP server is Figma's own.
+- The "screenshot plus design context before coding" rule catches a common failure where the agent codes from a text description alone.
+
+**Cons.**
+
+- It is a thin rules file. Without a working Figma MCP connection it does nothing.
+- The license file says the materials are governed by the Figma Developer Terms and are "currently offered as a Beta feature" that Figma "may modify, suspend, or discontinue... at any time without notice."
+- Hosted zip is `SKILL.md` only; the two references are upstream.
+- Rate limits apply (see below), so a large frame can burn through a Starter or View seat quickly.
+
+**Benefits for your use case.** If you already pay for Figma seats, this is the cheapest way to stop the agent from guessing at spacing and colors. The enforced order (context, screenshot, build, validate) is the main value.
+
+**Pricing and free tier.** The skill is free. The cost is the Figma seat behind the MCP server. From Figma's rate-limit page and pricing page, checked December 4, 2026:
+
+- Per Figma's "Rate limits & access" page, View and Collab seats on every plan get up to 20 MCP tool calls per month. Full and Dev seats get up to 200 per day and 10 per minute on Professional, 200 per day and 15 per minute on Organization, and 600 per day and 20 per minute on Enterprise. Education plans match Professional. Figma says it may change limits at any time.
+- The pricing page lists Starter as free, Professional Full seats at $16 per month, Organization Full seats at $55 per month (billed annually) and Enterprise Full seats at $90 per month (billed annually). Dev seats are $12, $25 and $35 and Collab seats $3, $5 and $5 on the same plans. The Professional listing names "Advanced Dev Mode inspection and MCP Server" as a key feature. We did not capture whether the $16 figure is the monthly or the annual price, so confirm the billing toggle on [figma.com/pricing](https://www.figma.com/pricing/).
+- Some tools are exempt from the per-minute limits, including tools that write to Figma such as `create_new_file` and `generate_figma_design`, and actions that use Figma AI credits.
+
+**Limits.** Beta status, plan and seat limits, and the requirement that the account can access the file.
+
+**Standout use case.** Turning one frame or component into code that matches your existing component library instead of a copy of Figma's React output.
+
+**Skip it if** your designs are not in Figma, or you only need code-first design judgment (use Frontend Design or UI UX Pro Max instead).
+
+**Setup.**
+
+```bash
+curl -L https://agentskills.codes/api/skills/download/917 -o skill.zip && unzip skill.zip -d ~/.claude/skills/figma
+ # Then connect the Figma MCP server in your client and give it a frame link:
+ # https://figma.com/design/:fileKey/:fileName?node-id=1-2
+```
+
+{% figure src="https://cdn.sanity.io/images/599r6htc/regionalized/0f5d1b9409d1aaa0f08d55176f146c779e259fca-1480x832.png?w=1200&q=70&fit=max&auto=format" alt="Header image from the Figma blog post introducing the Dev Mode MCP server" caption="Header image of Figma's launch post for its MCP server, which describes the beta as bringing Figma into the developer workflow for design-informed code generation. Source: Figma blog" /%}
+
+### 5. Figma Implement Design
+
+{% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-ai-agent-design-skills-2026/logos/figma-implement-design.png" name="Figma Implement Design" size=40 /%}
+
+**What it is.** The longer sibling of the Figma skill, from the same openai/skills folder set. The hosted `SKILL.md` is 11,721 bytes and defines a seven-step workflow for translating Figma nodes into production code at 1:1 visual fidelity. The catalog shows 24 installs and 60 views and files it under Coding rather than Design. Last upstream commit: 2026-03-25.
+
+**Who it is for.** Front-end developers implementing a specific component or screen from a Figma URL or from the current selection in the Figma desktop app.
+
+**Key features.**
+
+- Seven numbered steps: get the node ID (parse it from a URL, or use the desktop selection when the `figma-desktop` server is connected), fetch design context, capture a screenshot, download assets, translate to project conventions, reach 1:1 parity, validate against Figma.
+- Explicit skill boundaries. If the user wants to create or edit nodes inside Figma, it points to a skill named `figma-use`. For full-page screens built in Figma from code, `figma-generate-design`. For Code Connect mappings, `figma-code-connect-components`. For writing agent rules files, `figma-create-design-system-rules`. Those sibling skills are referenced by relative path and are not in the hosted zip.
+- Sections on component organization, design system integration and code quality, with two worked examples (a button and a dashboard layout).
+- URL format guidance: `https://figma.com/design/:fileKey/:fileName?node-id=1-2`.
+
+**Pros.**
+
+- The clearest step-by-step of the Figma skills, with validation built in.
+- Tells the agent when to stop and hand off to another skill, which keeps responsibilities narrow.
+- Handles both the remote MCP server (link-based) and the desktop server (selection-based), and notes that selection-based prompting only works with the desktop server.
+
+**Cons.**
+
+- Same beta, terms and seat limits as the Figma skill.
+- References sibling skills that are not included in the hosted download. The catalog's own `figma-use` skill is a different project (by dannote, see pick 9), so do not assume the names refer to the same file. We did not verify which upstream skill the relative link resolves to.
+- Prerequisites list an established design system or component library as preferred; on a bare project the translation step has little to map to.
+- Requires a working MCP connection, which this skill does not set up.
+
+**Benefits for your use case.** Use it when fidelity matters and you want a repeatable checklist: the same seven steps for every component, which makes agent output easier to review.
+
+**Pricing and free tier.** Free skill. Same Figma plan and seat costs and rate limits as above (as of December 4, 2026).
+
+**Limits.** Seat-based MCP quotas, beta terms, and the single-connection requirement.
+
+**Standout use case.** Pixel-accurate buttons, cards and dashboards where a reviewer will compare against the Figma frame.
+
+**Skip it if** you only need the short rule list in the Figma skill, or you want the agent to write into Figma rather than read from it.
+
+**Setup.**
+
+```bash
+curl -L https://agentskills.codes/api/skills/download/898 -o skill.zip && unzip skill.zip -d ~/.claude/skills/figma-implement-design
+```
+
+### 6. Infographic Creation
+
+
+**What it is.** The catalog entry for AntV's infographic framework, with 120 installs and 358 views as of December 4, 2026. The upstream project, antvis/Infographic, is MIT licensed and had 7,220 stars with a push on 2026-12-02. Its `skills` folder holds five skills (infographic-creator, infographic-item-creator, infographic-structure-creator, infographic-syntax-creator and infographic-template-updater). The last commit touching that folder was 2026-04-20.
+
+**Important caveat.** The hosted `SKILL.md` (9,585 bytes) is the project README: badges, a feature list, install and quick-start links. It reads like documentation rather than step-by-step agent instructions. The agent-facing skills are in the upstream `skills` folder. Install from there if you want the dedicated creator skills.
+
+**Who it is for.** People who need infographics, process diagrams and data posters from plain text, and who are comfortable with a JavaScript library.
+
+**Key features (from the README text).**
+
+- A declarative infographic syntax tuned for AI generation, with streaming output and rendering.
+- About 200 built-in templates, data-item components and layouts.
+- A theme system with hand-drawn, gradient and pattern styles.
+- A built-in editor so generated results can be edited further.
+- SVG output by default. Install with `npm install @antv/infographic`.
+
+**Pros.**
+
+- Strong upstream: MIT, active repo, official docs and a gallery site at infographic.antv.vision.
+- SVG output is editable and scalable, unlike raster-only generators.
+- The syntax is designed so a model emits compact text rather than hundreds of lines of drawing code.
+
+**Cons.**
+
+- The hosted skill file is mostly marketing and links, so the agent gets little procedural guidance from it.
+- You need Node and an npm package; there is no script in the hosted zip.
+- Template-driven: you get polished layouts, not free-form illustration.
+- We did not run the library.
+
+**Benefits for your use case.** For "turn this report section into a one-page visual" tasks, a template engine gives more consistent output than a model drawing from scratch.
+
+**Pricing and free tier.** Free, MIT. The GitHub releases list 0.2.19 as the latest tag (published 2026-05-06, checked December 4, 2026).
+
+**Limits.** JavaScript runtime required; output quality bounded by available templates.
+
+**Standout use case.** Weekly reports, onboarding one-pagers and process visuals generated from text.
+
+**Skip it if** you need photographic or illustrative art (see Canvas Design) or exact-coordinate diagrams (see SVG Precision).
+
+**Setup.**
+
+```bash
+curl -L https://agentskills.codes/api/skills/download/359 -o skill.zip && unzip skill.zip -d ~/.claude/skills/infographic-creation
+ # Upstream agent skills: https://github.com/antvis/Infographic/tree/main/skills
+npm install @antv/infographic
+```
+
+{% figure src="https://repository-images.githubusercontent.com/1054812421/de39c53f-53b2-42cf-8d80-070065435002" alt="Social preview image of the antvis/Infographic GitHub repository" caption="GitHub social preview for antvis/Infographic, the repository behind the Infographic Creation skill. Source: GitHub (antvis)" /%}
+
+### 7. Canvas Design
+
+{% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-ai-agent-design-skills-2026/logos/canvas-design.png" name="Canvas Design" size=40 /%}
+
+**What it is.** An Anthropic skill, from the anthropics/skills repository, for creating posters and static art as PNG or PDF. The hosted `SKILL.md` is 11,980 bytes. Upstream, the folder also has a `LICENSE.txt` (Apache License 2.0) and a `canvas-fonts` directory with 81 entries. The catalog lists 26 installs and 112 views. The last commit touching the folder was 2026-04-20.
+
+**Who it is for.** People who want a one-off poster, cover or piece of art with a coherent visual concept, not a UI.
+
+**Key features.**
+
+- A two-phase method. First write a "visual philosophy" as a short manifesto (name the movement in one or two words, then four to six paragraphs on space, form, color and composition). Then express it on a canvas as a PDF or PNG.
+- Output rules: only `.md`, `.pdf` and `.png` files; the finished work is described as about 90 percent visual design and 10 percent text.
+- Guidance on text as a visual element and on using fonts as part of the art, with a multi-page option.
+- A final-pass instruction that tells the agent to refine for craftsmanship.
+
+**Pros.**
+
+- A distinctive method: the philosophy step gives the agent a creative constraint to follow through the whole piece.
+- Official Anthropic source with a license file in the folder.
+
+**Cons.**
+
+- Not for brand-accurate layouts. The skill pushes the agent toward original artistic expression and away from templates, and text is kept minimal.
+- The hosted zip does not include the `canvas-fonts` folder. The skill says to download fonts as needed, which needs network access from the agent.
+- Heavy on aspirational language ("museum quality"); results depend on the model and on whether your client can draw to a canvas.
+- We did not run it and cannot say what the output looks like.
+
+**Benefits for your use case.** A good fit for event posters, album-style covers and personal art projects where you want a point of view, not a template.
+
+**Pricing and free tier.** Free; Apache 2.0 file in the upstream folder.
+
+**Limits.** Needs a client that can execute code to produce PNG or PDF; fonts live upstream.
+
+**Standout use case.** One strong poster concept with a written philosophy you can reuse for a series.
+
+**Skip it if** you need text-heavy collateral, a logo system or anything that must match brand guidelines.
+
+**Setup.**
+
+```bash
+curl -L https://agentskills.codes/api/skills/download/324 -o skill.zip && unzip skill.zip -d ~/.claude/skills/canvas-design
+ # For fonts, copy the upstream folder: https://github.com/anthropics/skills/tree/main/skills/canvas-design
+```
+
+### 8. Better Icons
+
+{% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-ai-agent-design-skills-2026/logos/better-icons.png" name="Better Icons" size=40 /%}
+
+**What it is.** A skill and MCP server for searching and retrieving icons, from the better-auth/better-icons repository (1,510 stars, MIT, last commit 2026-04-02). The hosted `SKILL.md` is 3,654 bytes. The catalog lists 35 installs and 49 views. The skill says the CLI searches 200+ icon libraries through Iconify and returns SVGs.
+
+**Who it is for.** Developers who keep asking the agent for an icon and getting an emoji, a hand-drawn path or a package they did not want.
+
+**Key features.**
+
+- CLI commands: `better-icons search <query> [--prefix] [--limit] [--json]`, `better-icons get <icon-id> [--color] [--size]` and `better-icons setup [-a cursor,claude-code] [-s global|project]` to register the MCP server.
+- Icon IDs use `prefix:name`, for example `lucide:home`.
+- MCP tool shapes documented in the skill: search (limit 1 to 999, default 32), get one icon, batch-get several icons, recommend icons for a use case with a solid or outline style, and sync an icon into a project as a React, Vue, Svelte, Solid or plain SVG component.
+- Batch download with `search ... -d [dir]`.
+
+**What we ran.** On December 4, 2026 we ran `npx better-icons search arrow --limit 3 --json` and `npx better-icons get lucide:home`. The search returned a JSON list of 32 icon ids with `"total":32` (we did not investigate why `--limit 3` did not shorten it), and `get` returned `<svg>` markup for the Lucide home icon using `currentColor`. We did not test the MCP server or the sync tool.
+
+**Pros.**
+
+- Verified working with no configuration beyond Node.
+
+**Cons.**
+
+- Depends on the Iconify network service and an npm package, which the hosted zip does not include.
+- Mixed icon sets in one project will look inconsistent unless you pin a `--prefix`.
+- npm shows version 1.0.4 last modified 2026-01-22, so it is not on a fast release cadence.
+
+**Benefits for your use case.** Icons are a common source of generic AI output. Pinning one set (for example `lucide`) and letting the agent fetch SVGs gives consistent results.
+
+**Pricing and free tier.** Free, MIT.
+
+**Limits.** Needs Node (`npx`) or Bun; network access.
+
+**Standout use case.** Sweeping a UI for emoji icons and replacing them with one consistent set.
+
+**Skip it if** you already have a custom icon system, or your project forbids runtime fetching from third-party services.
+
+**Setup.**
+
+```bash
+curl -L https://agentskills.codes/api/skills/download/2544 -o skill.zip && unzip skill.zip -d ~/.claude/skills/better-icons
+npm install -g better-icons
+better-icons get lucide:home --color '#333' > icon.svg
+better-icons setup -a claude-code -s project
+```
+
+### 9. Figma Use
+
+{% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-ai-agent-design-skills-2026/logos/figma-use.png" name="Figma Use" size=40 /%}
+
+**What it is.** A skill over a separate open-source CLI, dannote/figma-use (615 stars, MIT, latest release v0.13.5 published 2026-07-03, last push 2026-11-21 as of December 4, 2026). The repository describes it as "Control Figma from the command line. Full read/write access for AI agents... 100+ commands." The hosted `SKILL.md` is 18,716 bytes. The catalog shows 9 installs and 18 views, so adoption is small.
+
+**Who it is for.** Teams that want an agent to create and edit nodes inside Figma without the official MCP write tools, and who accept running a tool against the desktop app.
+
+**Key features (from the skill).**
+
+- Commands such as `figma-use create frame --width 400 --height 300 --fill "#FFF" --layout VERTICAL --gap 16`, `figma-use create icon mdi:home`, `figma-use set fill <id> "$Colors/Primary"`, `figma-use node move`, and `figma-use status` to check the connection.
+- A JSX-style render path: pipe markup into `figma-use render --stdin`, then export JSX back out, edit and re-render.
+- Variables as tokens, components defined with `.figma.tsx` files, variants, diffs and XPath queries. Storybook export is labelled experimental.
+- A note that Figma 126 and later blocks remote debugging: run `figma-use patch` once and restart Figma, or use `figma-use daemon start --pipe`, which launches Figma with a debug pipe and needs no patching.
+
+**Pros.**
+
+- The most direct write path to Figma in this list, with a CLI an agent can script.
+- MIT licensed with an active repository and tagged releases.
+- Covers tokens, components and variants, not just shapes.
+
+**Cons.**
+
+- The workaround for newer Figma versions modifies or launches the desktop app in a non-standard way. Treat it as a tool for a developer machine, and check your company's policy first.
+- Low catalog adoption (9 installs) and one maintainer.
+- The hosted zip is the skill file only; the CLI must be installed separately from the repository.
+- Figma's own X post below announces a `use_figma` MCP tool, so the gap this CLI fills may narrow.
+- We did not run it.
+
+**Benefits for your use case.** If your pipeline needs repeatable scripted edits to a Figma file, this is the only pick here that offers that surface.
+
+**Pricing and free tier.** Free, MIT. Needs a Figma desktop installation and a Figma account; Figma plan costs apply as usual.
+
+**Limits.** Desktop app required; Windows, macOS and Linux notes are in the skill.
+
+**Standout use case.** Generating a token-driven component set or batch-updating styles across frames.
+
+**Skip it if** you only read from Figma (use the Figma and Figma Implement Design skills) or you cannot run unofficial tooling against Figma.
+
+**Setup.**
+
+```bash
+curl -L https://agentskills.codes/api/skills/download/2471 -o skill.zip && unzip skill.zip -d ~/.claude/skills/figma-use
+ # Install the CLI from https://github.com/dannote/figma-use, then:
+figma-use status
+```
+
+{% x id="2036434766661296602" /%}
+
+*Figma's own post, dated March 24, 2026, announces that agents can design directly on the Figma canvas through a `use_figma` MCP tool plus skills, in an open beta.*
+
+### 10. Brand Guidelines
+
+{% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-ai-agent-design-skills-2026/logos/brand-guidelines.png" name="Brand Guidelines" size=40 /%}
+
+**What it is.** Anthropic's skill for applying a brand's colors and typography to artifacts, from the anthropics/skills repository. The hosted `SKILL.md` is 2,278 bytes, with an Apache License 2.0 file upstream. The catalog lists 9 installs and 140 views. The last commit touching the folder was 2026-04-20.
+
+**What is in it.** The skill encodes Anthropic's own brand, not a generic one. Colors: dark `#141413`, light `#faf9f5`, mid gray `#b0aea5`, light gray `#e8e6dc`, and accents orange `#d97757`, blue `#6a9bcc` and green `#788c5d`. Typography: Poppins for headings and Lora for body, with Arial and Georgia fallbacks. The skill notes that fonts should be pre-installed for best results.
+
+**Who it is for.** Anyone who wants a worked example of a brand skill they can fork. The right way to use it is to copy the structure and replace the values with your own palette, fonts, and usage rules.
+
+**Pros.**
+
+- Tiny and readable, so it is easy to fork and audit.
+- Shows the minimum viable shape of a brand skill: named colors with roles, a type pairing, fallbacks, and how to apply them to text and shapes.
+- Official source with a license file.
+
+**Cons.**
+
+- As shipped it applies Anthropic's brand, so it is the wrong skill for your product unless you edit it.
+- No logo, spacing, imagery or voice rules.
+
+**A closer alternative to fork.** The catalog also has [Applying Brand Guidelines](https://agentskills.codes/skills/applying-brand-guidelines) from the anthropics/claude-cookbooks repository (MIT, 8 installs, 117 views as of December 4, 2026, last folder commit 2025-11-28). Its 4,970 byte `SKILL.md` uses a fictional "Acme Corporation" with named colors, hex and RGB values, and a font hierarchy (H1 32pt bold, H2 24pt, H3 18pt, body 11pt), aimed at documents. Its description targets generated documents, while Brand Guidelines targets any artifact and mentions python-pptx for applying colors. Pick whichever shape is closer to your output and fork it.
+
+**Benefits for your use case.** A brand skill moves "use our blue" from a retyped prompt to a file the agent loads. Fork it and review it like code.
+
+**Pricing and free tier.** Free; Apache 2.0.
+
+**Limits.** None technical; coverage is limited to colors and fonts.
+
+**Standout use case.** Keeping generated slides, HTML artifacts and reports on-brand once you replace the values.
+
+**Skip it if** you have a full brand system with logo and layout rules and want the agent to enforce those; write a custom skill with references instead.
+
+**Setup.**
+
+```bash
+curl -L https://agentskills.codes/api/skills/download/142 -o skill.zip && unzip skill.zip -d ~/.claude/skills/brand-guidelines
+ # Then edit SKILL.md: replace the colors, fonts and keywords with your own
+```
+
+{% figure src="https://assets.claude.com/e4b264424c992d5dc8f29ee10d1dd0662e34a6ca.jpg?w=1200&h=630&fit=crop" alt="Open graph image from the Claude Design product page" caption="Preview image from Anthropic's Claude Design page, a hosted product that is separate from the skills in this list. Its page describes it as: describe a visual and Claude builds a first version, on brand. Source: Anthropic" /%}
+
+{% x id="2045156267690213649" /%}
+
+*Anthropic's April 17, 2026 announcement of Claude Design, a hosted product that is separate from the skills above.*
+
+## Pricing, license and size at a glance
+
+Prices as of December 4, 2026. All ten skills are free to download. The real cost sits in the client, the model, API keys and, for the Figma picks, the seat behind the MCP server.
+
+| Skill | Skill price | Source license | SKILL.md size (hosted) | Last upstream commit to folder | Extra cost to watch |
+|---|---|---|---|---|---|
+| UI UX Pro Max | Free | MIT | 18,462 B | 2026-12-04 (repo) | None found |
+| Frontend Design | Free | Apache 2.0 file in folder | 9,462 B | 2026-09-03 | None |
+| SVG Precision | Free | None detected | 1,013 B | 2026-04-08 | CairoSVG for PNG render |
+| Figma | Free | Figma Developer Terms (beta) | 3,246 B | 2026-03-25 | Figma seat: Full seat $16 (Pro), $55 (Org), $90 (Enterprise) per month on the pricing page |
+| Figma Implement Design | Free | Same repo as Figma | 11,721 B | 2026-03-25 | Same Figma seats and MCP limits |
+| Infographic Creation | Free | MIT | 9,585 B | 2026-04-20 | None found |
+| Canvas Design | Free | Apache 2.0 file in folder | 11,980 B | 2026-04-20 | None |
+| Better Icons | Free | MIT | 3,654 B | 2026-04-02 | None |
+| Figma Use | Free | MIT | 18,716 B | 2026-07-03 | Figma desktop and account |
+| Brand Guidelines | Free | Apache 2.0 file in folder | 2,278 B | 2026-04-20 | None |
+
+Figma MCP limits for the two Figma skills, per Figma's rate-limit page (December 4, 2026):
+
+| Seat | Starter | Professional | Organization | Enterprise |
+|---|---|---|---|---|
+| View, Collab | Up to 20 per month | Up to 20 per month | Up to 20 per month | Up to 20 per month |
+| Full, Dev | Not listed (dash) | 200 per day, 10 per minute | 200 per day, 15 per minute | 600 per day, 20 per minute |
+
+Figma pricing page figures, December 4, 2026 (USD per seat per month): Starter is free. Professional lists Full $16, Dev $12, Collab $3. Organization (billed annually) lists Full $55, Dev $25, Collab $5. Enterprise (billed annually) lists Full $90, Dev $35, Collab $5. The Professional card shows both Monthly and Annual toggles and we did not capture which one the $16 reflects. Figma also says it may change MCP limits at any time.
+
+## Feature matrix
+
+Yes means the skill's own text or upstream folder covers it. Partial means it is touched on or needs extra setup. No means we found nothing for it. This is a reading of the files, not a test result, except where "What we ran" says otherwise in the sections above.
+
+| Capability | UI UX Pro Max | Frontend Design | SVG Precision | Figma | Figma Implement Design | Infographic Creation | Canvas Design | Better Icons | Figma Use | Brand Guidelines |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Web UI design judgment | Yes | Yes | No | No | Partial | No | No | No | No | No |
+| Palette and type guidance | Yes | Yes | No | No | Partial | Partial | Partial | No | Partial | Yes |
+| Reads from Figma | No | No | No | Yes | Yes | No | No | No | Yes | No |
+| Writes into Figma | No | No | No | No | No | No | No | No | Yes | No |
+| Generates vector or SVG output | No | No | Yes | No | No | Yes | No | Yes | Partial | No |
+| Produces PNG or PDF art | No | No | Partial | No | No | Partial | Yes | No | Partial | No |
+| Ships its own script or CLI | Yes (upstream) | No | Yes (upstream) | No | No | Library (npm) | No | Yes (npm) | Yes (CLI) | No |
+| Accessibility rules | Yes | Partial | No | No | Partial | No | No | No | No | No |
+| Brand or token system | Yes | Partial | No | Partial | Yes | Partial | No | No | Yes | Yes |
+| Hosted zip is self-sufficient | Partial | Yes | No | Partial | Partial | Partial | Partial | Partial | Partial | Yes |
+| Needs MCP or desktop app | No | No | No | Yes | Yes | No | No | Optional | Yes | No |
+
+## Head-to-head: the closest pairs
+
+### UI UX Pro Max vs Frontend Design: which to pick
+
+Both aim to stop generic output, but they work differently. Frontend Design is 9 KB of judgment: it names the default look, asks for a short design plan and a self-critique, and leaves the choices to the model. UI UX Pro Max is a larger system: ranked rule categories, a searchable style, palette and font data set and a persisted design-system file.
+
+- **Pick Frontend Design** if you want a light, auditable skill and you are happy to supply taste in the brief.
+- **Pick UI UX Pro Max** if you want data-backed choices, accessibility checks and stack guidance, and you can install from upstream so the scripts exist.
+- **Using both** works, but tell the agent which wins when they disagree.
+
+### Figma vs Figma Implement Design vs Figma Use: which to pick
+
+The first two are the same family from OpenAI's skills catalog and both read from Figma. The third is an unrelated project that writes to Figma.
+
+| Question | Figma | Figma Implement Design | Figma Use |
+|---|---|---|---|
+| Direction | Read, then code | Read, then code (7 steps) | Create and edit nodes |
+| Size | 3,246 B | 11,721 B | 18,716 B |
+| Connects through | Figma MCP server | Figma MCP server (remote or desktop) | Figma desktop app via CLI |
+| Best when | You want a short rule set | You want a repeatable checklist | You need scripted edits in Figma |
+| Watch out for | Beta terms | Sibling skills not in the hosted zip | Patch or pipe mode on Figma 126+ |
+
+If you only pick one for design-to-code, pick Figma Implement Design and keep Figma's references handy for setup. Pick Figma Use only if writing into files is a requirement.
+
+{% x id="2023759565029003769" /%}
+
+*Figma's February 17, 2026 post introducing Claude Code to Figma. Figma's own blog frames it as code and canvas rather than code or canvas.*
+
+{% figure src="https://cdn.sanity.io/images/599r6htc/regionalized/2c55af22473845e5fb6016f99b46081c6ef54470-3200x1800.png?w=1200&q=70&fit=max&auto=format" alt="Header image for the Figma blog post The Future of Design Is Code and Canvas" caption="Image from Figma's blog post The Future of Design Is Code and Canvas, which says Claude Code to Figma is one way to give builders more choice. Source: Figma blog" /%}
+
+### SVG Precision vs Infographic Creation vs Canvas Design: which to pick
+
+All three make graphics, from three angles.
+
+- **SVG Precision** is about correctness. A spec goes in, a validated SVG comes out. Best for diagrams, icons and mockups that must be exact.
+- **Infographic Creation** is about layout from text. A template engine renders SVG from a compact declarative syntax. Best for data and process visuals.
+- **Canvas Design** is about artistic direction. A written philosophy leads to a poster in PNG or PDF. Best for one-off art.
+
+Rule of thumb: need it exact, use SVG Precision. Need it fast from text, use Infographic Creation. Need it expressive, use Canvas Design.
+
+## Skills and MCP servers that work with these tools
+
+The ten picks leave real gaps: design tokens, color accessibility, design exploration, image generation and themed documents. These catalog skills fill them. Every link below returned HTTP 200 on December 4, 2026, and every number is the catalog's own counter on that date.
+
+| Skill | Installs | Why it fits |
+|---|---|---|
+| [Theme Factory](https://agentskills.codes/skills/theme-factory) | 61 | Anthropic's collection of 10 curated themes with color palettes and font pairings for slides, documents and HTML pages. Pairs with Brand Guidelines when you want a quick preset instead of your own brand. |
+| [Design System Patterns](https://agentskills.codes/skills/design-system-patterns) | 11 | From wshobson/agents (MIT). Covers design tokens, light and dark theme switching, multi-brand theming, component libraries and design-to-code workflows with Figma tokens. A good partner for UI UX Pro Max when you need to turn choices into tokens. |
+| [Color Palette](https://agentskills.codes/skills/color-palette) | 2 | From jezweb/claude-skills (MIT). Builds an 11-shade scale from one brand hex, semantic tokens, dark mode variants and a WCAG contrast check, and outputs Tailwind v4 CSS. Low installs, but the content is specific and useful. |
+| [Design Lab](https://agentskills.codes/skills/design-lab) | 7 | From 0xdesign/design-plugin. Interviews you, builds five distinct UI variations in a temporary lab route, collects feedback and produces an implementation plan. It tells the agent to delete the temporary artifacts when you cancel or finish. No license detected on the repository. |
+| [DESIGN.md](https://agentskills.codes/skills/design-md) | 27 | From sickn33/antigravity-awesome-skills (MIT). Analyzes a Stitch project and synthesizes a semantic design system into DESIGN.md files, so it needs the Stitch MCP server. |
+| [Baoyu Image Gen](https://agentskills.codes/skills/baoyu-image-gen) | 8 | From JimLiu/baoyu-skills (MIT). A multi-provider image generation script (Google, OpenAI, Azure OpenAI, OpenRouter, DashScope, Replicate, MiniMax and others listed in the skill) that needs the provider's API key. Use it for raster art that the vector skills above cannot make. |
+| [Logo With Variants](https://agentskills.codes/skills/logo-with-variants) | 4 | From crafter-station. Converts SVG logo files into variant-based React components (icon, wordmark, logo, light and dark) following the Clerk pattern in its Elements repo. It builds components from logos you already have; it does not design logos. |
+| [Better Icons](https://agentskills.codes/skills/better-icons) | 35 | Listed above as pick 8; also usable as an MCP server through `better-icons setup`. |
+
+For earlier coverage, see our companion lists: [Best Claude Code skills for web design](https://agentskills.codes/blog/best-claude-code-skills-for-web-design-2026) (web UI only), [Best image and video MCP servers](https://agentskills.codes/blog/best-image-and-video-mcp-servers-2026) (generation tools that complement the vector skills here), and [Best AI skills for slides, docs and spreadsheets](https://agentskills.codes/blog/best-ai-skills-for-slides-docs-and-spreadsheets-2026) (where Theme Factory and Brand Guidelines also help).
+
+## Install commands for all 10
+
+Install ids come from the catalog API. Each command downloads the hosted zip, which on December 4, 2026 contained `SKILL.md` only for every one of these skills.
+
+| Skill | Catalog page | Command |
+|---|---|---|
+| UI UX Pro Max | [page](https://agentskills.codes/skills/ui-ux-pro-max) | `curl -L https://agentskills.codes/api/skills/download/191 -o skill.zip && unzip skill.zip -d ~/.claude/skills/ui-ux-pro-max` |
+| Frontend Design | [page](https://agentskills.codes/skills/frontend-design) | `curl -L https://agentskills.codes/api/skills/download/1 -o skill.zip && unzip skill.zip -d ~/.claude/skills/frontend-design` |
+| SVG Precision | [page](https://agentskills.codes/skills/svg-precision) | `curl -L https://agentskills.codes/api/skills/download/405 -o skill.zip && unzip skill.zip -d ~/.claude/skills/svg-precision` |
+| Figma | [page](https://agentskills.codes/skills/figma) | `curl -L https://agentskills.codes/api/skills/download/917 -o skill.zip && unzip skill.zip -d ~/.claude/skills/figma` |
+| Figma Implement Design | [page](https://agentskills.codes/skills/figma-implement-design) | `curl -L https://agentskills.codes/api/skills/download/898 -o skill.zip && unzip skill.zip -d ~/.claude/skills/figma-implement-design` |
+| Infographic Creation | [page](https://agentskills.codes/skills/infographic-creation) | `curl -L https://agentskills.codes/api/skills/download/359 -o skill.zip && unzip skill.zip -d ~/.claude/skills/infographic-creation` |
+| Canvas Design | [page](https://agentskills.codes/skills/canvas-design) | `curl -L https://agentskills.codes/api/skills/download/324 -o skill.zip && unzip skill.zip -d ~/.claude/skills/canvas-design` |
+| Better Icons | [page](https://agentskills.codes/skills/better-icons) | `curl -L https://agentskills.codes/api/skills/download/2544 -o skill.zip && unzip skill.zip -d ~/.claude/skills/better-icons` |
+| Figma Use | [page](https://agentskills.codes/skills/figma-use) | `curl -L https://agentskills.codes/api/skills/download/2471 -o skill.zip && unzip skill.zip -d ~/.claude/skills/figma-use` |
+| Brand Guidelines | [page](https://agentskills.codes/skills/brand-guidelines) | `curl -L https://agentskills.codes/api/skills/download/142 -o skill.zip && unzip skill.zip -d ~/.claude/skills/brand-guidelines` |
+
+For other clients, change the destination folder to the one in the client table earlier (for example `.cursor/skills/` or `~/.gemini/skills/`). Treat any downloaded archive as untrusted: unzip it into an empty folder and read `SKILL.md` before you let an agent load it, especially for skills that run scripts.
+
+## Works-with matrix
+
+All six clients document the same `SKILL.md` folder format (links in the client table above), so the instruction file loads everywhere. The differences are in the tooling each skill expects.
+
+| Skill | Claude Code | Codex | Cursor | Gemini CLI | OpenCode | Hermes | What else it needs |
+|---|---|---|---|---|---|---|---|
+| UI UX Pro Max | Yes | Yes | Yes | Yes | Yes | Yes | Python 3 and the upstream script folder |
+| Frontend Design | Yes | Yes | Yes | Yes | Yes | Yes | Nothing |
+| SVG Precision | Yes | Yes | Yes | Yes | Yes | Yes | Python 3, upstream scripts; CairoSVG for PNG |
+| Figma | Yes | Yes | Yes | Yes | Yes | Yes | A client that supports the Figma MCP server |
+| Figma Implement Design | Yes | Yes | Yes | Yes | Yes | Yes | Figma MCP server |
+| Infographic Creation | Yes | Yes | Yes | Yes | Yes | Yes | Node and `@antv/infographic` |
+| Canvas Design | Yes | Yes | Yes | Yes | Yes | Yes | Code execution to write PNG or PDF; fonts upstream |
+| Better Icons | Yes | Yes | Yes | Yes | Yes | Yes | Node or Bun and network; MCP optional |
+| Figma Use | Yes | Yes | Yes | Yes | Yes | Yes | The `figma-use` CLI and Figma desktop |
+| Brand Guidelines | Yes | Yes | Yes | Yes | Yes | Yes | Fonts installed locally |
+
+"Yes" here means the client documents skill folders, not that we tested the skill in that client. Whether a given client can reach the Figma MCP server is a separate question to check in that client's MCP docs.
+
+## Best for X: decision table
+
+| If you want to... | Pick | Why |
+|---|---|---|
+| Stop agents shipping the same generic landing page | Frontend Design | Names the defaults and requires a plan and critique |
+| Get palette, type and accessibility choices from data | UI UX Pro Max | Ranked rules plus a searchable style and palette data set |
+| Implement a Figma frame exactly | Figma Implement Design | Seven steps ending in a visual check |
+| Create or edit Figma nodes from a script | Figma Use | The only write-capable CLI here |
+| Produce a validated diagram or icon as SVG | SVG Precision | Build and validate commands (we ran both) |
+| Turn text into an infographic | Infographic Creation | About 200 templates and SVG output |
+| Make a one-off poster | Canvas Design | Philosophy-first method, PNG or PDF output |
+| Replace emoji with real icons | Better Icons | Search and fetch from 200+ icon libraries |
+| Keep documents on brand | Brand Guidelines (forked) | Smallest template for colors and fonts |
+| Generate a brand color scale with contrast checks | Color Palette | Single hex to 11 shades plus WCAG checks |
+
+## Common mistakes
+
+1. **Installing the hosted zip and assuming it is complete.** On December 4, 2026 every hosted zip we pulled was a single `SKILL.md`. If the skill text refers to `scripts/` or `references/`, fetch the upstream folder.
+2. **Stacking several taste skills at once.** Frontend Design, UI UX Pro Max, Design Lab and Theme Factory all give opinions on look. Name one primary in your prompt.
+3. **Forgetting Figma seat limits.** A View or Collab seat gets up to 20 MCP tool calls per month; one large frame can use several.
+4. **Using Brand Guidelines unedited.** It applies Anthropic's palette. Replace the values or it will quietly brand your work with someone else's colors.
+5. **Skipping a license check.** SVG Precision and Design Lab showed no license on GitHub. That is not a ban, but ask before redistributing them in a product.
+6. **Trusting generated SVG without validating it.** Run a validator or at least render the file before review.
+7. **Treating install counts as quality.** UI UX Pro Max has 1,909 installs; Color Palette has 2 but contains a specific, checkable workflow. Read the file.
+
+## Setup checklist
+
+- [ ] Decide the job: UI from scratch, UI from Figma, graphics, or brand consistency.
+- [ ] Pick one primary skill per job from the decision table.
+- [ ] Download from the catalog, then compare against the upstream folder for scripts and references.
+- [ ] Unzip into an empty folder and read `SKILL.md` before loading it.
+- [ ] Put the skill in your client's skill folder (see the client table).
+- [ ] If Figma is involved, check which seat and plan you are on against the rate-limit table before a long session.
+- [ ] Write one test prompt per skill and keep the output for comparison.
+- [ ] Check licenses for anything you will redistribute.
+- [ ] Re-check upstream commits quarterly. Figma's skills are labelled beta in their license file.
+
+## How we evaluated
+
+**Sources.** The agentskills.codes catalog API and skill pages (installs, views, categories, hosted `SKILL.md`), each skill's upstream GitHub repository through the GitHub API (last commit touching the folder, stars, license files, folder listings), Figma's pricing and MCP rate-limit pages, each client's skill documentation, and first-party posts on X and a Figma YouTube video. All were fetched on December 4, 2026.
+
+**What we ran.**
+
+- We downloaded the hosted zip for all ten picks plus several others and confirmed each contained only `SKILL.md`.
+- We sparse-cloned SVG Precision, ran `svg_cli.py --help`, built the `ui_card.json` example into an SVG, and validated it (no errors or warnings). `render` failed because CairoSVG was not installed; we did not install it.
+- We ran `npx better-icons search arrow --limit 3 --json` and `npx better-icons get lucide:home` and read the output.
+- We checked every link in this post for an HTTP 200 and every image for an `image/*` content type. We could not view the images, so the alt text follows each page's title and metadata rather than a pixel check.
+
+**What we did not do.** We did not run any skill inside Claude Code, Codex, Cursor, Gemini CLI, OpenCode or Hermes, did not run the Figma MCP server, Figma Use, Infographic Creation, Canvas Design, UI UX Pro Max or Frontend Design, and did not score output quality. We found no neutral benchmark for design skills, so there are no scores here.
+
+## FAQ
+
+### What is the best AI design agent?
+
+There is no single best one. If you mean a hosted product, Anthropic's Claude Design and Figma's own AI features are separate products that we did not review in depth. If you mean making the coding agent you already use better at design, the best starting point is UI UX Pro Max for breadth or Frontend Design for a light touch.
+
+### What are the best AI agent design skills in 2026?
+
+From this review: UI UX Pro Max, Frontend Design, SVG Precision, Figma, Figma Implement Design, Infographic Creation, Canvas Design, Better Icons, Figma Use and Brand Guidelines. We ranked on installs, source freshness, license and how complete the hosted download is.
+
+### What is the best graphic design AI agent skill?
+
+For exact vector graphics, SVG Precision. For text-to-infographic, Infographic Creation. For posters and static art, Canvas Design. For raster image generation, look at Baoyu Image Gen, which depends on your chosen provider's API key.
+
+### What is a design skill for an AI agent?
+
+A folder with a `SKILL.md` file that teaches an agent a design workflow, such as how to choose a palette, translate a Figma frame or validate an SVG. The agent reads the name and description first and loads the full text when the task matches, per the Codex and Claude Code docs.
+
+### Do I need Figma to use these?
+
+No. Only Figma, Figma Implement Design and Figma Use need Figma. The other seven work without it.
+
+### Can the Figma skills work on a free Figma plan?
+
+Figma's rate-limit table lists Starter with up to 20 tool calls per month for View and Collab seats and a dash (no allowance listed) for Full and Dev seats, and its upgrade guidance points Starter users to a Professional, Organization or Enterprise plan with a Full or Dev seat. Check the page before depending on it.
+
+### Are these skills safe to install?
+
+A skill is instructions plus, sometimes, scripts, so treat it like code. Read `SKILL.md` and any `scripts/` folder before you load it, install into an empty directory and avoid running unreviewed scripts. We found no executable content in any hosted zip because each held only `SKILL.md`, but the upstream folders for SVG Precision, UI UX Pro Max and others do ship scripts.
+
+### Why does the hosted zip not match the GitHub folder?
+
+On December 4, 2026 the hosted zips we downloaded for these skills each contained one `SKILL.md`, while the upstream repositories include additional files such as scripts, references and fonts. We do not know the catalog's packaging rules beyond that observation. Use the upstream folder when the skill depends on extra files.
+
+### How do I keep my brand consistent with an agent?
+
+Fork a small brand skill (Brand Guidelines is the shortest example), replace the colors and fonts with yours, add your logo and spacing rules, and keep it in version control. Pair it with Color Palette if you only have a single brand hex.
+
+### Which skill works best with Claude Code to Figma?
+
+Figma's February 17, 2026 post describes Claude Code to Figma as a way to bring UI built in Claude Code into Figma as editable frames. Our skills do not replace that feature. Use Frontend Design or UI UX Pro Max for the design judgment and the Figma skills when the file in Figma is the source of truth.
+
+## Sources
+
+All pages fetched on December 4, 2026 unless noted.
+
+- agentskills.codes catalog API: `https://agentskills.codes/api/v1/skills?q=<term>&limit=50&sort=installs` (design, figma, brand, graphic, svg, image, canva, ui, icon, theme, logo and others)
+- Skill pages on agentskills.codes: [ui-ux-pro-max](https://agentskills.codes/skills/ui-ux-pro-max), [frontend-design](https://agentskills.codes/skills/frontend-design), [svg-precision](https://agentskills.codes/skills/svg-precision), [figma](https://agentskills.codes/skills/figma), [figma-implement-design](https://agentskills.codes/skills/figma-implement-design), [infographic-creation](https://agentskills.codes/skills/infographic-creation), [canvas-design](https://agentskills.codes/skills/canvas-design), [better-icons](https://agentskills.codes/skills/better-icons), [figma-use](https://agentskills.codes/skills/figma-use), [brand-guidelines](https://agentskills.codes/skills/brand-guidelines)
+- Upstream repositories: [nextlevelbuilder/ui-ux-pro-max-skill](https://github.com/nextlevelbuilder/ui-ux-pro-max-skill), [anthropics/skills](https://github.com/anthropics/skills), [dkyazzentwatwa/chatgpt-skills](https://github.com/dkyazzentwatwa/chatgpt-skills/tree/main/svg-precision-skill), [openai/skills](https://github.com/openai/skills), [antvis/Infographic](https://github.com/antvis/Infographic), [better-auth/better-icons](https://github.com/better-auth/better-icons), [dannote/figma-use](https://github.com/dannote/figma-use), [0xdesign/design-plugin](https://github.com/0xdesign/design-plugin), [jezweb/claude-skills](https://github.com/jezweb/claude-skills)
+- Figma: [pricing](https://www.figma.com/pricing/), [MCP rate limits and access](https://developers.figma.com/docs/figma-mcp-server/rate-limits-access/), [MCP server docs](https://developers.figma.com/docs/figma-mcp-server/), [The Future of Design Is Code and Canvas](https://www.figma.com/blog/the-future-of-design-is-code-and-canvas/), [Introducing our Dev Mode MCP server](https://www.figma.com/blog/introducing-figma-mcp-server/)
+- Anthropic: [Claude Design](https://claude.com/product/design)
+- Client skill docs: [Claude Code](https://code.claude.com/docs/en/skills), [Codex](https://developers.openai.com/codex/skills), [Cursor](https://cursor.com/docs/context/skills), [Gemini CLI](https://geminicli.com/docs/cli/skills/), [OpenCode](https://opencode.ai/docs/skills/), [Hermes](https://hermes-agent.nousresearch.com/docs/user-guide/features/skills)
+- Posts on X: [Anthropic's Claude, Oct 16, 2025](https://x.com/claudeai/status/1978855432123723909), [Figma, Feb 17, 2026](https://x.com/figma/status/2023759565029003769), [Figma, Mar 24, 2026](https://x.com/figma/status/2036434766661296602), [Claude, Apr 17, 2026](https://x.com/claudeai/status/2045156267690213649)
+- Video: [Code to Canvas: Claude Code | Figma](https://www.youtube.com/watch?v=C0fNUdjQxeY) (YouTube oEmbed confirmed title and channel)
+- Related reading on agentskills.codes: [Best Claude Code skills for web design](https://agentskills.codes/blog/best-claude-code-skills-for-web-design-2026), [Best image and video MCP servers](https://agentskills.codes/blog/best-image-and-video-mcp-servers-2026), [Best AI skills for slides, docs and spreadsheets](https://agentskills.codes/blog/best-ai-skills-for-slides-docs-and-spreadsheets-2026)
