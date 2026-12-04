@@ -1,0 +1,896 @@
+OpenCode talks to Model Context Protocol (MCP) servers out of the box, and in 2026 the config format changed. The OpenCode 2.x docs put servers under `mcp.servers`, use `disabled` instead of `enabled`, and route MCP tools through a "Code Mode" layer by default. Most server READMEs still show the older layout, so a pasted snippet often needs a small edit before it works. The harder question is which servers deserve a slot at all, because the OpenCode docs warn that MCP tools consume model context and recommend adding only the servers you need.
+
+This post compares eleven MCP servers as of December 4, 2026 and gives each one a config block written in the OpenCode 2.x shape. The short version: Context7 is the best first install for a coding agent, the GitHub MCP server is the best choice for repo and pull request work once its toolsets are trimmed, Playwright MCP and Chrome DevTools MCP split the browser job between testing and debugging, and DeepWiki is the easiest free way to ask questions about someone else's repository. Everything here comes from vendor docs, pricing pages, GitHub's API and a few live protocol handshakes we ran on December 4, 2026. We did not run these servers inside an OpenCode session, and the evaluation section says exactly what we did and did not do.
+
+{% youtube id="nUCwPxMgz_8" title="OpenCode MCP Servers: Connect ANY Tool to Your AI Agent" /%}
+
+*Community walkthrough from the Data Science Basics | AI channel on adding MCP servers to OpenCode. We confirmed the title and channel through YouTube's oEmbed endpoint on December 4, 2026 but did not watch it, so its config may use the older layout; use the snippets in this post for OpenCode 2.x.*
+
+## Short answer: which MCP servers should OpenCode use?
+
+- **Best overall for coding work:** [Context7](https://context7.com). Version-specific library docs from a hosted endpoint, one `opencode mcp add` command, and it answered our handshake without credentials.
+- **Best for GitHub work:** the [GitHub MCP server](https://github.com/github/github-mcp-server) on GitHub's hosted endpoint with a personal access token and a short toolset list. OpenCode's V1 docs name it as a server that can exceed the context limit.
+- **Best free, no-account options:** Context7 (rate-limited), DeepWiki and Vercel's Grep MCP answered our handshake with no credentials on December 4, 2026, and Exa advertises a keyless free tier.
+- **Best open source:** Context7 (MIT), GitHub MCP server (MIT), Exa MCP (MIT), OpenCode Browse (MIT), Playwright MCP and Chrome DevTools MCP (both Apache-2.0), and Supabase MCP (Apache-2.0).
+- **Best for browser testing:** Playwright MCP, which drives pages through accessibility snapshots.
+- **Best for browser debugging and performance:** Chrome DevTools MCP, which exposes DevTools traces, network and console data.
+- **Best for a signed-in real browser:** OpenCode Browse, the MCP server and Chromium extension from the OpenCode team.
+- **Best for production errors:** Sentry MCP, listed as "MCP access" on Sentry's free Developer plan.
+- **Best for databases:** Supabase MCP, but only with project scoping and read-only mode on anything that holds real data.
+- **Best for issue tracking:** Linear MCP, which has a dedicated read-only endpoint.
+- **Best for real-world code examples:** Vercel's Grep MCP, a search over public GitHub code. Pricing is not published on the pages we read.
+
+The ranking is editorial judgment for a general OpenCode coding workflow, not a benchmark. If your stack differs, the "Best for X" table near the end re-sorts the list.
+
+## How MCP works in OpenCode 2.x
+
+This section comes from the OpenCode docs at opencode.ai/docs/mcp-servers and the V1 migration guide, both fetched on December 4, 2026. The older V1 docs are still published under opencode.ai/v1/docs, and the migration page says V2 reads existing V1 configuration from the same locations, so old configs keep working.
+
+**Adding a server.** `opencode mcp add` writes to the project configuration, and `--global` writes it for every project. `opencode mcp list` shows whether the server connected.
+
+**The V2 shape.** Servers live under `mcp.servers`. The docs state plainly: "V2 does not place server names directly under `mcp`."
+
+```jsonc
+{
+  "$schema": "https://opencode.ai/config.json",
+  "mcp": {
+    "servers": {
+      "my-server": {
+        "type": "local",
+        "command": ["npx", "-y", "example-mcp-server"]
+      }
+    }
+  }
+}
+```
+
+**Local servers** (stdio) take `type: "local"`, a `command` array (the executable plus its arguments), and optional `cwd` and `environment`. **Remote servers** (Streamable HTTP) take `type: "remote"`, an absolute `url`, and optional `headers` and `oauth`. Both accept `disabled`, `codemode`, `timeout`, `protocol` and `pool`.
+
+| Field | Local | Remote | What it does |
+|---|---|---|---|
+| `type` | Required (`"local"`) | Required (`"remote"`) | Transport: stdio or Streamable HTTP |
+| `command` | Required | n/a | Executable followed by its arguments |
+| `url` | n/a | Required | Absolute Streamable HTTP endpoint |
+| `environment` | Optional | n/a | String variables added to OpenCode's inherited environment |
+| `headers` | n/a | Optional | HTTP headers sent to the endpoint |
+| `oauth` | n/a | Optional | OAuth settings, or `false` to turn OAuth off |
+| `disabled` | Optional | Optional | Keeps the server configured but not connected (default `false`) |
+| `codemode` | Optional | Optional | Set `false` to expose tools directly (default `true`) |
+| `pool` | Optional | Optional | Share one connection across directories (default `false`) |
+
+**V1 versus V2, the part that trips people up.** The migration guide shows the change side by side. V1 put server names directly under `mcp` and used `"enabled": true`. V2 nests them under `mcp.servers`, replaces `enabled` with the inverse `disabled`, and splits the old single timeout into per-purpose timeouts. OAuth fields moved from camel case (`clientId`) to snake case (`client_id`). Context7's own OpenCode page adds a warning in the other direction: OpenCode 1.x "rejects a config that contains `mcp.servers`". So run `opencode --version` before copying anything. OpenCode 2.x also accepts V1 members (the docs say mixed V1 and V2 members inside `mcp` are recognized), but every snippet below uses the native V2 form so you learn only one shape. Where a vendor's page shows the V1 shape, we converted it by hand and say so.
+
+**Secrets.** Use `{env:NAME}` for substitution. The docs say shell expressions such as `$NAME` are not expanded in JSON strings. From the CLI, quote the reference so the shell writes it literally:
+
+```bash
+opencode mcp add context7 --url https://mcp.context7.com/mcp --header 'CONTEXT7_API_KEY={env:CONTEXT7_API_KEY}'
+```
+
+**OAuth is the default for remote servers.** OpenCode discovers the authorization server, signs in with PKCE and refreshes tokens, and keeps credentials outside the project config. If `opencode mcp list` shows `needs authentication`, open OpenCode, run `/mcps`, pick the server and sign in, or run `opencode mcp auth <name>`. Set `"oauth": false` when a server expects a token in a header, as the GitHub PAT setup below does. Over SSH or in a container, the browser cannot reach OpenCode's local callback; the docs say to copy the failed callback URL from the address bar and paste it into the sign-in prompt.
+
+**Tool names and Code Mode.** OpenCode names each tool `<server>_<tool>` and replaces any character other than letters, numbers, `_` and `-` with `_`. MCP prompts become slash commands named `<server>:<prompt>`. Code Mode is the default: tools are grouped by normalized server name and the agent calls them through a small script interface. If a server's tools must stay on the provider's native tool list, set `"codemode": false`.
+
+**Permissions.** V2 uses an ordered `permissions` array. You can hide or deny a server's tools without disconnecting it by matching the normalized name:
+
+```jsonc
+{
+  "permissions": [
+    { "action": "context7_*", "resource": "*", "effect": "deny" }
+  ]
+}
+```
+
+**Timeouts and protocol.** Defaults are 30 seconds for `startup` and `catalog` and 12 hours for `execution`. OpenCode probes every server for the 2026-07-28 MCP revision and falls back to the classic handshake. For a local server you know is older, `"protocol": "legacy"` skips the probe, which the docs say can otherwise wait up to the startup timeout.
+
+**Shared connections.** If one OpenCode server has many project directories open, each directory connects to every MCP server on its own. `"pool": true` lets directories with identical server settings share one connection, but only on the 2026-07-28 revision.
+
+{% callout type="warning" %}
+OpenCode's V2 docs say "MCP tools consume model context, so add only the servers you need." The V1 docs were more specific: "Certain MCP servers, like the GitHub MCP server, tend to add a lot of tokens and can easily exceed the context limit." Start with two or three servers, check `opencode mcp list`, and add more only when a task needs them.
+{% /callout %}
+
+{% figure src="https://opencode.ai/files/site/og/home-98637499f6.png" alt="OpenCode home page social card" caption="OpenCode's official site card, from its Open Graph metadata. Source: OpenCode (opencode.ai)" /%}
+
+OpenCode itself is open source under the MIT license. On December 4, 2026 the GitHub API resolves both `sst/opencode` and `anomalyco/opencode` to the same repository (`anomalyco/opencode`, 231,049 stars, MIT), and the latest release we saw was v2.4.4, published December 3, 2026. GitHub's own OpenCode install guide still says `brew install sst/tap/opencode`, so older URLs keep working through redirects.
+
+## Master comparison table (as of December 4, 2026)
+
+| Server | Pricing (server and service) | Free tier | Open source | Key limit | Standout |
+|---|---|---|---|---|---|
+| {% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-mcp-servers-for-opencode-2026/logos/context7.png" name="Context7" size=24 /%} Context7 | Free $0; Pro $10/seat/month; Enterprise custom | Yes, 1,000 API calls/month | Yes (MIT) | Metered API calls | Current library docs in context |
+| {% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-mcp-servers-for-opencode-2026/logos/github-mcp-server.png" name="GitHub MCP Server" size=24 /%} GitHub MCP Server | Server free; needs a GitHub account and token | Yes | Yes (MIT) | Large toolset adds context cost | Issues, PRs, code search, Actions |
+| {% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-mcp-servers-for-opencode-2026/logos/playwright-mcp.png" name="Playwright MCP" size=24 /%} Playwright MCP | Free | Yes | Yes (Apache-2.0) | Node.js 20 or newer | Accessibility-tree browsing |
+| {% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-mcp-servers-for-opencode-2026/logos/chrome-devtools-mcp.png" name="Chrome DevTools MCP" size=24 /%} Chrome DevTools MCP | Free | Yes | Yes (Apache-2.0) | Chrome officially; usage statistics on by default | Traces, network, console |
+| {% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-mcp-servers-for-opencode-2026/logos/deepwiki-mcp.png" name="DeepWiki MCP" size=24 /%} DeepWiki MCP | Free, no authentication | Yes | No (none found) | Public repos only | Ask questions about any public repo |
+| {% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-mcp-servers-for-opencode-2026/logos/sentry-mcp.png" name="Sentry MCP" size=24 /%} Sentry MCP | Developer $0; Team $26/mo; Business $80/mo (annual billing, default prepaid data) | Yes (Developer) | Partial (repo found, no license detected) | OAuth to your Sentry org | Issue and stack-trace context |
+| {% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-mcp-servers-for-opencode-2026/logos/supabase-mcp.png" name="Supabase MCP" size=24 /%} Supabase MCP | Free $0; Pro $25/mo; Team $599/mo | Yes | Yes (Apache-2.0) | Free projects pause after 1 week idle | Project-scoped SQL and migrations |
+| {% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-mcp-servers-for-opencode-2026/logos/exa-mcp.png" name="Exa MCP" size=24 /%} Exa MCP | Keyless free rate limit; Starter $10 credits/month; search from $4 per 1,000 requests | Yes | Yes (MIT) | Agent runs are billable | Web search and page fetch |
+| {% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-mcp-servers-for-opencode-2026/logos/vercel-grep-mcp.png" name="Vercel Grep MCP" size=24 /%} Vercel Grep MCP | Not published on pages we read | Yes (free to connect) | No (none found) | Public GitHub code only | Literal and regex code search |
+| {% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-mcp-servers-for-opencode-2026/logos/opencode-browse.png" name="OpenCode Browse" size=24 /%} OpenCode Browse | Free | Yes | Yes (MIT) | Windows releases unsigned; sees your signed-in sessions | Drives your real browser, hands off for 2FA |
+| {% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-mcp-servers-for-opencode-2026/logos/linear-mcp.png" name="Linear MCP" size=24 /%} Linear MCP | Free $0; Basic $10; Business $16 per user/month | Yes, 250 issues | No | Free plan: 2 teams, 250 issues | Dedicated read-only endpoint |
+
+GitHub stars on December 4, 2026 (GitHub API, fetched that day): Context7 65,878; Chrome DevTools MCP 60,539; Playwright MCP 40,520; GitHub MCP server 34,977; Exa MCP 5,298; Supabase MCP 3,033; OpenCode Browse about 1,290; Sentry's repo (`getsentry/sentry-mcp`, which now redirects to `getsentry/toolkit`) 986. OpenCode itself had 231,049. Stars measure attention, not quality, so treat them as a rough popularity signal. DeepWiki and Vercel's Grep are hosted services and we found no public MCP repo for either.
+
+## 1. Context7: the best first MCP server for OpenCode
+
+{% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-mcp-servers-for-opencode-2026/logos/context7.png" name="Context7" size=40 /%}
+
+Context7 is Upstash's documentation server. The agent asks for a library by name, Context7 resolves it to an ID, and a second call returns current docs and code examples for the topic you named. On December 4, 2026 we completed a protocol handshake against `https://mcp.context7.com/mcp` with no credentials; it reported server version 4.9.4 and two tools, `resolve-library-id` and `query-docs`. OpenCode would expose them as `context7_resolve_library_id` and `context7_query_docs`. The repo has 65,878 GitHub stars and an MIT license (GitHub API, December 4, 2026).
+
+**Who it is for:** anyone whose agent writes against fast-moving frameworks and keeps producing calls to APIs that were renamed two releases ago. OpenCode's own docs use Context7 as the worked example, so it is the path with the least friction.
+
+**Key features**
+- Two small tools, which keeps the context cost low.
+- Hosted endpoint plus a local `npx` package (`@upstash/context7-mcp`).
+- A published OpenCode page that shows both the 2.x and 1.x config shapes.
+
+**Pros**
+- The setup is one command, and the OpenCode docs show it.
+- Free plan needs no payment, and the handshake worked without a key.
+- Only two tools, so Code Mode and the context budget both stay manageable.
+
+**Cons**
+- The free plan is metered at 1,000 API calls a month, and Context7's FAQ says free users are blocked at the limit, then get 20 bonus calls a day until the month resets.
+- Docs quality depends on what is indexed for your library, which we did not test.
+
+**Benefits for OpenCode users:** fewer hallucinated API calls on libraries that changed recently, and a documented V2 config. Third parties also publish agent skills that wrap it (see the skills section).
+
+**Pricing (Context7 plans page, December 4, 2026):** Free $0 with 1,000 included API calls; Pro $10 per seat per month with 2,000 calls per seat and extra calls at $5 per 1,000; Enterprise custom. Private repo parsing is $5 per 1M tokens on Pro. Free covers public repositories only.
+
+**Standout use case:** adding the docs for the exact framework version in your `package.json` before a refactor.
+
+**Skip it if** you mostly work in a private codebase with no public dependencies, or you already paste docs into context yourself.
+
+```jsonc
+{
+  "$schema": "https://opencode.ai/config.json",
+  "mcp": {
+    "servers": {
+      "context7": {
+        "type": "remote",
+        "url": "https://mcp.context7.com/mcp",
+        "headers": { "CONTEXT7_API_KEY": "{env:CONTEXT7_API_KEY}" }
+      }
+    }
+  }
+}
+```
+
+This is the OpenCode docs' own Context7 example (the CLI form with `--header`). Drop the `headers` block to start anonymously. Context7's page shows `Authorization: Bearer` for the same key, so use whichever header form your Context7 dashboard tells you to.
+
+{% figure src="https://context7.com/opengraph-image?55026abe8d14202e" alt="Context7 social card from its Open Graph metadata" caption="Context7's official social card. Source: Context7 (context7.com)" /%}
+
+## 2. GitHub MCP Server: the strongest repo and pull request workflow
+
+{% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-mcp-servers-for-opencode-2026/logos/github-mcp-server.png" name="GitHub MCP Server" size=40 /%}
+
+GitHub's own server exposes repositories, issues, pull requests, Actions runs and code security data to an agent. It runs hosted at `https://api.githubcopilot.com/mcp/` or locally through Docker. Our unauthenticated handshake to the hosted endpoint returned 401 with "missing required Authorization header", so a token is mandatory. The repo has 34,977 stars and an MIT license; the latest release we saw was v2.3.0 on November 24, 2026.
+
+GitHub ships an OpenCode install guide of its own. It says OpenCode expects `command` as a single array and `environment` (not `env`) for variables, which differs from Cursor and Zed. The guide still shows the V1 shape, so we rewrote it for V2 below.
+
+**Who it is for:** teams that want the agent to read issues, review diffs and open pull requests without leaving the terminal.
+
+**Key features**
+- Toolsets you can switch on selectively (`repos`, `issues`, `pull_requests`, `actions`, `code_security` appear in the README's example).
+- A `--read-only` flag on the server binary that withholds write tools.
+- Hosted and Docker modes, with a PAT or an OAuth login for the local server.
+
+**Pros**
+- First-party server maintained by GitHub.
+- Selective toolsets let you cap the context cost.
+- The OpenCode guide covers `oauth: false`, which avoids a failed OAuth attempt.
+
+**Cons**
+- OpenCode's V1 docs name this server as one that can exceed the context limit when all tools load.
+- A personal access token in a config file is a credential, so use `{env:...}` and fine-grained scopes.
+- Needs Docker for the local mode.
+
+**Benefits for OpenCode users:** the agent can check a failing Action or read a review thread itself rather than you pasting logs. Trimming toolsets keeps the benefit and removes most of the cost.
+
+**Pricing (December 4, 2026):** the server itself is free and open source. You need a GitHub account; GitHub account plan pricing is outside this post.
+
+**Standout use case:** "summarize the open pull requests that touch `src/auth` and list the failing checks."
+
+**Skip it if** you already use the `gh` CLI comfortably (the agent can shell out to it) or you only work in a local repo with no remote workflow.
+
+```jsonc
+{
+  "$schema": "https://opencode.ai/config.json",
+  "mcp": {
+    "servers": {
+      "github": {
+        "type": "remote",
+        "url": "https://api.githubcopilot.com/mcp/",
+        "oauth": false,
+        "headers": {
+          "Authorization": "Bearer {env:GITHUB_PERSONAL_ACCESS_TOKEN}",
+          "X-MCP-Toolsets": "repos,issues,pull_requests"
+        }
+      }
+    }
+  }
+}
+```
+
+The `X-MCP-Toolsets` header comes from the note in GitHub's OpenCode guide; check the Server Configuration Guide for current toolset names before you rely on a specific list.
+
+{% figure src="https://opengraph.githubassets.com/6107b3790788afdc5a9585a93cd015968af106225c7c0b70cc1086fd274ce5e0/github/github-mcp-server" alt="GitHub MCP Server repository social card" caption="Repository card for github/github-mcp-server. Source: GitHub (opengraph.githubassets.com)" /%}
+
+## 3. Playwright MCP: browser testing through accessibility snapshots
+
+{% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-mcp-servers-for-opencode-2026/logos/playwright-mcp.png" name="Playwright MCP" size=40 /%}
+
+Playwright MCP is Microsoft's browser automation server. Its README says it lets models interact with pages "through structured accessibility snapshots" instead of screenshots, so no vision model is required. It needs Node.js 20 or newer, runs locally over stdio, and has 40,520 stars under Apache-2.0 (GitHub API, December 4, 2026). The latest release we saw was v0.0.86 on November 18, 2026.
+
+**Who it is for:** developers who want the agent to click through their own app, fill forms and confirm a flow works.
+
+**Key features**
+- Flags such as `--headless`, `--isolated` (keep the profile in memory), `--browser` (chrome, firefox, webkit or msedge) and `--caps` for extras like `vision`, `pdf` and `devtools`.
+- A persistent browser profile by default; the README warns that concurrent clients sharing it will conflict.
+- A published OpenCode snippet in the README.
+
+**Pros**
+- Free, Apache-2.0, maintained by the Playwright team.
+- Structured snapshots are cheaper to reason over than image streams.
+- Works with Chrome, Firefox, WebKit and Edge.
+
+**Cons**
+- Local only, with Node 20 or newer required.
+- The shared persistent profile can collide when you run several agents; use `--isolated`.
+- Our research did not measure token cost per page, so we cannot say how large snapshots get.
+
+**Benefits for OpenCode users:** the agent can verify a front-end change and retry, without you describing what the page looks like.
+
+**Pricing (December 4, 2026):** free.
+
+**Standout use case:** "sign up through the local dev server, then confirm the dashboard renders the new widget."
+
+**Skip it if** you only need page text from the public web (Exa or a fetch tool is lighter) or you need DevTools traces, where the next entry fits better.
+
+```jsonc
+{
+  "$schema": "https://opencode.ai/config.json",
+  "mcp": {
+    "servers": {
+      "playwright": {
+        "type": "local",
+        "command": ["npx", "@playwright/mcp@latest", "--isolated"]
+      }
+    }
+  }
+}
+```
+
+The README's OpenCode snippet uses the V1 shape with `"enabled": true` and no flags; this one is the same command in the V2 shape plus `--isolated`.
+
+## 4. Chrome DevTools MCP: performance and debugging data from a live Chrome
+
+{% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-mcp-servers-for-opencode-2026/logos/chrome-devtools-mcp.png" name="Chrome DevTools MCP" size=40 /%}
+
+Chrome DevTools MCP gives an agent the browser's own diagnostics: performance traces, network requests, console messages with source-mapped stack traces, and screenshots. It automates Chrome through Puppeteer. The repo has 60,539 stars and Apache-2.0 (GitHub API, December 4, 2026), and the latest release we saw was 1.15.0 on December 2, 2026. It needs a current Node.js LTS.
+
+**Who it is for:** front-end developers who are chasing a slow page or a console error, rather than testing a user flow.
+
+**Key features**
+- Trace recording with extracted performance insights.
+- Network and console inspection.
+- A `--slim` flag that exposes a reduced tool set for basic browser tasks, plus `--headless` and `--isolated`.
+
+**Pros**
+- Official Chrome DevTools team project.
+- Diagnostics that Playwright's snapshot model does not center on.
+- `--slim` is a direct lever on context cost.
+
+**Cons**
+- The README says usage statistics collection is enabled by default; opt out with `--no-usage-statistics`.
+- Performance tools may send trace URLs to the Google CrUX API; disable with `--no-performance-crux`.
+- Officially supports Google Chrome and Chrome for Testing only.
+- It exposes the content of the browser instance to the MCP client, so avoid sensitive sessions.
+
+**Benefits for OpenCode users:** the agent sees what DevTools sees, so a "why is this slow" question gets trace evidence rather than guesses.
+
+**Pricing (December 4, 2026):** free.
+
+**Standout use case:** "record a trace of the checkout page and tell me what blocks first paint."
+
+**Skip it if** you only need functional UI testing, or telemetry defaults are a problem and you do not want to manage flags.
+
+```jsonc
+{
+  "$schema": "https://opencode.ai/config.json",
+  "mcp": {
+    "servers": {
+      "chrome-devtools": {
+        "type": "local",
+        "command": [
+          "npx", "-y", "chrome-devtools-mcp@latest",
+          "--no-usage-statistics", "--no-performance-crux"
+        ]
+      }
+    }
+  }
+}
+```
+
+The project's own OpenCode snippet is the same `npx` command in the V1 shape with no flags. We added the two opt-out flags, both documented in its README.
+
+## 5. DeepWiki MCP: ask questions about any public repository
+
+{% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-mcp-servers-for-opencode-2026/logos/deepwiki-mcp.png" name="DeepWiki MCP" size=40 /%}
+
+DeepWiki's MCP server, documented by Devin, is a "free, remote, no-authentication-required service" for public repositories. It lives at `https://mcp.deepwiki.com/mcp` and exposes three tools: `read_wiki_structure`, `read_wiki_contents` and `ask_wiki_question`. Our December 4, 2026 handshake returned server version 4.0.2 with exactly those three tools. We found no public repo for the server, so open-source status is "not confirmed".
+
+**Who it is for:** developers integrating an unfamiliar library who want the agent to read its architecture rather than skim a README.
+
+**Key features**
+- Generated wiki structure and page contents for a GitHub repo.
+- A question tool that returns a context-grounded answer.
+- Streamable HTTP at `/mcp`; the `/sse` endpoint is described as being deprecated.
+
+**Pros**
+- Free and needs no account.
+- Three tools, so the context cost is small.
+- Complements Context7: Context7 covers library docs, DeepWiki covers repository internals.
+
+**Cons**
+- Public repositories only.
+- Answers are AI-generated summaries, so verify against the source for anything load-bearing.
+- No pricing or rate-limit page was part of our research, so limits are unknown.
+
+**Benefits for OpenCode users:** the agent can look up how a dependency works internally and cite its structure, then you read the code it points to.
+
+**Pricing (December 4, 2026):** free per Devin's DeepWiki MCP docs.
+
+**Standout use case:** "how does this library's retry logic work, and where is it configured?"
+
+**Skip it if** your questions are about private code (public repos only) or you do not trust generated summaries for the decision at hand.
+
+```jsonc
+{
+  "$schema": "https://opencode.ai/config.json",
+  "mcp": {
+    "servers": {
+      "deepwiki": {
+        "type": "remote",
+        "url": "https://mcp.deepwiki.com/mcp"
+      }
+    }
+  }
+}
+```
+
+Devin's docs list setup for Cursor, Claude Code and its own desktop app but not OpenCode, so this snippet applies OpenCode's documented remote shape to DeepWiki's documented URL. We checked the handshake, not an end-to-end OpenCode session.
+
+## 6. Sentry MCP: production errors in the agent's context
+
+{% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-mcp-servers-for-opencode-2026/logos/sentry-mcp.png" name="Sentry MCP" size=40 /%}
+
+Sentry's hosted MCP server connects an assistant to your Sentry organization to search errors, analyze performance and triage issues. Its docs say all connections use OAuth, and OpenCode's own docs use Sentry as the example for a remote server that needs authentication (`opencode mcp auth sentry`). You can scope the URL to an organization or a project, which Sentry recommends when possible. The repository (`getsentry/sentry-mcp`, which redirects to `getsentry/toolkit`) has 986 stars and no license detected by GitHub on December 4, 2026.
+
+**Who it is for:** teams already on Sentry who want the agent to read the actual stack trace behind a ticket.
+
+**Key features**
+- OAuth sign-in, with URL scoping to `{organizationSlug}` or `{organizationSlug}/{projectSlug}`.
+- A local alternative through the Sentry CLI (`sentry mcp`), which uses the CLI login instead of a token in config.
+- An `?experimental=1` query parameter for forward-looking tool variants.
+
+**Pros**
+- Scoping to one project hides unneeded discovery tools, which trims context.
+- Available on the free Developer plan per Sentry's pricing page ("MCP access").
+- Documented self-hosted path via the CLI.
+
+**Cons**
+- Requires a Sentry account and an OAuth step, which is awkward in headless or SSH sessions (OpenCode's callback-paste flow covers that).
+- Sentry's pricing page lists Seer, its AI debugging agent, as a separate subscription.
+- The repo carries no detected license, so check before you redistribute.
+
+**Benefits for OpenCode users:** "fix the top unresolved issue" becomes a real instruction, because the agent can read the event rather than your summary.
+
+**Pricing (Sentry pricing page, December 4, 2026):** Developer $0 (one user, includes MCP access); Team $26/month and Business $80/month, both "when billed annually with default pre-paid data"; Enterprise by quote.
+
+**Standout use case:** triaging the last release's new issues and proposing a patch for the most frequent one.
+
+**Skip it if** you do not use Sentry, or your error volume lives in another tool.
+
+```jsonc
+{
+  "$schema": "https://opencode.ai/config.json",
+  "mcp": {
+    "servers": {
+      "sentry": {
+        "type": "remote",
+        "url": "https://mcp.sentry.dev/mcp/your-org/your-project"
+      }
+    }
+  }
+}
+```
+
+Replace `your-org` and `your-project` with your slugs, then run `opencode mcp auth sentry`. The unscoped URL from the OpenCode docs is `https://mcp.sentry.dev/mcp`. Our unauthenticated handshake returned HTTP 401, which matches the OAuth requirement.
+
+{% figure src="https://mcp.sentry.dev/flow.jpg" alt="Sentry MCP server flow diagram from its site metadata" caption="Image from Sentry's MCP site metadata (og:image). Source: Sentry (mcp.sentry.dev)" /%}
+
+## 7. Supabase MCP: project-scoped database work, with guardrails
+
+{% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-mcp-servers-for-opencode-2026/logos/supabase-mcp.png" name="Supabase MCP" size=40 /%}
+
+Supabase's hosted server at `https://mcp.supabase.com/mcp` lets an agent work with your projects: run SQL, apply migrations, read advisors and search docs. Supabase publishes an OpenCode snippet in the V2 shape, followed by `opencode mcp auth supabase` to finish OAuth. The docs open with a caution that "connecting an LLM to your Supabase projects carries security risks." The repo (`supabase/mcp`, formerly under `supabase-community`) has 3,033 stars and an Apache-2.0 license (GitHub API, December 4, 2026). Our unauthenticated handshake returned 401 "No access token provided".
+
+**Who it is for:** developers building on Supabase who want the agent to inspect schemas, draft migrations and check advisors during development.
+
+**Key features**
+- URL parameters: `project_ref` limits the server to one project, `read_only=true` runs queries as a read-only Postgres user, and `features=database,docs` enables only named tool groups.
+- A local variant at `http://localhost:54321/mcp` when you develop with the Supabase CLI.
+- Confirmation prompts for destructive SQL where your client supports elicitation. Supabase calls this a guardrail that "may not catch every destructive operation".
+
+**Pros**
+- Scoping options are first-class and documented.
+- Official OpenCode instructions in the current format.
+- Apache-2.0 repository.
+
+**Cons**
+- Prompt-injection risk is real when the agent reads user-generated rows and can also write; Supabase tells you to scope, go read-only and restrict feature groups before connecting a production project.
+- OAuth is interactive, so remote shells need the callback-paste step.
+- Free projects pause after a week of inactivity (Supabase pricing page), which surprises people returning to a side project.
+
+**Benefits for OpenCode users:** the agent works against the real schema instead of a guess from your migration files, with a documented way to keep it read-only.
+
+**Pricing (Supabase pricing page, December 4, 2026):** Free $0 (2 active projects, paused after 1 week of inactivity); Pro $25/month; Team $599/month; Enterprise custom. The MCP server itself adds no separate charge on the pages we read.
+
+**Standout use case:** "compare the live schema with `schema.sql`, list drift, and draft a migration."
+
+**Skip it if** you are not on Supabase, or you cannot scope the server to a non-production project.
+
+```jsonc
+{
+  "$schema": "https://opencode.ai/config.json",
+  "mcp": {
+    "servers": {
+      "supabase": {
+        "type": "remote",
+        "url": "https://mcp.supabase.com/mcp?project_ref=YOUR_PROJECT_REF&read_only=true"
+      }
+    }
+  }
+}
+```
+
+Supabase's own OpenCode snippet uses the bare URL. We appended the `project_ref` and `read_only` parameters that its docs describe for scoping, then you run `opencode mcp auth supabase`.
+
+
+## 8. Exa MCP: web search and page fetch with a keyless trial
+
+{% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-mcp-servers-for-opencode-2026/logos/exa-mcp.png" name="Exa MCP" size=40 /%}
+
+Exa's hosted server at `https://mcp.exa.ai/mcp` gives an agent web search and clean page fetch. Its docs say "no API key is needed to try search and fetch, at a free rate limit", and that the MCP server is open source (the `exa-labs/exa-mcp-server` repo has 5,298 stars and an MIT license, GitHub API, December 4, 2026). The docs list OpenCode in the client table, with `opencode.json` under `mcp`, `"type": "remote"` and a `url`.
+
+One caveat from our own probing: the `initialize` request succeeded on December 4, 2026, but `tools/list` returned HTTP 403 from our server. Exa's troubleshooting section says keyless access needs an IPv4 connection made directly to the endpoint and recommends OAuth or an API key from IPv6 or proxied paths, which may explain it. We did not investigate further, so treat keyless as documented, not confirmed by us.
+
+**Who it is for:** agents that need current web facts, such as release notes or an error message that only appears in forum threads.
+
+**Key features**
+- `web_search_exa` and `web_fetch_exa` are on by default; `web_search_advanced_exa` can be enabled through a `tools=` query string.
+- Three auth modes: keyless, OAuth (`?login`) and an `x-api-key` header.
+- Billable Agent tools (`agent_run`, `agent_run_status`) appear only when you authenticate.
+
+**Pros**
+- Small default tool surface.
+- Clear separation between free exploration and billable agent runs.
+- Open-source repo.
+
+**Cons**
+- Keyless usage is rate-limited, and the docs describe a 429 path that pushes you to sign in.
+- The pricing page lists search "from $4/1k requests", so heavy use is metered.
+- The IPv4 and proxy requirement for keyless access can bite in containers.
+
+**Benefits for OpenCode users:** the agent can check a changelog or a recent bug report instead of relying on training data.
+
+**Pricing (Exa pricing page, December 4, 2026):** Starter is free with $10 of credits a month (about 2,500 Lite searches per Exa) and no payment method required; Growth is $1k/month billed annually; search is "from $4/1k requests". Other tiers and enterprise terms exist on the page.
+
+**Standout use case:** "find the migration notes for this breaking change and summarize the steps."
+
+**Skip it if** your agent already has a first-party web search, or you need results from private sources.
+
+```jsonc
+{
+  "$schema": "https://opencode.ai/config.json",
+  "mcp": {
+    "servers": {
+      "exa": {
+        "type": "remote",
+        "url": "https://mcp.exa.ai/mcp?tools=web_search_exa,web_fetch_exa",
+        "headers": { "x-api-key": "{env:EXA_API_KEY}" },
+        "oauth": false
+      }
+    }
+  }
+}
+```
+
+The `x-api-key` header, the `tools` parameter and the OpenCode `remote` shape all come from Exa's docs; the combination is ours. Remove `headers` and `oauth` to try keyless.
+
+## 9. Vercel Grep MCP: real-world code examples from public GitHub
+
+{% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-mcp-servers-for-opencode-2026/logos/vercel-grep-mcp.png" name="Vercel Grep MCP" size=40 /%}
+
+Vercel announced MCP support for Grep (the code search at grep.app) in a post dated July 17, 2025. The post says it lets AI apps query "a million public GitHub repositories" and return snippets that match literal strings or regular expressions, filtered by language, repository and path. The endpoint is `https://mcp.grep.app`. Our December 4, 2026 handshake succeeded without credentials and listed one tool, `searchGitHub`. We found no public repository for the server, and Vercel's post does not state a price, so both are "not found" in the tables.
+
+**Who it is for:** developers who want the agent to see how real projects call an API before it writes the call.
+
+**Key features**
+- A single search tool covering literal and regex queries.
+- Language, repository and file-path filters per the announcement.
+- Results include repository, path, URL and, in Vercel's example, a license field.
+
+**Pros**
+- One tool, so the context cost is the smallest on this list.
+- Fast examples for obscure APIs that official docs skip.
+- No account on our handshake.
+
+**Cons**
+- Examples come from arbitrary public code, so quality varies and licenses vary (Vercel's own sample shows "License: Unknown").
+- The announcement is more than 16 months old, and the index size is the announcement's claim, not something we measured.
+- Vercel's pages we read gave no rate limit or pricing.
+
+**Benefits for OpenCode users:** the agent can pattern-match against many real implementations, which Context7's curated docs do not cover.
+
+**Pricing (December 4, 2026):** not published on the pages we read.
+
+**Standout use case:** "show three real ways projects handle `isError: true` in MCP tool responses."
+
+**Skip it if** you need guaranteed license clarity for copied code, or you only work with well-documented mainstream libraries.
+
+```jsonc
+{
+  "$schema": "https://opencode.ai/config.json",
+  "mcp": {
+    "servers": {
+      "grep": {
+        "type": "remote",
+        "url": "https://mcp.grep.app"
+      }
+    }
+  }
+}
+```
+
+Vercel's post shows Cursor and Claude Code setups only. This is OpenCode's remote shape with Vercel's URL.
+
+## 10. OpenCode Browse: your real, signed-in browser
+
+{% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-mcp-servers-for-opencode-2026/logos/opencode-browse.png" name="OpenCode Browse" size=40 /%}
+
+Browse is the OpenCode team's own MCP server plus a Chromium extension. The README says it lets agents use "your tabs, your logins, your extensions", opens tabs in the background and hands a tab back to you for a login, a 2FA prompt or a payment. It works with Chrome, Edge, Brave, Arc, Vivaldi, Opera and Chromium through the extension, and with Firefox family browsers directly over WebDriver BiDi (marked beta). The repo (`anomalyco/browse`) was created October 27, 2026, has about 1,290 stars (1,284 on one read, 1,290 on another) and an MIT license (GitHub, December 4, 2026).
+
+**Who it is for:** anyone whose task needs a site where you are already logged in, which Playwright's clean profile does not give you.
+
+**Key features**
+- `browse install` adds the MCP server to detected agents, with OpenCode checked by default, and edits `opencode.json` or `.jsonc` using the `mcp.servers` key per the README's supported-agents table.
+- Background tabs grouped out of your way, hand-back for human steps, network capture and screen recording.
+- A remote mode where the agent and the browser run on different machines.
+
+**Pros**
+- First-party for OpenCode, with an installer that writes the config for you.
+- Keeps credentials on your device; the README says nothing leaves your computer except what the agent sends to its model provider.
+- Relay token, pairing and a localhost-only relay are documented in a Security section.
+
+**Cons**
+- It drives the browser you are signed in to. The README itself says it assumes that content an agent reads "may try to steer it", so a prompt injection on a page has more reach than in a clean profile.
+- Windows releases are unsigned, and the README says Smart App Control blocks `browse.exe` until signing is turned on.
+- The repository was created on October 27, 2026, so it is about five weeks old at the time of writing; expect change.
+
+**Benefits for OpenCode users:** tasks like "check the admin panel and tell me which order failed" work against the site you are already authenticated on.
+
+**Pricing (December 4, 2026):** free and open source per the repository.
+
+**Standout use case:** reading a dashboard behind SSO, or filling a form that ends with a payment step you complete yourself.
+
+**Skip it if** you want a disposable, sandboxed browser for testing (use Playwright MCP with `--isolated`), or you are not comfortable giving an agent your real sessions.
+
+```bash
+curl -fsSL https://opencode.ai/browse/install | bash
+```
+
+```jsonc
+{
+  "$schema": "https://opencode.ai/config.json",
+  "mcp": {
+    "servers": {
+      "browse": {
+        "type": "local",
+        "command": ["/home/you/.local/bin/browse", "mcp"]
+      }
+    }
+  }
+}
+```
+
+The installer writes this entry for you; the manual form above is the README's generic `browse mcp` stdio command written in OpenCode's V2 shape. The path is an example, so replace it with the output of `which browse`. An agent that was already running needs a restart or an MCP reload to load it.
+
+{% figure src="https://opencode.ai/files/site/og/home-98637499f6.png" alt="OpenCode site social card, the same image used on the OpenCode Browse product page" caption="OpenCode's product page metadata uses this shared site card. Source: OpenCode (opencode.ai)" /%}
+
+The OpenCode account posted about the launch on November 7, 2026, and a contributor listed in the repo's top contributors posted about it the same day. We verified each post through X's syndication endpoint on December 4, 2026.
+
+{% x id="2118895128152621153" /%}
+
+{% x id="2118895958305980490" /%}
+
+{% x id="2118973784162238748" /%}
+
+{% x id="2122377687968678258" /%}
+
+The last post says Browse 0.1.0 was rewritten in Rust, with "25x less memory" and "23x smaller" (vendor-reported, we did not measure either) and without a dependency on Playwright.
+
+## 11. Linear MCP: issues and projects with a read-only endpoint
+
+{% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-mcp-servers-for-opencode-2026/logos/linear-mcp.png" name="Linear MCP" size=40 /%}
+
+Linear hosts its MCP server at `https://mcp.linear.app/mcp`, using Streamable HTTP and OAuth 2.1 with dynamic client registration. Read-only access is available three ways: a consent-screen choice, the endpoint `https://mcp.linear.app/mcp/readonly`, or requesting only the `read` OAuth scope. Linear's docs also describe passing an OAuth token or an API key in an `Authorization: Bearer` header. The SSE endpoint at `/sse` is called deprecated. Our unauthenticated handshake returned 401.
+
+**Who it is for:** teams that track work in Linear and want the agent to read the ticket it is implementing, then update it.
+
+**Key features**
+- Tools for finding, creating and updating Linear objects.
+- Team scoping during authorization, so the agent only sees selected teams (workspace data stays visible).
+- A restricted API key with only the `Read` permission as a read-only option.
+
+**Pros**
+- Three documented ways to stay read-only.
+- A single hosted endpoint, no local process.
+- Works with the same OAuth flow OpenCode already supports.
+
+**Cons**
+- Linear's docs we read have no OpenCode snippet, so this config is our adaptation.
+- Only useful if Linear is your tracker.
+- Free plan limits (2 teams, 250 issues) apply to the workspace regardless of MCP.
+
+**Benefits for OpenCode users:** "implement ENG-412" starts from the actual acceptance criteria.
+
+**Pricing (Linear pricing page, December 4, 2026):** Free $0 (unlimited members, 2 teams, 250 issues); Basic $10 per user/month; Business $16 per user/month; Enterprise by quote. We found no separate charge for MCP.
+
+**Standout use case:** read a ticket, write the code, then post a summary back to the issue.
+
+**Skip it if** you use another tracker, or you would rather have the agent use the `gh` CLI for issues kept in GitHub.
+
+```jsonc
+{
+  "$schema": "https://opencode.ai/config.json",
+  "mcp": {
+    "servers": {
+      "linear": {
+        "type": "remote",
+        "url": "https://mcp.linear.app/mcp/readonly"
+      }
+    }
+  }
+}
+```
+
+Run `opencode mcp auth linear` to sign in. For an API key instead, add `"oauth": false` and an `Authorization` header with `Bearer {env:LINEAR_API_KEY}`. Switch the URL to `https://mcp.linear.app/mcp` when you want the agent to write.
+
+## A starter setup: three servers, one file
+
+If you want a safe default, start with Context7, DeepWiki and Playwright MCP. That is five documentation and repository tools plus the browser set, all free to start. This single V2 file contains all three:
+
+```jsonc
+{
+  "$schema": "https://opencode.ai/config.json",
+  "mcp": {
+    "servers": {
+      "context7": {
+        "type": "remote",
+        "url": "https://mcp.context7.com/mcp"
+      },
+      "deepwiki": {
+        "type": "remote",
+        "url": "https://mcp.deepwiki.com/mcp"
+      },
+      "playwright": {
+        "type": "local",
+        "command": ["npx", "@playwright/mcp@latest", "--isolated"]
+      }
+    }
+  }
+}
+```
+
+Run `opencode mcp list`. Each server should show as connected, and a remote server that shows `needs authentication` needs `/mcps` or `opencode mcp auth <name>`. Add GitHub, Sentry or Supabase only when a task needs them, and give each a scoped URL or toolset list first.
+
+## Pricing table (as of December 4, 2026)
+
+| Server | Plan | Price | What the page says |
+|---|---|---|---|
+| Context7 | Free / Pro / Enterprise | $0 / $10 per seat per month / custom | Free: 1,000 API calls a month, public repos. Pro: 2,000 calls per seat, then $5 per 1,000 |
+| GitHub MCP Server | Open source | $0 | Needs a GitHub account and a token; account plans not covered |
+| Playwright MCP | Open source | $0 | Node.js 20 or newer |
+| Chrome DevTools MCP | Open source | $0 | Node.js LTS; Chrome |
+| DeepWiki MCP | Hosted | $0 | "Free, remote, no-authentication-required", public repos |
+| Sentry MCP | Developer / Team / Business | $0 / $26 per month / $80 per month | Team and Business are billed annually with default pre-paid data; MCP access listed under Developer |
+| Supabase MCP | Free / Pro / Team | $0 / $25 per month / $599 per month | Free projects pause after 1 week of inactivity; 2 active projects |
+| Exa MCP | Starter / Growth | $0 with $10 monthly credits / $1k per month billed annually | Search from $4 per 1,000 requests |
+| Vercel Grep MCP | Hosted | Not published | Pages we read give no price or limit |
+| OpenCode Browse | Open source | $0 | Windows binary unsigned at time of writing |
+| Linear MCP | Free / Basic / Business | $0 / $10 / $16 per user per month | Free: 2 teams, 250 issues |
+
+All prices are in US dollars as shown on each vendor's page on December 4, 2026. Vendors change plans often, so confirm on the vendor page before you buy. None of these prices includes the model provider bill for OpenCode itself. For that, OpenCode's Go plan page lists Go at $10 a month, Go Plus at $40 and Go Teams at $20 per member; it is optional and unrelated to MCP servers.
+
+## Feature matrix (Yes / No / Partial, from the sources we read)
+
+| Server | Hosted remote | Local process | OAuth sign-in | Works without an account | Read-only option documented | Open-source repo | Vendor OpenCode snippet |
+|---|---|---|---|---|---|---|---|
+| Context7 | Yes | Yes | Yes | Yes | No | Yes | Yes |
+| GitHub MCP Server | Yes | Yes | Partial | No | Partial | Yes | Yes |
+| Playwright MCP | No | Yes | No | Yes | No | Yes | Yes |
+| Chrome DevTools MCP | No | Yes | No | Yes | No | Yes | Yes |
+| DeepWiki MCP | Yes | No | No | Yes | No | No | No |
+| Sentry MCP | Yes | Yes | Yes | No | No | Partial | Partial |
+| Supabase MCP | Yes | Partial | Yes | No | Yes | Yes | Yes |
+| Exa MCP | Yes | Yes | Yes | Partial | No | Yes | Partial |
+| Vercel Grep MCP | Yes | No | No | Yes | No | No | No |
+| OpenCode Browse | No | Yes | No | Yes | No | Yes | Yes |
+| Linear MCP | Yes | No | Yes | No | Yes | No | No |
+
+How to read it: "Partial" for GitHub OAuth means OAuth works in the local Docker mode while the hosted OpenCode example uses a token header, and "Partial" for its read-only option means the documented flag is on the local server binary. "Partial" for Sentry's snippet means OpenCode's docs show Sentry while Sentry's own page does not. For Supabase, local means the CLI's `localhost:54321/mcp` endpoint. For Exa, keyless access is documented, but our own `tools/list` call returned 403. "Read-only option documented" means we saw one in the sources; absence is not proof that none exists.
+
+## Head-to-head: which one to pick
+
+{% callout type="info" %}
+**Context7 vs DeepWiki.** Pick Context7 when the question is "how do I call this library's API at the version I use," because it returns documentation and code examples for a named library. Pick DeepWiki when the question is "how does this repository work internally," because it returns generated wiki structure and answers for a GitHub repo. Both are free to try and both have small tool lists (two and three tools in our handshakes), so most OpenCode users should run both.
+{% /callout %}
+
+{% callout type="info" %}
+**Playwright MCP vs Chrome DevTools MCP.** Pick Playwright for functional flows: sign up, click, assert. Its snapshot model targets that, and it supports Chrome, Firefox, WebKit and Edge. Pick Chrome DevTools for diagnosis: traces, network and console data. It officially supports only Chrome and ships with usage statistics on, so add `--no-usage-statistics` if that matters. They overlap on screenshots and navigation, but you rarely need both loaded in the same session.
+{% /callout %}
+
+{% callout type="info" %}
+**Playwright MCP vs OpenCode Browse.** Pick Playwright when you want a disposable, isolated profile for testing your own app. Pick Browse when the task depends on your existing logins and you accept that the agent is acting inside your real browser. The security trade is the whole decision: Playwright's `--isolated` keeps the profile in memory, while Browse's README says it assumes page content may try to steer it, because it drives the session you are signed in to.
+{% /callout %}
+
+## Skills and MCP servers that work with these tools
+
+These are real entries from the agentskills.codes catalog. We confirmed each `/skills/<slug>` page returns HTTP 200 on December 4, 2026, and read the catalog description for each. We did not install or run them, and we did not check which OpenCode config version the config-related ones target.
+
+- [opencode-config](https://agentskills.codes/skills/opencode-config) (IgorWarzocha): edits `opencode.json`, `AGENTS.md` and related config files. Useful for adding the servers above, but check its output against the V2 shape described earlier.
+- [opencode-cli](https://agentskills.codes/skills/opencode-cli) (SpillwaveSolutions): covers configuring and using the OpenCode CLI for headless automation, which is where `opencode mcp list` and `opencode mcp auth` live.
+- [context7-auto-research](https://agentskills.codes/skills/context7-auto-research) (davila7): fetches current library documentation through the Context7 API, a skill-level companion to the Context7 server.
+- [github-mcp-server](https://agentskills.codes/skills/github-mcp-server) (githubnext): documentation for the GitHub MCP server, handy when you are choosing toolsets.
+- [playwright-mcp](https://agentskills.codes/skills/playwright-mcp) (sfc-gh-dflippo): guidance for browser testing, scraping and UI validation with Playwright MCP.
+- [researching-with-deepwiki](https://agentskills.codes/skills/researching-with-deepwiki) (mjunaidca): uses the DeepWiki MCP for research on public open-source repositories.
+- [sentry](https://agentskills.codes/skills/sentry) (openai): inspect Sentry issues and events and summarize recent production errors, which pairs with the Sentry server's tools.
+- [linear](https://agentskills.codes/skills/linear) (lobehub): a guide to working with Linear issues, projects and status, useful next to the Linear server.
+
+Related reading on this site: [Best MCP Servers for Developers (2026)](https://agentskills.codes/blog/best-mcp-servers-for-developers-2026), [Context7 and the best docs MCP servers](https://agentskills.codes/blog/context7-and-best-docs-mcp-servers-2026), [Best browser MCP servers and skills](https://agentskills.codes/blog/best-browser-mcp-servers-and-skills-2026), [Best MCP servers for Hermes Agent](https://agentskills.codes/blog/best-mcp-servers-for-hermes-agent-2026) and [Best free AI coding agents](https://agentskills.codes/blog/best-free-ai-coding-agents-2026).
+
+## Best for X: decision table
+
+| If you need | Pick | Why |
+|---|---|---|
+| Current library docs | Context7 | Two tools, hosted, documented OpenCode setup |
+| Understand a dependency's internals | DeepWiki MCP | Wiki structure and Q&A for public repos, free |
+| Examples from real projects | Vercel Grep MCP | Literal and regex search over public GitHub code |
+| Pull request and issue workflows | GitHub MCP Server | First-party; trim toolsets with `X-MCP-Toolsets` |
+| Test your app in a browser | Playwright MCP | Accessibility snapshots, multiple browsers |
+| Debug performance | Chrome DevTools MCP | Traces, network, console |
+| Use sites where you are logged in | OpenCode Browse | Drives your real browser, hands off for 2FA |
+| Production errors | Sentry MCP | Issue and stack-trace context, project-scoped URL |
+| Database schema and migrations | Supabase MCP | `project_ref` and `read_only` scoping |
+| Recent web information | Exa MCP | Search and fetch, keyless trial documented |
+| Ticket-driven work | Linear MCP | `/mcp/readonly` endpoint |
+| Lowest context cost | Vercel Grep MCP or Context7 | One tool and two tools respectively in our handshakes |
+
+## Common mistakes
+
+1. **Pasting a V1 snippet into a 2.x config.** If the snippet has `"enabled": true` and server names directly under `mcp`, it is V1. OpenCode 2.x accepts it, but you will end up mixing shapes. Convert it.
+2. **Using the V2 shape on OpenCode 1.x.** Context7's page says 1.x rejects a config that contains `mcp.servers`. Check `opencode --version` first.
+3. **Loading every toolset.** OpenCode's V1 docs call out the GitHub server for this. Set `X-MCP-Toolsets` or run `--toolsets` locally.
+4. **Writing `$TOKEN` in JSON.** The docs say shell expressions are not expanded. Use `{env:TOKEN}`.
+5. **Leaving OAuth on for a header-token server.** GitHub's guide says to set `"oauth": false` so OpenCode does not try the OAuth flow first.
+6. **Connecting a production database in write mode.** Supabase's docs say to scope, go read-only and restrict feature groups first.
+7. **Running Browse or Chrome DevTools on a profile with sensitive sessions.** Both expose live browser state to the agent.
+8. **Assuming a name collision is harmless.** A higher-precedence project config replaces the whole server object with the same name, so repeat every required field in the override.
+9. **Trusting search servers blindly.** Exa and Grep return third-party content. Treat it as untrusted input.
+
+## Setup checklist
+
+- Run `opencode --version` and pick the matching config shape.
+- Add one server with `opencode mcp add`, or edit `opencode.json` under `mcp.servers`.
+- Put secrets in environment variables and reference them with `{env:NAME}`.
+- Run `opencode mcp list`, then `/mcps` or `opencode mcp auth <name>` for anything that needs authentication.
+- Scope before you connect: Sentry by project URL, Supabase by `project_ref` and `read_only`, GitHub by toolsets and a fine-grained token, Linear by `/mcp/readonly`.
+- Use `permissions` with `"effect": "deny"` to hide tools you do not want the agent to call.
+- Set `"protocol": "legacy"` on a local server you know is old if startup is slow.
+- Restart OpenCode, or reload MCP, after adding a server to a running session.
+- Revisit the list monthly. Remove servers that you did not use.
+
+## How we evaluated
+
+**Sources.** Vendor documentation pages, vendor pricing pages, GitHub repositories and the GitHub REST API, the OpenCode docs and V1 migration guide, Vercel's Grep announcement, and the agentskills.codes catalog. Every price, star count and version in this post is dated December 4, 2026 and came from those pages that day.
+
+**What we ran.** We fetched the pages above. We called the GitHub API for stars, license, redirects and latest releases. We sent a JSON-RPC `initialize` request to eight remote endpoints and, for servers that answered, a `tools/list` request: Context7, DeepWiki and Vercel Grep answered both; Exa answered `initialize` but returned HTTP 403 for `tools/list` from our server; Sentry, Supabase, GitHub and Linear returned 401, as expected for OAuth or token servers. We checked YouTube's oEmbed endpoint for the video and X's syndication endpoint for each embedded post. We confirmed each catalog and blog link with an HTTP request.
+
+**What we did not do.** We did not run OpenCode, install any of these servers inside it, or test tool quality, latency or token cost. We did not run Playwright, Chrome DevTools, Browse or any authenticated server. Config snippets are taken from vendor docs where noted and otherwise adapt each vendor's documented URL or command to OpenCode's documented V2 shape; they are untested in a live OpenCode session. The ranking is editorial judgment. No neutral benchmark of MCP server quality exists that we could find, and we did not use sponsored or affiliate links.
+
+## FAQ
+
+### What is the best MCP server for OpenCode?
+
+For general coding work, Context7 is the best first install: two tools, a hosted endpoint, a free plan and a documented OpenCode setup. After that, the right pick depends on the job, so see the decision table above.
+
+### Where do I put MCP config in OpenCode?
+
+In `opencode.json` or `opencode.jsonc`, under `mcp.servers` on OpenCode 2.x. `opencode mcp add` writes to the project config and `--global` writes it for every project. Context7's page says OpenCode 1.x reads servers directly under `mcp` instead.
+
+### What is the difference between local and remote MCP servers in OpenCode?
+
+Local servers start a process over stdio and use `type: "local"` with a `command` array. Remote servers use Streamable HTTP, with `type: "remote"` and a `url`, and can take `headers` or OAuth. OpenCode's docs describe both.
+
+### Why is my MCP server not connecting?
+
+Run `opencode mcp list`. A status of `needs authentication` means you must sign in through `/mcps` or `opencode mcp auth <name>`. Also check that you used the config shape that matches your OpenCode version, that `{env:NAME}` variables are set, and, for old local servers, whether `"protocol": "legacy"` helps startup.
+
+### How do I pass an API key to a remote MCP server?
+
+Add a `headers` object and reference an environment variable, for example `"CONTEXT7_API_KEY": "{env:CONTEXT7_API_KEY}"`. Set `"oauth": false` for servers that use a token header, such as GitHub's PAT setup.
+
+### Do MCP servers use up my context window?
+
+Yes. OpenCode's docs say MCP tools consume model context and recommend adding only the servers you need. OpenCode 2.x also groups tools through Code Mode by default, and the docs let you set `"codemode": false` per server if you want native tool listing.
+
+### Can I use OpenCode MCP servers over SSH or in a container?
+
+Yes, with a caveat for OAuth. The browser cannot reach OpenCode's local callback, so OpenCode's docs tell you to copy the failed callback URL from the address bar and paste it into the sign-in prompt.
+
+### Is the GitHub MCP server safe to use with a personal access token?
+
+It is a credential like any other. Use a fine-grained token with the minimum scopes, reference it with `{env:...}` rather than writing it in the file, and limit toolsets. GitHub's documentation also offers a read-only flag on the local server binary.
+
+### Should I connect Supabase MCP to a production database?
+
+Supabase's docs advise against doing it casually: scope the server to a project, enable read-only mode, restrict feature groups and review the security risks first. Use a development project when you can.
+
+### Are there free MCP servers for OpenCode?
+
+Yes. Playwright MCP, Chrome DevTools MCP, OpenCode Browse and the GitHub MCP server are free and open source. DeepWiki is free, Context7 has a free plan, Exa has a free Starter tier and a documented keyless mode, and Sentry, Supabase and Linear have free plans for their own services.
+
+### Did OpenCode move to a new GitHub repository?
+
+On December 4, 2026 the GitHub API resolved both `sst/opencode` and `anomalyco/opencode` to the same repository, which shows `anomalyco/opencode`. The OpenCode Browse repo is also under `anomalyco`. We did not find an announcement explaining the move, so we only report what the API showed.
+
+### Do OpenCode agent skills replace MCP servers?
+
+No. Skills are instructions the agent loads; MCP servers are live tool endpoints. Many skills wrap or guide a server, as the catalog entries above do. See the [agentskills catalog](https://agentskills.codes/skills) for both.
+
+## Sources
+
+All fetched on December 4, 2026 unless noted.
+
+- OpenCode MCP servers (V2): https://opencode.ai/docs/mcp-servers/
+- OpenCode MCP servers (V1): https://opencode.ai/v1/docs/mcp-servers/
+- OpenCode migration guide: https://opencode.ai/docs/migrate-v1/
+- OpenCode Go plans: https://opencode.ai/go
+- OpenCode Browse product page: https://opencode.ai/product/browse
+- OpenCode repository (GitHub API): https://github.com/anomalyco/opencode
+- OpenCode Browse repository: https://github.com/anomalyco/browse
+- Context7 plans: https://context7.com/plans
+- Context7 client setup (OpenCode): https://context7.com/docs/resources/all-clients
+- Context7 repository: https://github.com/upstash/context7
+- GitHub MCP server repository: https://github.com/github/github-mcp-server
+- GitHub MCP server OpenCode guide: https://github.com/github/github-mcp-server/blob/main/docs/installation-guides/install-opencode.md
+- Playwright MCP repository: https://github.com/microsoft/playwright-mcp
+- Chrome DevTools MCP repository: https://github.com/ChromeDevTools/chrome-devtools-mcp
+- DeepWiki MCP docs: https://docs.devin.ai/work-with-devin/deepwiki-mcp
+- Sentry MCP docs: https://docs.sentry.io/product/sentry-mcp/
+- Sentry pricing: https://sentry.io/pricing/
+- Sentry MCP repository: https://github.com/getsentry/sentry-mcp
+- Supabase MCP docs: https://supabase.com/docs/guides/getting-started/mcp
+- Supabase pricing: https://supabase.com/pricing
+- Supabase MCP repository: https://github.com/supabase/mcp
+- Exa MCP docs: https://docs.exa.ai/reference/exa-mcp
+- Exa pricing: https://exa.ai/pricing
+- Exa MCP repository: https://github.com/exa-labs/exa-mcp-server
+- Vercel, "Grep a million GitHub repositories via MCP" (July 17, 2025): https://vercel.com/blog/grep-a-million-github-repositories-via-mcp
+- Linear MCP docs: https://linear.app/docs/mcp
+- Linear pricing: https://linear.app/pricing
+- Video: https://www.youtube.com/watch?v=nUCwPxMgz_8
+- OpenCode posts on X: https://x.com/opencode/status/2118895128152621153 and https://x.com/opencode/status/2122377687968678258
+- dax (thdxr) posts on X: https://x.com/thdxr/status/2118895958305980490 and https://x.com/thdxr/status/2118973784162238748
+- agentskills.codes catalog API: https://agentskills.codes/api/v1/skills
