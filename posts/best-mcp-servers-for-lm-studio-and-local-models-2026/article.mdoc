@@ -1,0 +1,799 @@
+Most MCP server lists are written for Claude or ChatGPT, where a 20,000-token tool menu is a rounding error. A local model in LM Studio is a different animal: you pick the context length, the model may be 4B to 30B parameters, and every tool schema the server advertises is pasted into the prompt before you type a word. So the useful question is not "which servers are popular" but "which ones still leave room for the model to think, and still run on your own machine".
+
+This post compares ten MCP servers as of December 5, 2026. We started each one over stdio, ran the MCP handshake and `tools/list`, and measured how big the advertised tool menu is. We checked the LM Studio `mcp.json` format against LM Studio's own docs. We did not load a model or run LM Studio itself, and we say exactly what that means further down. The short version: Filesystem is the best first install, Fetch is the cheapest way to add the web, Serena gives the most code intelligence per token (if you pick the right interface), and Playwright MCP has the biggest default tool menu of the ten.
+
+{% youtube id="9I9omN0znKw" title="How to Use MCP in LM Studio to SUPERCHARGE Your Local AI" /%}
+
+*Community walkthrough from the AsapGuide channel. We confirmed the title and channel through YouTube's oEmbed endpoint on December 5, 2026. We did not watch it frame by frame or confirm its upload date, so treat it as a visual companion and follow LM Studio's docs for exact menu names in your version.*
+
+## Short answer: which MCP servers should you run with LM Studio?
+
+- **Best first install:** [Filesystem MCP Server](https://github.com/modelcontextprotocol/servers/tree/main/src/filesystem). Sixteen tools and 19,651 characters of schema in our run (10 tools and 12,159 characters with `--read-only`), and it turns a chat model into something that can read and edit your notes and code.
+- **Cheapest way to add the web:** Fetch MCP Server. One tool, 1,449 characters of schema in our run.
+- **Best code intelligence per token:** Serena, run in its REPL interface (2 tools, 4,611 characters) instead of the 22-tool interface (30,533 characters). We measured the menu, not how well any local model uses it.
+- **Best free documentation index:** Grounded Docs MCP Server, because it can use Ollama or LM Studio for embeddings, so nothing leaves your machine.
+- **Best semantic memory for small models:** Qdrant MCP Server, two tools and 857 characters, the smallest schema we measured.
+- **Best open-source license picture:** Playwright MCP (Apache-2.0), Qdrant MCP Server (Apache-2.0), Grounded Docs (MIT), Fetch and Git (MIT on PyPI).
+- **Best for data work:** DuckDB MCP Server (the MotherDuck local server), four tools. Its README says a local DuckDB file opens read-only unless you pass `--read-write`.
+- **Probably skip on a small model:** Sequential Thinking, which spends 2,801 characters on a single tool, and Playwright MCP unless you have a model that handles 25 tools well.
+
+## Master comparison table (as of December 5, 2026)
+
+All ten are free to run. The "tools" and "schema" columns are our own measurements from December 5, 2026; the estimated tokens use characters divided by four, a rough rule, not a tokenizer count.
+
+| Server | Pricing | Free tier | Open source | Tools / schema chars | Key limit | Standout |
+|---|---|---|---|---|---|---|
+| {% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-mcp-servers-for-lm-studio-and-local-models-2026/logos/filesystem-mcp-server.png" name="Filesystem MCP Server" size=24 /%} Filesystem MCP Server | Free | Yes | Yes (MIT to Apache-2.0 transition) | 16 / 19,651 | Only allow-listed folders | Read and edit local files |
+| {% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-mcp-servers-for-lm-studio-and-local-models-2026/logos/fetch-mcp-server.png" name="Fetch MCP Server" size=24 /%} Fetch MCP Server | Free | Yes | Yes (MIT on PyPI) | 1 / 1,449 | Needs internet by design | Web page to markdown |
+| {% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-mcp-servers-for-lm-studio-and-local-models-2026/logos/serena.png" name="Serena" size=24 /%} Serena | Free | Yes | Yes (GPL-3.0-or-later app, MIT SolidLSP) | 2 or 22 / 4,611 or 30,533 | REPL mode needs a model that writes Python | Symbol-level code search and edits |
+| {% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-mcp-servers-for-lm-studio-and-local-models-2026/logos/git-mcp-server.png" name="Git MCP Server" size=24 /%} Git MCP Server | Free | Yes | Yes (MIT on PyPI) | 14 / 9,568 | Scope it with `--repository` | Status, diff, log, commit |
+| {% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-mcp-servers-for-lm-studio-and-local-models-2026/logos/qdrant-mcp-server.png" name="Qdrant MCP Server" size=24 /%} Qdrant MCP Server | Free (local mode) | Yes | Yes (Apache-2.0) | 2 / 857 | Embedding model setup | Smallest schema we measured |
+| {% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-mcp-servers-for-lm-studio-and-local-models-2026/logos/grounded-docs-mcp-server.png" name="Grounded Docs MCP Server" size=24 /%} Grounded Docs MCP Server | Free (embedding cost only if you choose a cloud provider) | Yes | Yes (MIT) | 12 / 9,431 | Slow cold start | Versioned docs index |
+| {% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-mcp-servers-for-lm-studio-and-local-models-2026/logos/duckdb-mcp-server.png" name="DuckDB MCP Server" size=24 /%} DuckDB MCP Server | Free (local server) | Yes | Yes (MIT on GitHub) | 4 / 2,914 | SQL quality depends on the model | Query DuckDB files and in-memory data |
+| {% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-mcp-servers-for-lm-studio-and-local-models-2026/logos/memory-mcp-server.png" name="Memory MCP Server" size=24 /%} Memory MCP Server | Free | Yes | Yes (see Filesystem) | 9 / 15,474 | Large schema for what it does | Local knowledge graph |
+| {% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-mcp-servers-for-lm-studio-and-local-models-2026/logos/playwright-mcp.png" name="Playwright MCP" size=24 /%} Playwright MCP | Free | Yes | Yes (Apache-2.0) | 25 / 21,199 | Heavy tool menu | Browser control by accessibility tree |
+| {% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-mcp-servers-for-lm-studio-and-local-models-2026/logos/sequential-thinking-mcp-server.png" name="Sequential Thinking MCP Server" size=24 /%} Sequential Thinking MCP Server | Free | Yes | Yes (see Filesystem) | 1 / 2,801 | Large schema for one tool | Structured step-by-step thinking |
+
+GitHub stars as of December 5, 2026 (GitHub API, fetched today): the `modelcontextprotocol/servers` monorepo, home of Filesystem, Git, Memory, Fetch and Sequential Thinking, 92,560; Playwright MCP 40,564; Serena 31,991; Grounded Docs 1,942; Qdrant MCP Server 1,583; DuckDB / MotherDuck MCP 547. For scale, `ollama/ollama` stood at 189,242 stars and `lmstudio-ai/lms` at 5,463. Stars measure attention, not quality, and we use them only as a popularity signal.
+
+## How LM Studio loads MCP servers
+
+{% figure src="https://files.lmstudio.ai/mcp-og-card.png" alt="LM Studio MCP announcement card" caption="LM Studio's launch card for MCP support. Source: LM Studio" /%}
+
+LM Studio became an MCP host in version 0.3.17. Per its own docs, it supports both local and remote servers, and you add them by editing `mcp.json` or by clicking an "Add to LM Studio" button when a server publishes one. LM Studio's docs say it "currently follows Cursor's `mcp.json` notation". In the app: open the **Program** tab in the right sidebar, click **Install**, then **Edit mcp.json**. LM Studio's launch post says the file lives at `~/.lmstudio/mcp.json` on macOS and Linux and `%USERPROFILE%/.lmstudio/mcp.json` on Windows, and that saving the file loads the servers it defines, one separate process per server.
+
+{% x id="1937917586899144948" /%}
+
+That first-party post is from June 25, 2025, the day MCP support shipped. It says LM Studio "now supports MCP" and describes connecting servers to local LLMs on your own computer.
+
+The file shape is a top-level `mcpServers` object. A local server uses `command` and `args`; a remote server uses `url` and optional `headers`. This is LM Studio's own example from its docs (the Hugging Face MCP server):
+
+```json
+{
+  "mcpServers": {
+    "hf-mcp-server": {
+      "url": "https://huggingface.co/mcp",
+      "headers": {
+        "Authorization": "Bearer <YOUR_HF_TOKEN>"
+      }
+    }
+  }
+}
+```
+
+For the local servers in this post, the same shape applies with `command` and `args`. This is a starter file with two of the servers we tested (the `npx` and `uvx` commands are the ones we ran on December 5, 2026; replace the folder with one you own):
+
+```json
+{
+  "mcpServers": {
+    "filesystem": {
+      "command": "npx",
+      "args": ["-y", "@modelcontextprotocol/server-filesystem", "/home/you/notes"]
+    },
+    "fetch": {
+      "command": "uvx",
+      "args": ["mcp-server-fetch"]
+    }
+  }
+}
+```
+
+Four details from the LM Studio docs matter for local models:
+
+- **`npx` and `uvx` must be on your PATH.** LM Studio spawns them as ordinary processes. If Node.js or `uv` is missing, the server will not start.
+- **Manual pasting.** When adding a server by hand, the docs say to copy only the content after `"mcpServers": {` and before its closing brace, so you do not nest the wrapper twice.
+- **Confirmations.** When a model calls a tool, LM Studio shows a confirmation dialog with the arguments, which you can edit. You can allow a tool once or always, and manage "always" later in App Settings, Tools & Integrations. Leave this on for anything that writes files or drives a browser.
+- **Remote servers and the Bionic app.** LM Studio's docs cover remote servers with `url` and `headers`, but every server in this post is local. The company's changelog page is now titled Bionic Changelog and lists MCP items for Bionic (for example "Lower context usage from on-demand MCP tool discovery" in 1.1.9 and "Fixed sign-in to MCP servers" in 1.2.3). Bionic is a separate app that, per that changelog, can use LM Studio for local inference. We tested neither app, so everything below about `mcp.json` comes from the LM Studio docs.
+
+There is also a deeplink format for the "Add to LM Studio" button: `lmstudio://add_mcp?name=<name>&config=<base64 JSON>`, where `config` is the Base64-encoded JSON for one server entry. If you maintain an MCP server, that is how you give users a one-click install.
+
+### Using the same servers from the API
+
+LM Studio 0.4.0 added a stateful REST chat endpoint (`/api/v1/chat` in the developer docs) that can use servers from your `mcp.json`. According to the Developer docs, servers from `mcp.json` need the setting "Allow calling servers from mcp.json" turned on in Server Settings, and you reference them by id such as `mcp/playwright`. This is the docs' own example, shown here for the shape only (we did not run it):
+
+```bash
+curl http://localhost:1234/api/v1/chat \
+  -H "Authorization: Bearer $LM_API_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "model": "ibm/granite-4-micro",
+    "input": "Open lmstudio.ai",
+    "integrations": ["mcp/playwright"],
+    "context_length": 8000,
+    "temperature": 0
+  }'
+```
+
+The same docs page describes an `allowed_tools` field that limits which tools the model may call, and says it "can speed up prompt processing due to the model receiving fewer tool definitions". That one sentence is the reason this post exists. If a server is too big for your model, you can trim its menu instead of dropping the server.
+
+## Why tool-schema size is the real constraint on local models
+
+When a client gives a model tools, the tool list is rendered into the prompt. LM Studio's tool-use docs show this for Qwen2.5-Instruct: the function definitions are injected into the system prompt using the model's chat template. So every character of schema competes with your conversation for the same context window.
+
+LM Studio's docs also split models into two levels. "Native" tool-use support (shown with a hammer badge in the app) means the model has a chat template for tools and LM Studio understands its format; those models "generally perform better". Everything else gets "default" support through a built-in prompt, and the docs warn that smaller models, and models not trained for tool use, "may output improperly formatted tool calls" that LM Studio cannot parse. The docs' native list names Qwen2.5, Llama 3.1 and 3.2, and Mistral, with the caveat "subject to change", so check the hammer badge on the model you actually load.
+
+LM Studio's MCP page adds a second warning: some MCP servers were designed for Claude, ChatGPT or Gemini and "might use excessive amounts of tokens". The arithmetic below shows why that warning is fair.
+
+Here is what we measured on December 5, 2026. Each row is one server started over stdio on a Linux machine, followed by an MCP `initialize` and `tools/list` call, with the JSON size of the returned tool list counted in characters. Tokens are characters divided by four, so treat them as an order of magnitude.
+
+| Server (run command) | Tools | Schema characters | Estimated tokens | Characters per tool |
+|---|---|---|---|---|
+| Qdrant MCP Server (`uvx mcp-server-qdrant`, local path) | 2 | 857 | about 214 | 429 |
+| Fetch (`uvx mcp-server-fetch`) | 1 | 1,449 | about 362 | 1,449 |
+| Sequential Thinking (`npx -y @modelcontextprotocol/server-sequential-thinking@2.2.1`) | 1 | 2,801 | about 700 | 2,801 |
+| DuckDB (`uvx mcp-server-motherduck --db-path :memory: --read-write`) | 4 | 2,914 | about 728 | 729 |
+| Time (`uvx mcp-server-time`, not one of the ten) | 3 | 4,291 | about 1,073 | 1,430 |
+| Serena, `--context ide`, REPL interface | 2 | 4,611 | about 1,153 | 2,306 |
+| Grounded Docs (`npx -y @arabold/docs-mcp-server@3.5.0 --protocol stdio`) | 12 | 9,431 | about 2,358 | 786 |
+| Git (`uvx mcp-server-git --repository ...`) | 14 | 9,568 | about 2,392 | 683 |
+| Filesystem, `--read-only` (`@modelcontextprotocol/server-filesystem@2.4.2`) | 10 | 12,159 | about 3,040 | 1,216 |
+| Memory (`@modelcontextprotocol/server-memory@2.2.3`) | 9 | 15,474 | about 3,869 | 1,719 |
+| Filesystem (`@modelcontextprotocol/server-filesystem@2.4.2`) | 16 | 19,651 | about 4,913 | 1,228 |
+| Playwright MCP (`@playwright/mcp@0.0.86 --headless`) | 25 | 21,199 | about 5,300 | 848 |
+| Serena, `--context ide --agent-interface tools` | 22 | 30,533 | about 7,633 | 1,388 |
+
+Two more Serena readings from the same day: with no `--context` flag (the default `desktop-app` context) the REPL interface advertised 3 tools and 4,225 characters, and `--agent-interface tools` advertised 29 tools and 37,599 characters. Serena's docs describe the REPL interface as new in Serena v2, where a single tool executes Python code and the agent reaches the operations through it.
+
+What those numbers mean when you combine servers:
+
+| Stack | Servers | Tools | Schema characters | Estimated tokens |
+|---|---|---|---|---|
+| Lean research | Fetch, Qdrant, DuckDB, Sequential Thinking | 8 | 8,021 | about 2,005 |
+| Docs research | Fetch, Grounded Docs, Qdrant | 15 | 11,737 | about 2,934 |
+| Coding, read-only files | Filesystem (`--read-only`), Git, Serena (REPL) | 26 | 26,338 | about 6,585 |
+| Coding | Filesystem, Git, Serena (REPL) | 32 | 33,830 | about 8,458 |
+| Coding with Serena's 22-tool interface | Filesystem, Git, Serena (tools) | 52 | 59,752 | about 14,938 |
+| All ten, Serena in REPL mode | all ten | 86 | 87,955 | about 21,989 |
+| All ten, Serena in tools mode | all ten | 106 | 113,877 | about 28,469 |
+
+Enabling all ten at once costs roughly 22,000 estimated tokens before any conversation. That is fine on a 128K context and painful on an 8K one. The practical rule: run two to four servers per chat, switch the rest off in the chat's integrations menu, and use `allowed_tools` or a read-only variant when a server is bigger than its job.
+
+Caveats on our numbers: we measured the tool list only, not the quality of tool calls from any model; character counts depend on the server version we ran (versions are listed in each section; our first Filesystem, Memory and Sequential Thinking readings came from older copies that `npx` had cached, which is why this post pins versions); and the first run of each package included downloading it, so the elapsed seconds we logged are not a benchmark. One real signal from those runs: Grounded Docs took 76.4 seconds to answer `tools/list` on its first run and 53.3 seconds on a re-run with the version pinned, against 2.0 seconds for DuckDB. LM Studio spawns servers in the background, but a slow first start is worth knowing about.
+
+{% callout type="warning" %}
+MCP servers run code on your computer. LM Studio's docs say some "can run arbitrary code, access your local files, and use your network connection" and tell you never to install from untrusted sources. Pin versions where you can, prefer servers whose source you have read, and keep tool confirmations on for anything that writes or browses.
+{% /callout %}
+
+
+## The ten servers, one by one
+
+Each section below gives what the server is, who it suits, what we measured on December 5, 2026, and a config entry in the `mcpServers` shape from the LM Studio docs. One caveat applies to every config: LM Studio's docs show `command` and `args` for local servers and `url` and `headers` for remote ones. They do not show an `env` block, although they say LM Studio follows Cursor's notation, which does use `env`. We did not run LM Studio, so we have not confirmed that it passes `env` through. Where a server needs environment variables (Qdrant, Grounded Docs, Memory), test that in your version, or wrap the command in a small shell script.
+
+### 1. Filesystem MCP Server: the first server to install
+
+{% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-mcp-servers-for-lm-studio-and-local-models-2026/logos/filesystem-mcp-server.png" name="Filesystem MCP Server" size=40 /%}
+
+**What it is.** The reference file server in the official `modelcontextprotocol/servers` monorepo (92,560 stars on December 5, 2026). npm lists `@modelcontextprotocol/server-filesystem` at version 2.4.2, modified December 5, 2026. You pass the folders it may touch on the command line.
+
+**Who it is for.** Anyone who wants a local model to read notes, summarize a codebase or draft files without sending anything off the machine.
+
+**What we measured.** Version 2.4.2 advertised 16 tools and 19,651 schema characters. With `--read-only` it advertised 10 tools (`read_file`, `read_text_file`, `read_media_file`, `read_multiple_files`, `list_directory`, `list_directory_with_sizes`, `directory_tree`, `search_files`, `get_file_info`, `list_allowed_directories`) and 12,159 characters. The README says read-only mode registers only tools annotated `readOnlyHint: true`, and `--read-only-dir <path>` protects single folders while others stay writable.
+
+```json
+{
+  "mcpServers": {
+    "filesystem": {
+      "command": "npx",
+      "args": ["-y", "@modelcontextprotocol/server-filesystem@2.4.2", "--read-only", "/home/you/notes"]
+    }
+  }
+}
+```
+
+**Pros**
+- The tightest permission model in this list: it can only see the folders you name.
+- A real read-only switch that also removes six write tools from the prompt, about 7,500 characters of schema in our run.
+- No account, no key, no network call at runtime.
+
+**Cons**
+- At 19,651 characters it is the third-largest menu we measured, behind Serena's tools interface and Playwright MCP.
+- The license is in flux: the repository's LICENSE says the project is moving from MIT to Apache-2.0 and that some contributions remain MIT, the package says "SEE LICENSE IN LICENSE", and GitHub's API reports no SPDX license. Read the file before you redistribute.
+- Our first reading (14 tools, 13,113 characters) came from an older version that `npx` had cached, a reminder to pin versions.
+
+**Benefits for a local-model user.** Notes, drafts and code stay on your disk, and a small model gets a small menu if you start read-only. The `read_multiple_files` and `search_files` tools let a model gather context in few calls, which matters when each turn costs prompt processing.
+
+**Pricing.** Free. **Free tier.** Not applicable, the whole server is free.
+
+**Standout use case.** Point it at an Obsidian vault or a docs folder in read-only mode and ask questions about it.
+
+**Skip it if** your client already reads files natively, or if you run a model with a very small context and only need one or two operations.
+
+{% youtube id="z7NY_3eo_lQ" title="Give Local LLMs Access to Your Notes: Obsidian MCP in LM Studio" /%}
+
+*Related walkthrough by Oleg Šelajev, title and channel confirmed through YouTube's oEmbed on December 5, 2026. It uses an Obsidian MCP server, not the Filesystem server, so it shows the notes-in-LM-Studio idea rather than this exact config.*
+
+### 2. Fetch MCP Server: the cheapest web access
+
+{% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-mcp-servers-for-lm-studio-and-local-models-2026/logos/fetch-mcp-server.png" name="Fetch MCP Server" size=40 /%}
+
+**What it is.** A reference server from the same monorepo that fetches a URL and returns its content, converted to markdown by default. PyPI lists `mcp-server-fetch` 2026.12.5 under the MIT license.
+
+**Who it is for.** Anyone who wants a local model to read a specific page, such as release notes or an API reference, without a search API key.
+
+**What we measured.** One tool, `fetch`, and 1,449 schema characters, the second smallest in our run. Its arguments include `max_length` (default 5,000 characters), `start_index` (to read a long page in chunks) and `raw` (skip the markdown conversion). The README says the server reads at most 5 MiB of a response, refuses private, loopback and link-local addresses by default (including `169.254.169.254`), and honors robots.txt unless you pass `--ignore-robots-txt`.
+
+```json
+{
+  "mcpServers": {
+    "fetch": {
+      "command": "uvx",
+      "args": ["mcp-server-fetch==2026.12.5"]
+    }
+  }
+}
+```
+
+**Pros**
+- A single tool is the easiest thing a small model can learn to call.
+- Chunked reading with `start_index` keeps a long page from flooding a small context.
+- Safe defaults against fetching internal addresses.
+
+**Cons**
+- It fetches from the internet by design, so "local" means the server runs locally, not that the data does.
+- It reads one URL at a time; there is no search, so you must give the model links.
+- Page text from the web goes straight into your model's context, so a malicious page can try to steer it (prompt injection). LM Studio's MCP docs separately say never to install MCP servers from untrusted sources.
+
+**Benefits for a local-model user.** Fetch adds live information for a cost of roughly 360 estimated tokens, the best ratio of capability to context cost among the ten.
+
+**Pricing.** Free. **Free tier.** Not applicable.
+
+**Standout use case.** Paste a changelog URL and ask for a summary of what changed since your installed version.
+
+**Skip it if** you need search results rather than known pages, or if you want a strictly offline setup.
+
+### 3. Serena: symbol-level code intelligence
+{% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-mcp-servers-for-lm-studio-and-local-models-2026/logos/serena.png" name="Serena" size=40 /%}
+
+**What it is.** Serena (31,991 stars on December 5, 2026) is an MCP toolkit that gives an agent IDE-style code navigation and editing. The README describes symbol-level retrieval and editing, backed by language servers or a JetBrains plugin, and calls its symbolic edits more token-efficient than typical alternatives. PyPI lists `serena-agent` 2.1.0 under GPL-3.0-or-later; the repository's license file says licensing is per component, with SolidLSP under MIT.
+
+**Who it is for.** Developers who want a local model to find a function, its callers and its references in a real project without loading the whole file tree.
+
+{% figure src="https://raw.githubusercontent.com/oraios/serena/main/resources/serena-block-diagram.svg" alt="Serena block diagram showing an agent connected through MCP to Serena and its language server or IDE backends" caption="Serena's own block diagram from its README. Source: oraios/serena" /%}
+
+**What we measured.** We installed it with `uv tool install -p 3.13 serena-agent` (version 2.1.0) and started it with `serena start-mcp-server --context ide --project <dir>`. In its default REPL interface it advertised 2 tools (`initial_instructions`, `serena_repl`) and 4,611 characters. With `--agent-interface tools` the same command advertised 22 tools and 30,533 characters. Without `--context ide` the default `desktop-app` context added `activate_project`, giving 3 tools in REPL mode and 29 in tools mode. Serena's docs say the REPL interface, new in Serena v2, lets the agent run Python that combines several operations in one call.
+
+```json
+{
+  "mcpServers": {
+    "serena": {
+      "command": "serena",
+      "args": ["start-mcp-server", "--context", "ide", "--project", "/home/you/code/myrepo"]
+    }
+  }
+}
+```
+
+**Pros**
+- The REPL interface hides roughly 26,000 characters of tool schema behind one tool.
+- The `ide` context is meant for coding agents and fixes the project, so the model does not need to activate one.
+- Symbol-aware edits (replace symbol body, insert after symbol, rename) are in the tool list.
+
+**Cons**
+- REPL mode requires the model to write Python that calls Serena's API. We measured the menu, not whether any local model writes that code reliably. A small model may do better with the 22-tool interface despite its cost.
+- Serena's docs warn that restricting REPL operations "is a means of steering the agent, not a security mechanism": the Python that runs can do anything the Serena process can. Do not treat it as sandboxed.
+- GPL-3.0-or-later is not permissive; check it against how you plan to use it.
+
+**Benefits for a local-model user.** If your model handles tool calls well, Serena replaces a pile of file reads with targeted symbol lookups, which keeps the prompt short.
+
+**Pricing.** Free and open source. **Free tier.** Not applicable.
+
+**Standout use case.** Ask "who calls this function and what would break if I rename it?" on a repository too large to fit in context.
+
+**Skip it if** your model cannot write dependable Python, or you work on single files where Filesystem is enough.
+
+### 4. Git MCP Server: status, diffs and commits
+
+{% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-mcp-servers-for-lm-studio-and-local-models-2026/logos/git-mcp-server.png" name="Git MCP Server" size=40 /%}
+
+**What it is.** The reference Git server from the monorepo. PyPI lists `mcp-server-git` 2026.12.5 under MIT.
+
+**Who it is for.** Developers who want a local model to explain a diff, write a commit message or review recent history.
+
+**What we measured.** 14 tools and 9,568 characters: `git_status`, `git_diff_unstaged`, `git_diff_staged`, `git_diff`, `git_commit`, `git_add`, `git_reset`, `git_log`, `git_create_branch`, `git_checkout`, `git_merge`, `git_show`, `git_branch`, `git_remote`. There is no push tool in the list. The README says repository access comes from the `--repository` argument.
+
+```json
+{
+  "mcpServers": {
+    "git": {
+      "command": "uvx",
+      "args": ["mcp-server-git==2026.12.5", "--repository", "/home/you/code/myrepo"]
+    }
+  }
+}
+```
+
+**Pros**
+- A modest 683 characters per tool, and its read-style tools (diff, log, show) cover the common review jobs.
+- Scoped to one repository by an explicit flag.
+- No push tool in the version we measured.
+
+**Cons**
+- It has no read-only switch that we found in the README, and it does have `git_commit`, `git_reset` and `git_checkout`, so a confused model can rewrite your working tree.
+- Fourteen tools for a job that a shell `git` call does in one line; if your setup already has a shell tool, this one is redundant.
+
+**Benefits for a local-model user.** A diff summary is a task small models do reasonably well, and it needs only two or three of the fourteen tools.
+
+**Pricing.** Free. **Free tier.** Not applicable.
+
+**Standout use case.** "Summarize my staged changes as a commit message."
+
+**Skip it if** you are fine running `git diff` yourself and pasting the output.
+
+### 5. Qdrant MCP Server: semantic memory with the smallest menu
+
+{% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-mcp-servers-for-lm-studio-and-local-models-2026/logos/qdrant-mcp-server.png" name="Qdrant MCP Server" size=40 /%}
+
+**What it is.** The official MCP server from Qdrant (1,583 stars on December 5, 2026, Apache-2.0). It stores and retrieves text in a Qdrant collection by meaning. PyPI lists `mcp-server-qdrant` 0.8.1.
+
+**Who it is for.** People who want a local model to remember snippets, notes or code samples across chats, with an index on their own disk.
+
+{% figure src="https://opengraph.githubassets.com/1/qdrant/mcp-server-qdrant" alt="GitHub social preview card for the qdrant/mcp-server-qdrant repository" caption="GitHub's generated social preview for the repository. Source: GitHub" /%}
+
+**What we measured.** Two tools, `qdrant-store` and `qdrant-find`, and 857 characters, the smallest of the ten. We ran it in local mode with `QDRANT_LOCAL_PATH` and `COLLECTION_NAME`, which the README documents as an alternative to `QDRANT_URL` (you cannot set both). The default embedding model per the README is `sentence-transformers/all-MiniLM-L6-v2`, configurable with `EMBEDDING_MODEL`. `QDRANT_READ_ONLY=true` disables the store tool. We only called `tools/list`; we did not store or search anything, so we have not measured retrieval quality.
+
+```json
+{
+  "mcpServers": {
+    "qdrant": {
+      "command": "uvx",
+      "args": ["mcp-server-qdrant==0.8.1"],
+      "env": {
+        "QDRANT_LOCAL_PATH": "/home/you/.qdrant-mcp",
+        "COLLECTION_NAME": "notes"
+      }
+    }
+  }
+}
+```
+
+**Pros**
+- About 214 estimated tokens for both tools.
+- Local mode needs no database server.
+- The README documents customizable tool descriptions (`TOOL_STORE_DESCRIPTION`, `TOOL_FIND_DESCRIPTION`), useful for steering a small model.
+
+**Cons**
+- It needs an embedding model (a sentence-transformers model by default), so check the README for what happens on first run before you rely on it offline.
+- The `env` block is the Cursor-style shape; confirm LM Studio passes it (see the caveat above).
+- A vector store returns what is similar, not what is correct, and a small model may store noisy snippets.
+
+**Benefits for a local-model user.** Memory that costs almost nothing in prompt space, and that you can switch to read-only once you have loaded what you need.
+
+**Pricing.** Free in local mode. Qdrant also sells a hosted cloud, which we did not price because this post is about local use. **Free tier.** Local mode is free.
+
+**Standout use case.** Store code snippets with descriptions, then ask the model to find the one that fits a task, as the README's code-search example suggests.
+
+**Skip it if** you only need a handful of facts remembered; a markdown file read through Filesystem is simpler.
+
+{% x id="2122321283413324041" /%}
+
+*Qdrant's own post (November 16, 2026, third in a thread) is about its MCP integrations for Qdrant Cloud and documentation search, a different product surface from the local server above. We include it because it is a first-party description of how Qdrant positions MCP.*
+
+### 6. Grounded Docs MCP Server: a documentation index you host
+
+{% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-mcp-servers-for-lm-studio-and-local-models-2026/logos/grounded-docs-mcp-server.png" name="Grounded Docs MCP Server" size=40 /%}
+
+**What it is.** `arabold/docs-mcp-server` (1,942 stars on December 5, 2026, MIT, npm `@arabold/docs-mcp-server` 3.5.0, modified November 22, 2026). Its README says it indexes websites, GitHub repositories, npm and PyPI packages, local folders and archives, stores each library version separately, and keeps its index in a local SQLite database. The project site is grounded.tools.
+
+**Who it is for.** Developers who want a local model to answer questions from the docs of the library version they actually use, without a hosted docs service.
+
+{% figure src="https://raw.githubusercontent.com/arabold/docs-mcp-server/main/docs/docs-mcp-server.png" alt="Screenshot of the Grounded Docs MCP Server web interface" caption="The web interface shown in the project README, served at localhost:6280. Source: arabold/docs-mcp-server" /%}
+
+**What we measured.** Started with `--protocol stdio`, version 3.5.0 advertised 12 tools (`scrape_docs`, `refresh_version`, `search_docs`, `read_page`, `list_pages`, `list_libraries`, `find_version`, `list_jobs`, `get_job_info`, `cancel_job`, `remove_docs`, `fetch_url`) and 9,431 characters. It was also the slowest to start: 76.4 seconds to answer `tools/list` on the first run and 53.3 seconds on the pinned re-run, both on a machine with a warm download cache for other packages. We did not index a library or run a search.
+
+**Embeddings and local models.** The embedding doc says search combines vector results with full-text results, and that the default embedding model is OpenAI's `text-embedding-3-small`, which needs `OPENAI_API_KEY`. When credentials are missing, the server starts anyway, logs a warning and runs full-text search only. The same doc lists an OpenAI-compatible provider that works with Ollama, LM Studio and llama.cpp, configured through `OPENAI_API_BASE`, with `nomic-embed-text:latest` given as an example model name. LM Studio's own docs list an embeddings endpoint among its OpenAI-compatible endpoints, so pointing `OPENAI_API_BASE` at your LM Studio server is the natural local setup. We did not test that pairing, and the exact embedding model name depends on what you have loaded.
+
+```json
+{
+  "mcpServers": {
+    "docs": {
+      "command": "npx",
+      "args": ["-y", "@arabold/docs-mcp-server@3.5.0", "--protocol", "stdio"]
+    }
+  }
+}
+```
+
+**Pros**
+- Version-aware docs from your own index, and the document text goes only to the embedding provider you configure.
+- Works without any key in full-text mode.
+- A web UI and CLI for adding libraries, so the model does not have to drive indexing.
+
+**Cons**
+- Twelve tools including job management (`list_jobs`, `cancel_job`, `remove_docs`) that a chat model rarely needs. LM Studio's `allowed_tools` field (documented for its API, see above) is a way to trim them if you call the server through the API.
+- Slow first start in our runs.
+- Usage telemetry is on by default per the README. The telemetry doc lists `--no-telemetry` and `DOCS_MCP_TELEMETRY=false` to turn it off; add the flag to `args` if you want a fully quiet setup.
+
+**Benefits for a local-model user.** Instead of hoping a small model remembers a library's API, you give it a searchable copy of the real docs at the right version.
+
+**Pricing.** Free; any cost comes from the embedding provider you pick, and a local one costs nothing. **Free tier.** Not applicable.
+
+**Standout use case.** Index the docs of the framework you are building on, then ask the model for the exact signature and a usage example.
+
+**Skip it if** you only need one or two pages (Fetch is smaller) or you do not want to run an indexing step.
+
+### 7. DuckDB MCP Server: SQL over local data
+
+{% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-mcp-servers-for-lm-studio-and-local-models-2026/logos/duckdb-mcp-server.png" name="DuckDB MCP Server" size=40 /%}
+
+**What it is.** MotherDuck's local MCP server for DuckDB, in the repository `motherduckdb/mcp-server-motherduck` (547 stars on December 5, 2026, MIT on GitHub). PyPI lists `mcp-server-motherduck` 1.1.1 with no license field, so rely on the repository's license. The README says it connects to local DuckDB files, in-memory databases, S3-hosted databases and MotherDuck. MotherDuck also runs a separate hosted remote MCP server, which this post does not cover.
+
+**Who it is for.** Analysts who want a local model to explore a CSV-sized dataset by writing SQL, with the data staying on disk.
+
+**What we measured.** Four tools (`execute_query`, `list_databases`, `list_tables`, `list_columns`) and 2,914 characters. We ran it with `--db-path :memory: --read-write` (the pinned 1.1.1 run answered `tools/list` in 1.8 seconds) and did not test read-only mode or a file-backed database. The README documents that a local DuckDB file path opens read-only by default and "won't hold on to the file lock", and that `--read-write` and `--allow-switch-databases` turn on writes and database switching.
+
+```json
+{
+  "mcpServers": {
+    "duckdb": {
+      "command": "uvx",
+      "args": ["mcp-server-motherduck==1.1.1", "--db-path", "/home/you/data/analytics.duckdb"]
+    }
+  }
+}
+```
+
+**Pros**
+- Four tools, about 730 estimated tokens, so it fits even a small context.
+- A real database engine does the arithmetic, so the model only has to write SQL.
+- Read-only file access by default for local files, per the README.
+
+**Cons**
+- The quality of the answers depends on the model writing correct SQL; we did not test any model.
+- `--read-write` plus `--allow-switch-databases` gives the model free rein over any database the process can reach, including remote ones if credentials exist. The README itself calls that mode "full flexibility with no guardrails".
+- Reaching MotherDuck needs a token and an internet connection, so that path is not local.
+
+**Benefits for a local-model user.** Numbers come from queries, not from the model's memory, which is the right split for a small model.
+
+**Pricing.** The local server is free. MotherDuck's hosted service has its own plans, which we did not check. **Free tier.** Not applicable for the local server.
+
+**Standout use case.** Open a CSV or Parquet export in DuckDB and ask for the top ten rows by some column.
+
+**Skip it if** you do not work with tabular data, or you need guarantees about query correctness.
+
+### 8. Memory MCP Server: a local knowledge graph
+
+{% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-mcp-servers-for-lm-studio-and-local-models-2026/logos/memory-mcp-server.png" name="Memory MCP Server" size=40 /%}
+
+**What it is.** The reference memory server in the monorepo, published as `@modelcontextprotocol/server-memory` 2.2.3 (modified December 5, 2026). Its README describes a knowledge graph of entities, relations and observations stored in a JSONL file; `MEMORY_FILE_PATH` sets where it lives.
+
+**Who it is for.** Users who want a local model to remember facts about people, projects and preferences from one chat to the next.
+
+**What we measured.** Nine tools (`create_entities`, `create_relations`, `add_observations`, `delete_entities`, `delete_observations`, `delete_relations`, `read_graph`, `search_nodes`, `open_nodes`) and 15,474 characters, about 3,870 estimated tokens. Our first reading (11,065 characters) came from an older cached copy; the pinned 2.2.3 run is the figure to use. We did not store or retrieve anything.
+
+```json
+{
+  "mcpServers": {
+    "memory": {
+      "command": "npx",
+      "args": ["-y", "@modelcontextprotocol/server-memory@2.2.3"],
+      "env": { "MEMORY_FILE_PATH": "/home/you/.local/share/memory.jsonl" }
+    }
+  }
+}
+```
+
+**Pros**
+- The memory is a plain file you can open, edit and back up.
+- No network and no key.
+- Clear model: entities, relations, observations.
+
+**Cons**
+- The largest memory schema of the options here: 15,474 characters, against 857 for Qdrant.
+- Nine tools, three of which delete things, for a model that may be small.
+- It asks the model to maintain a graph correctly; we did not measure how well small models do that.
+
+**Benefits for a local-model user.** Continuity across chats without a database or embedding model.
+
+**Pricing.** Free. **Free tier.** Not applicable.
+
+**Standout use case.** Tell the model your project conventions once, and have it recall them in later chats.
+
+**Skip it if** your context is tight (choose Qdrant, or a plain notes file read through Filesystem), or if your client already has memory built in.
+
+### 9. Playwright MCP: browser control with a heavy menu
+
+{% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-mcp-servers-for-lm-studio-and-local-models-2026/logos/playwright-mcp.png" name="Playwright MCP" size=40 /%}
+
+**What it is.** Microsoft's Playwright MCP server (40,564 stars on December 5, 2026, Apache-2.0). npm lists `@playwright/mcp` 0.0.86, modified November 18, 2026; the server reported its own version as `1.66.0-alpha-2026-11-18`. Its README includes an "Add MCP Server playwright to LM Studio" button, the only README of the ten we read with such a button; the link is an `lmstudio.ai/install-mcp` deeplink and we did not click it.
+
+**Who it is for.** Developers who want a local model to open pages, click and fill forms, working from page structure rather than screenshots.
+
+{% figure src="https://opengraph.githubassets.com/1/microsoft/playwright-mcp" alt="GitHub social preview card for the microsoft/playwright-mcp repository" caption="GitHub's generated social preview for the repository. Source: GitHub" /%}
+
+**What we measured.** With `--headless`, 25 tools and 21,199 characters, about 5,300 estimated tokens: the most tools of the ten and the biggest default menu by characters. The list includes `browser_navigate`, `browser_snapshot`, `browser_click`, `browser_type`, `browser_fill_form`, `browser_find`, `browser_take_screenshot`, `browser_evaluate` and `browser_run_code_unsafe`. The README documents `--caps` to add vision, pdf and devtools capabilities, `--isolated` to keep the profile in memory, `--user-data-dir`, and `--allowed-origins` / `--blocked-origins`, with a warning that the allow-list "does not serve as a security boundary".
+
+LM Studio's own API docs use Playwright as their `mcp.json` example (`mcp/playwright`, see above), a sign that it is a common first pick. We never launched a browser session or a model.
+
+```json
+{
+  "mcpServers": {
+    "playwright": {
+      "command": "npx",
+      "args": ["@playwright/mcp@0.0.86", "--headless", "--isolated"]
+    }
+  }
+}
+```
+
+{% x id="2101099626401067367" /%}
+
+*Playwright's own post (September 19, 2026) says its MCP and CLI both offer leaner snapshots with fewer tokens per step, a "Find" tool to grep a page, and WebMCP, where pages hand the agent their own tools. That is the vendor's description; we did not measure a token difference.*
+
+**Pros**
+- Works from structured page snapshots, so a text-only local model can use it.
+- Plenty of switches: isolated profile, origin lists, optional capabilities.
+- Backed by the Playwright team and widely used.
+
+**Cons**
+- The biggest tool menu of the ten. Its own post stresses leaner snapshots, which tells you token cost is a live concern for the maintainers too.
+- Includes `browser_evaluate` and `browser_run_code_unsafe`, so a confused model can run arbitrary page scripts or code. Keep confirmations on.
+- Page content flows into the model's context, so prompt injection from web pages is a real risk, not a theoretical one.
+
+**Benefits for a local-model user.** If you have a model that handles 25 tools well, you can automate a form or scrape a page without writing a script.
+
+**Pricing.** Free. **Free tier.** Not applicable.
+
+**Standout use case.** Fill and submit a repetitive internal form.
+
+**Skip it if** your model is small or your context is 8K to 16K; use Fetch for read-only pages instead.
+
+### 10. Sequential Thinking MCP Server: structured reasoning, for a price
+
+{% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-mcp-servers-for-lm-studio-and-local-models-2026/logos/sequential-thinking-mcp-server.png" name="Sequential Thinking MCP Server" size=40 /%}
+
+**What it is.** A reference server in the monorepo, published as `@modelcontextprotocol/server-sequential-thinking` 2.2.1 (modified December 5, 2026). Its single tool, `sequentialthinking`, takes a `thought` string and a `nextThoughtNeeded` boolean among other fields, and the README says it lets a model revise thoughts and adjust the total number of thoughts as it goes. `DISABLE_THOUGHT_LOGGING=true` turns off logging of thought information.
+
+**Who it is for.** Users running a model that does not reason natively and who want it to break a problem into steps.
+
+**What we measured.** One tool and 2,801 characters (about 700 estimated tokens). Our first reading, 4,642 characters, was from an older cached copy; the pinned 2.2.1 run is the figure to use.
+
+```json
+{
+  "mcpServers": {
+    "sequential-thinking": {
+      "command": "npx",
+      "args": ["-y", "@modelcontextprotocol/server-sequential-thinking@2.2.1"]
+    }
+  }
+}
+```
+
+**Pros**
+- A single tool, easy to expose and easy to understand.
+- No keys, no network.
+- Gives a plain instruct model a scaffold for multi-step problems.
+
+**Cons**
+- Many current local models reason natively; for those the tool adds tokens and tool calls for work the model already does. We did not test whether it helps any particular model.
+- Each thought is a separate tool call, so a long chain means many round trips, each re-processing the prompt.
+- The server does not think; it records the model's thoughts. Quality is the model's.
+
+**Benefits for a local-model user.** A cheap way to try structured step-by-step output with a non-reasoning model, at about 700 estimated tokens.
+
+**Pricing.** Free. **Free tier.** Not applicable.
+
+**Standout use case.** Planning a multi-step refactor with a model that otherwise answers in one shot.
+
+**Skip it if** your model already has a thinking mode, or you are short on context.
+
+## Pricing table (as of December 5, 2026)
+
+All ten servers are free to run. The rows below separate the server from anything it may talk to.
+
+| Server | Server cost | Related paid service or cost | License as we found it | Source |
+|---|---|---|---|---|
+| Filesystem MCP Server | Free | None | MIT to Apache-2.0 transition, see LICENSE | modelcontextprotocol/servers |
+| Fetch MCP Server | Free | None | MIT (PyPI) | pypi.org/project/mcp-server-fetch |
+| Serena | Free | None found | GPL-3.0-or-later (PyPI), SolidLSP under MIT | pypi.org/project/serena-agent, repo LICENSE |
+| Git MCP Server | Free | None | MIT (PyPI) | pypi.org/project/mcp-server-git |
+| Qdrant MCP Server | Free (local mode) | Qdrant Cloud has paid plans, not priced here | Apache-2.0 | github.com/qdrant/mcp-server-qdrant |
+| Grounded Docs MCP Server | Free | Embedding provider, if you choose a hosted one | MIT | github.com/arabold/docs-mcp-server |
+| DuckDB MCP Server | Free | MotherDuck hosted plans, not priced here | MIT (GitHub) | github.com/motherduckdb/mcp-server-motherduck |
+| Memory MCP Server | Free | None | MIT to Apache-2.0 transition | modelcontextprotocol/servers |
+| Playwright MCP | Free | None | Apache-2.0 | github.com/microsoft/playwright-mcp |
+| Sequential Thinking MCP Server | Free | None | MIT to Apache-2.0 transition | modelcontextprotocol/servers |
+
+The host app has its own price page. LM Studio's pricing page (titled "Bionic Pricing", fetched December 5, 2026) lists a Free plan at $0 that includes running local LLMs, Bionic+ at $20 USD per month and Pro at $100 USD per month. We did not verify how those plans map onto the LM Studio desktop app versus the separate Bionic app, so check the page before you assume anything about your install. Nothing in this post requires a paid plan.
+
+## Feature matrix (Yes / No / Partial)
+
+"No" means we did not find the control in the README or docs we read, not that none exists. "Partial" notes are below the table.
+
+| Server | Runs without internet after install | Needs an API key | Documented read-only or scoping control | 5 tools or fewer | Can change your data |
+|---|---|---|---|---|---|
+| Filesystem MCP Server | Yes | No | Yes (allowed folders, `--read-only`) | No (16) | Yes (unless read-only) |
+| Fetch MCP Server | No | No | Partial (private address block, robots.txt) | Yes (1) | No |
+| Serena | Partial | No | Partial (included and excluded tools or APIs) | Yes in REPL mode (2) | Yes |
+| Git MCP Server | Yes | No | Partial (`--repository`) | No (14) | Yes |
+| Qdrant MCP Server | Partial | No | Yes (`QDRANT_READ_ONLY`) | Yes (2) | Yes (unless read-only) |
+| Grounded Docs MCP Server | Partial | No | No | No (12) | Yes (its own index) |
+| DuckDB MCP Server | Yes | No | Yes (read-only default for files) | Yes (4) | Only with `--read-write` |
+| Memory MCP Server | Yes | No | No | No (9) | Yes |
+| Playwright MCP | No | No | Partial (origin lists, not a security boundary) | No (25) | Yes (acts in a browser) |
+| Sequential Thinking MCP Server | Yes | No | No | Yes (1) | No |
+
+Partial notes: Serena needs language servers for your languages, which we did not check for downloads. Qdrant needs an embedding model on disk, and its first-run download behavior is not something we verified. Grounded Docs indexes by fetching pages and needs an embedding provider for vector search (full-text works without). The "needs an API key" column reflects the default local setups above; Grounded Docs's default embedding provider asks for an OpenAI key but falls back to full-text search without it.
+
+## Head-to-head: the three closest calls
+
+### Memory MCP Server vs Qdrant MCP Server: which memory should a small model get?
+
+| | Memory MCP Server | Qdrant MCP Server |
+|---|---|---|
+| Tools / schema characters | 9 / 15,474 | 2 / 857 |
+| How memory is stored | JSONL knowledge graph of entities, relations, observations | Text and metadata in a Qdrant collection |
+| How it finds things | `search_nodes`, `open_nodes`, `read_graph` | Semantic search through `qdrant-find` |
+| Extra setup | None | An embedding model (default is a sentence-transformers model) |
+| Read-only switch | Not documented | `QDRANT_READ_ONLY=true` |
+
+**Pick Qdrant** when context is tight or you want to load a pile of notes once and query them. **Pick Memory** when you want a plain file you can read and edit by hand and your context can afford about 3,900 estimated tokens. If you want neither, a markdown notes file read through Filesystem is the cheapest form of memory.
+
+### Fetch MCP Server vs Grounded Docs MCP Server: one page or a whole docs set?
+
+| | Fetch | Grounded Docs |
+|---|---|---|
+| Tools / schema characters | 1 / 1,449 | 12 / 9,431 |
+| Needs internet at query time | Yes | Only to index; searches hit your local index |
+| Version awareness | None, you give the URL | Stores each library version separately |
+| Start time in our runs | 1.8 seconds | 53.3 seconds (pinned re-run) |
+| Setup | One line | Index libraries first, optionally an embedding provider |
+
+**Pick Fetch** for a known page. **Pick Grounded Docs** when the same library comes up daily and you want searchable docs at the version you use. Fetch is the safer first install; Grounded Docs repays the effort only if you actually ask documentation questions often.
+
+### Serena (REPL) vs Serena (tools) vs Filesystem plus Git: how should a coding stack look?
+
+| | Serena, REPL | Serena, tools | Filesystem plus Git |
+|---|---|---|---|
+| Tools / schema characters | 2 / 4,611 | 22 / 30,533 | 30 / 29,219 |
+| What the model must do | Write Python that calls Serena's API | Call named symbol tools | Call named file and git tools |
+| Strength | Smallest prompt | Explicit tools a small model can pick from | Familiar, simple operations |
+| Risk we found | Python runs with the Serena process's rights | Largest menu of the three | Write and commit tools unless read-only |
+
+**Pick Serena in REPL mode** only if your model reliably writes code; we did not test that. **Pick Filesystem (`--read-only`) plus Git** for the most predictable, well-understood setup. **Pick Serena's tools interface** when you have a large context and a model that does well with many tools.
+
+## Skills and MCP servers that work with these tools
+
+These are real entries in the [agentskills.codes](https://agentskills.codes) catalog. We opened each page and each returned HTTP 200 on December 5, 2026. Install counts are from the catalog API on the same day, and we did not install or run any of these skills.
+
+- [Serena](https://agentskills.codes/skills/serena) (15 installs): symbol-level code navigation through LSP, a catalog skill that pairs with the Serena MCP server in section 3.
+- [Using Serena for exploration](https://agentskills.codes/skills/using-serena-for-exploration) (9 installs): guidance on exploring a codebase efficiently with Serena's tools, useful if you run the tools interface.
+- [Qdrant vector search](https://agentskills.codes/skills/qdrant-vector-search) (18 installs): background on Qdrant similarity search for RAG, the engine behind the Qdrant MCP Server.
+- [Playwright MCP](https://agentskills.codes/skills/playwright-mcp) (33 installs): browser testing and scraping with Playwright MCP, matching section 9.
+- [Simple fetch](https://agentskills.codes/skills/simple-fetch) (11 installs): a basic skill for fetching URL content, in the same spirit as the Fetch server.
+- [Sequential thinking](https://agentskills.codes/skills/sequential-thinking) (136 installs): a skill for step-by-step reasoning with revision, a prompt-level version of what the Sequential Thinking server does with a tool.
+- [Context window management](https://agentskills.codes/skills/context-window-management) (3 installs): strategies for summarizing, trimming and routing, relevant to every schema-size decision in this post.
+- [Write script: DuckDB](https://agentskills.codes/skills/write-script-duckdb) (3 installs): guidance for writing DuckDB queries, a good companion to the DuckDB MCP Server.
+- [Ollama setup](https://agentskills.codes/skills/ollama-setup) (11 installs): a skill for configuring Ollama for local LLM deployment, for the Ollama half of a local stack.
+
+Related reading on this site: [Best MCP Servers for Hermes Agent (2026)](https://agentskills.codes/blog/best-mcp-servers-for-hermes-agent-2026), [Best MCP Servers for OpenCode (2026)](https://agentskills.codes/blog/best-mcp-servers-for-opencode-2026) and [Best MCP Gateways (2026)](https://agentskills.codes/blog/best-mcp-gateways-2026), which covers putting one gateway in front of many servers.
+
+## Using these servers with Ollama and other local runtimes
+
+Most readers who search "ollama mcp" want the same thing: a local model that can call these tools. A few facts we could check:
+
+- Ollama's tool-calling docs describe a `tools` list in a chat request, and the model replies with `tool_calls` that your code executes. That is the model-side capability; Ollama's docs we fetched do not describe loading an `mcp.json`, so something else has to play the MCP host.
+- Any MCP host can sit in front of a local model. LM Studio is one that bundles the model runner and the MCP host in one app. Other hosts can be pointed at an OpenAI-compatible local endpoint: the Grounded Docs embedding guide, for example, gives `http://localhost:11434/v1` as the base URL for Ollama and `http://localhost:1234/v1` for LM Studio.
+- The server configs in this post are client-agnostic in the `command` and `args` part. Only the wrapper (`mcpServers` here) and any `env` handling differ by host.
+
+We did not run a host against Ollama for this post, and we did not run LM Studio either (there is no LM Studio install on the machine we used). Treat the Ollama paragraph as a map of where the pieces fit.
+
+## Best for X: quick decision table
+
+| If you want | Pick | Why (from our measurements and the READMEs) |
+|---|---|---|
+| Notes and files, safest | Filesystem MCP Server with `--read-only` | Named folders only, 10 tools |
+| The cheapest context cost | Qdrant MCP Server or Fetch | 857 and 1,449 schema characters |
+| Live web page reading | Fetch MCP Server | One tool, chunked reading, private address block |
+| Code understanding in a big repo | Serena | Symbol-level navigation, 2-tool REPL mode |
+| Commit messages and diff reviews | Git MCP Server | Diff, log and show tools, scoped by `--repository` |
+| Library docs at your version | Grounded Docs MCP Server | Local index, version-aware, optional local embeddings |
+| Spreadsheet-style questions | DuckDB MCP Server | The database does the maths |
+| Persistent preferences | Memory or Qdrant | File graph or vector store |
+| Web automation | Playwright MCP | The only browser server of the ten |
+| Step-by-step planning from a non-reasoning model | Sequential Thinking | Try it, then compare without it |
+
+## Common mistakes with local models and MCP
+
+1. **Turning on everything.** All ten at once is about 22,000 estimated tokens of schema in REPL mode. Start with two or three servers.
+2. **Not pinning versions.** Our first Filesystem, Memory and Sequential Thinking readings came from stale `npx` copies and were wrong by thousands of characters. Pin the version in `args`.
+3. **Trusting a path or origin allow-list as a sandbox.** Playwright's README says its origin allow-list is not a security boundary, and Serena's docs say tool restrictions in REPL mode are steering, not security.
+4. **Pasting the whole `mcp.json` wrapper twice.** LM Studio's docs tell you to paste only the content between the braces of `mcpServers` when adding by hand.
+5. **Giving write access when the task is reading.** Use Filesystem `--read-only`, Qdrant `QDRANT_READ_ONLY=true` and DuckDB's read-only file mode.
+6. **Assuming `env` works everywhere.** LM Studio's docs we read show `command` and `args` for local servers. Test environment variables before you depend on them.
+7. **Ignoring the model's tool-use support.** LM Studio's docs separate models with native tool-use support from models that use a fallback, and warn that the latter can be less reliable. Check the badge before blaming the server.
+8. **Fetching untrusted pages with a tool-capable model.** Web text is input the model may follow. Keep confirmations on.
+
+## Setup checklist
+
+1. Confirm `node`/`npx` and `uv`/`uvx` are on your PATH (LM Studio spawns them as plain processes).
+2. Load a model marked for tool use and set a context length that fits your schema budget plus your task.
+3. Start with Filesystem (`--read-only`) and Fetch. Test one real task.
+4. Add servers one at a time. After each, ask the model to list its tools and run one call.
+5. Pin versions in `args`, and note the date you pinned them.
+6. Turn on confirmations, and use "always allow" only for read-only tools.
+7. For API use, set `allowed_tools` so the model sees only what it needs.
+8. Re-measure when you update: schema size changes between versions (Filesystem grew from 14 to 16 tools between 1.0.0 and 2.4.2).
+
+## How we evaluated
+
+**What we did, on December 5, 2026, on a Linux machine.** We wrote a small Python harness that starts each server over stdio, sends an MCP `initialize` request and a `tools/list` request, and records the number of tools, the JSON size of the returned tool definitions and the time taken. We ran that harness on pinned versions of Filesystem (2.4.2, with and without `--read-only`), Memory (2.2.3), Sequential Thinking (2.2.1), Fetch, Git and Time (2026.12.5), Qdrant MCP (0.8.1), DuckDB MCP (1.1.1), Playwright MCP (0.0.86), Grounded Docs (3.5.0) and Serena (2.1.0, installed as a `uv` tool, four interface and context combinations). Our earliest runs used unpinned `npx` copies that turned out to be older; we discarded those numbers and re-ran with pinned versions.
+
+**What we did not do.** We did not install or launch LM Studio or Ollama, we did not run any language model, and we did not call any tool beyond `tools/list`. So the article has no data on how well any model uses these servers, no speed numbers for inference and no retrieval-quality numbers. Everything about LM Studio's behavior (`mcp.json` format, confirmations, deeplinks, API fields, pricing page) comes from LM Studio's own docs and pages fetched on December 5, 2026.
+
+**Sources and rules.** GitHub READMEs and license files, npm and PyPI registry pages, GitHub's API for star counts, LM Studio's docs, changelog and pricing page, the Ollama docs, and first-party X posts checked through X's syndication endpoint. Estimated tokens are characters divided by four, a rough rule. No sponsorship, no affiliate links.
+
+## FAQ
+
+### What is the best MCP server to start with in LM Studio?
+
+Filesystem MCP Server, started with `--read-only` and one folder. It is a reference server with a documented permission model, needs no account and gives the model something immediately useful. In our run its read-only form advertised 10 tools and 12,159 characters.
+
+### Where does LM Studio keep its MCP configuration?
+
+In an `mcp.json` file you edit from the app, or by using an "Add to LM Studio" button when a server provides one. The docs say LM Studio follows Cursor's `mcp.json` notation, with a top-level `mcpServers` object.
+
+### Does LM Studio support remote MCP servers as well as local ones?
+
+According to LM Studio's docs, yes: local servers use `command` and `args`, remote servers use `url` and optional `headers`. This post covers only local servers.
+
+### Which version of LM Studio added MCP support?
+
+0.3.17, per LM Studio's own blog post and its first-party X post of June 25, 2025 (embedded above).
+
+### Why does tool schema size matter more for local models?
+
+Because the tool definitions go into the prompt, and a local model has a context window you set and pay for in memory and speed. A 20,000-character menu is about 5,000 estimated tokens before you type anything. Hosted frontier models make that cost less visible. Our schema table shows the range, from 857 to 30,533 characters.
+
+### Can I use these servers with Ollama?
+
+The servers do not care which model runs behind the host. Ollama supports tool calling in its API, but the Ollama docs we fetched do not describe an MCP host, so you need an MCP-capable client in front of it. We did not test that setup.
+
+### Do these MCP servers send my data anywhere?
+
+Filesystem, Git, Memory, Sequential Thinking and DuckDB (local files) run entirely on your machine. Fetch and Playwright reach the internet by design. Grounded Docs sends document text only to the embedding provider you choose and, per its README, sends usage telemetry unless you turn it off. Qdrant's local mode keeps data on disk. Check each README for the version you run.
+
+### Which server has the smallest tool schema?
+
+Qdrant MCP Server (2 tools, 857 characters) in our December 5, 2026 run, followed by Fetch (1 tool, 1,449 characters).
+
+### Is Serena's REPL mode better for small models?
+
+It is smaller (2 tools, 4,611 characters, against 22 tools and 30,533 characters in tools mode), but it asks the model to write Python that calls Serena's API. We did not test which mode works better with any model, so choose by trying both on your model.
+
+### Are any of these servers risky to run?
+
+Anything that can write, commit, run SQL in read-write mode, run browser scripts or execute Python deserves care. LM Studio's docs say never to install MCP servers from untrusted sources, and ask for confirmation before tool calls by default. Prefer read-only modes, scope paths and repositories, and keep confirmations on.
+
+### How much did you pay to test these?
+
+Nothing. All ten servers are free to run, and we used no paid plans.
+
+### Are the Time server and other reference servers worth adding?
+
+Time (3 tools, 4,291 characters in our run) is small, but a model with no clock may simply need the date in the system prompt. We left it out of the ten because it solves a narrow problem; test it if your model keeps getting dates wrong.
+
+### Should I use one gateway instead of many servers?
+
+A gateway can present one endpoint to your host, but it does not shrink the tool list unless it filters tools. See our [MCP gateways roundup](https://agentskills.codes/blog/best-mcp-gateways-2026) for the options.
+
+## Sources (all fetched or queried December 5, 2026 unless noted)
+
+- LM Studio MCP docs: https://lmstudio.ai/docs/app/mcp
+- LM Studio blog, 0.3.17 MCP release: https://lmstudio.ai/blog/lmstudio-v0.3.17
+- LM Studio MCP deeplink docs: https://lmstudio.ai/docs/app/mcp/deeplink
+- LM Studio API (MCP via API, `allowed_tools`): https://lmstudio.ai/docs/developer/core/mcp
+- LM Studio tool use docs: https://lmstudio.ai/docs/developer/openai-compat/tools
+- LM Studio changelog (Bionic Changelog): https://lmstudio.ai/changelog
+- LM Studio pricing page: https://lmstudio.ai/pricing
+- Ollama tool calling: https://docs.ollama.com/capabilities/tool-calling
+- Official MCP reference servers (Filesystem, Git, Memory, Fetch, Time, Sequential Thinking): https://github.com/modelcontextprotocol/servers
+- Serena: https://github.com/oraios/serena and https://pypi.org/project/serena-agent/
+- Qdrant MCP Server: https://github.com/qdrant/mcp-server-qdrant
+- Grounded Docs MCP Server: https://github.com/arabold/docs-mcp-server
+- DuckDB / MotherDuck MCP Server: https://github.com/motherduckdb/mcp-server-motherduck
+- Playwright MCP: https://github.com/microsoft/playwright-mcp
+- npm registry pages for `@modelcontextprotocol/server-filesystem`, `server-memory`, `server-sequential-thinking`, `@arabold/docs-mcp-server`, `@playwright/mcp`
+- PyPI pages for `mcp-server-fetch`, `mcp-server-git`, `mcp-server-time`, `mcp-server-qdrant`, `mcp-server-motherduck`, `serena-agent`
+- GitHub API (stars, licenses): checked December 5, 2026
+- X posts via syndication: @lmstudio (June 25, 2025), @playwrightweb (September 19, 2026), @qdrant_engine (November 16, 2026)
+- agentskills.codes catalog API and skill pages: https://agentskills.codes

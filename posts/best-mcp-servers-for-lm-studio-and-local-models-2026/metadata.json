@@ -1,0 +1,17 @@
+{
+  "title": "Best MCP Servers for LM Studio and Local Models (2026)",
+  "slug": "best-mcp-servers-for-lm-studio-and-local-models-2026",
+  "category": "Comparisons",
+  "description": "Ten MCP servers measured for LM Studio and local models: tool counts, schema size, the mcp.json format, licenses and which ones suit small context windows.",
+  "publishedDate": "2026-12-05",
+  "author": "Agent Skills",
+  "keywords": [
+    "best mcp servers for lm studio",
+    "local llm mcp",
+    "ollama mcp",
+    "lm studio mcp.json",
+    "local llm coding agent"
+  ],
+  "draft": false,
+  "hero": "https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-mcp-servers-for-lm-studio-and-local-models-2026/hero.png"
+}
