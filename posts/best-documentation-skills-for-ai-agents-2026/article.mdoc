@@ -1,0 +1,689 @@
+Ask a coding agent to "document this repo" and you get fluent pages that describe what the code probably does. Some of it is right and some of it is invented, and nothing in the output tells you which is which. A documentation skill is the fix that fits in a folder: a SKILL.md that tells Claude Code, Codex, Cursor, Gemini CLI or OpenCode how to trace real code before writing, which sections a page needs, what style to follow, or how to check a doc against the source afterward. The agentskills.codes catalog indexes 11,524 skills as of December 5, 2026, and a search for "documentation" alone matches 394 of them, so the hard part is picking the few worth installing.
+
+We read the catalog page and the upstream GitHub source for about 25 candidates, kept ten for full write-ups, and ranked them on four things: how concrete the procedure is, how recently the source changed, how well it fits the jobs people actually search for (API docs, legacy code, ADRs, changelogs, docs that drift), and what the hosted zip leaves out. **Architecture Decision Records** is the best overall pick because it is the most installed and the least tied to any one project. **OpenAPI Spec Generation** is the best answer to "best api documentation tool". **Wiki Architect** and **Litho (deepwiki-rs)** are the two best options for documenting a codebase nobody understands any more. All ten skills are free to install. The Mintlify skill is the one with a catch: it only helps if you host docs on Mintlify, whose plans are priced separately.
+
+{% youtube id="XFSLUtPl9fI" title="Claude Code Documentation: A Skill That Keeps Your README True" /%}
+
+*An independent creator's walkthrough (published November 17, 2026 per the YouTube page) of a Claude Code skill built to keep a README accurate. It is one person's setup, not one of the skills ranked below, and we did not check it claim by claim.*
+
+## Short answer: which documentation skill to install first
+
+- **Best overall:** [Architecture Decision Records](https://agentskills.codes/skills/architecture-decision-records). 54 catalog installs, the most of any docs skill we found, a lifecycle (Proposed, Accepted, Deprecated, Superseded) and templates for standard, lightweight, Y-statement and deprecation records.
+- **Best api documentation tool:** [OpenAPI Spec Generation](https://agentskills.codes/skills/openapi-spec-generation). Targets OpenAPI 3.1 and covers design-first, code-first and hybrid workflows, with Spectral linting and SDK generation in its reference files.
+- **Best for legacy code you did not write:** [Wiki Architect](https://agentskills.codes/skills/wiki-architect) from Microsoft's deep-wiki plugin (plans the wiki and onboarding guides), paired with [Litho (deepwiki-rs)](https://agentskills.codes/skills/deepwiki-rs) if you want a Rust CLI that generates C4-style documentation for you.
+- **Best for docs you can trust:** [Generate Verified Docs](https://agentskills.codes/skills/generate-verified-docs). Eight stages, every claim tied to a file and line, and it halts instead of guessing.
+- **Best for docs that drifted:** [Docs Sync](https://agentskills.codes/skills/docs-sync) from OpenAI's Agents SDK repo. It compares code against the docs folder and reports gaps and wrong statements.
+- **Best style guide skill:** [Gemini CLI docs-writer](https://agentskills.codes/skills/docs-writer), with a docset audit mode. (Metabase's popular `docs-write` entry is covered under also considered, because its hosted zip no longer matches its source.)
+- **Best for fact-checking a page:** [Documentation Review](https://agentskills.codes/skills/documentation-review) from Stacklok. Short, strict, and its report is a to-do list rather than silent edits.
+- **Best for release notes:** [Changelog Automation](https://agentskills.codes/skills/changelog-automation). Keep a Changelog, Conventional Commits and release-note templates.
+- **Best if you host on Mintlify:** the [Mintlify skill](https://agentskills.codes/skills/mintlify), written by the Mintlify team.
+- **Best open source:** nine of the ten live in public repos with an MIT or Apache-2.0 license. The exception is Generate Verified Docs, whose repo has no license GitHub detects (see the license table).
+- **Best free option:** all ten cost $0 as skills. The only costs are your model usage and, for Litho, an LLM API key.
+- **Biggest trap:** the catalog's hosted zip contains only `SKILL.md` for every skill we downloaded. For most of these, the upstream folder holds reference files the instructions tell the agent to read. See the install section before you rely on a zip.
+
+## How the skills split by job
+
+Documentation is not one task, which is why no single skill wins. The ten fall into five groups, and most teams need one from two or three of them.
+
+| Job | Skills | What the agent does |
+| --- | --- | --- |
+| Explain a codebase | Wiki Architect, Litho, Generate Verified Docs | Read code, then produce a wiki, C4 documents or a verified feature page |
+| Specify an API | OpenAPI Spec Generation | Produce or maintain an OpenAPI 3.1 file that documentation portals and SDK generators consume |
+| Record decisions and releases | Architecture Decision Records, Changelog Automation | Write the "why" and the "what changed" in standard formats |
+| Keep docs correct | Docs Sync, Documentation Review | Compare docs to code and report wrong or missing statements |
+| Set the writing standard | Gemini CLI docs-writer, Metabase docs-write, Mintlify skill | Apply a house style or platform conventions to every edit |
+
+If you have read our guide to documentation MCP servers, this is the other half: [Context7 and the best docs MCP servers](https://agentskills.codes/blog/context7-and-best-docs-mcp-servers-2026) is about getting current third-party library docs into the agent's context. This post is about producing and maintaining your own project's docs.
+
+## Master comparison table
+
+Catalog installs are the counts the agentskills.codes API returned on December 5, 2026. All skills are $0 to install.
+
+| Skill | Best for | Price | Free tier | Open source | Catalog installs | Key limit | Standout |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| {% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-documentation-skills-for-ai-agents-2026/logos/architecture-decision-records.png" name="Architecture Decision Records" size=24 /%} Architecture Decision Records | Recording technical decisions | $0 | n/a | Yes (MIT repo) | 54 | A pattern guide, it does not mine your code for decisions | Four ADR templates plus lifecycle and index |
+| {% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-documentation-skills-for-ai-agents-2026/logos/openapi-spec-generation.png" name="OpenAPI Spec Generation" size=24 /%} OpenAPI Spec Generation | API reference and contracts | $0 | n/a | Yes (MIT repo) | 22 | Zip omits the two reference files with the templates | Design-first, code-first and hybrid paths for OpenAPI 3.1 |
+| {% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-documentation-skills-for-ai-agents-2026/logos/wiki-architect.png" name="Wiki Architect" size=24 /%} Wiki Architect | Mapping an unfamiliar repo | $0 | n/a | Yes (MIT) | 11 | Plans the wiki, pairs with Wiki Page Writer to fill pages | Four audience-specific onboarding guides |
+| {% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-documentation-skills-for-ai-agents-2026/logos/litho-deepwiki-rs.png" name="Litho (deepwiki-rs)" size=24 /%} Litho (deepwiki-rs) | One-command architecture docs | $0 (plus LLM API cost) | n/a | Yes (MIT) | 25 | Needs a Rust CLI and an LLM key, skill file last changed Oct 2025 | C4 model output via `deepwiki-rs -p ./src` |
+| {% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-documentation-skills-for-ai-agents-2026/logos/generate-verified-docs.png" name="Generate Verified Docs" size=24 /%} Generate Verified Docs | Docs with proof | $0 | n/a | Repo has no license file GitHub detects | 5 | Halts when it cannot verify, you must name a feature | Every claim carries a file:line reference |
+| {% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-documentation-skills-for-ai-agents-2026/logos/docs-sync.png" name="Docs Sync" size=24 /%} Docs Sync | Finding stale docs | $0 | n/a | Yes (MIT) | 4 | Written for one repo's layout, needs adapting | Structured gap report with evidence |
+| {% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-documentation-skills-for-ai-agents-2026/logos/documentation-review.png" name="Documentation Review" size=24 /%} Documentation Review | Fact-checking a page | $0 | n/a | Yes (Apache-2.0) | 11 | Names one project (toolhive), the zip lacks its two helper files | Report is a to-do list, no inline edits |
+| {% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-documentation-skills-for-ai-agents-2026/logos/gemini-cli-docs-writer.png" name="Gemini CLI docs-writer" size=24 /%} Gemini CLI docs-writer | A style standard with an audit mode | $0 | n/a | Yes (Apache-2.0) | 4 | Gemini CLI specific terms, zip lacks its references | Voice, grammar and formatting rules in one file |
+| {% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-documentation-skills-for-ai-agents-2026/logos/changelog-automation.png" name="Changelog Automation" size=24 /%} Changelog Automation | Release notes | $0 | n/a | Yes (MIT repo) | 8 | Setup help for tools, not a finished pipeline | Keep a Changelog plus Conventional Commits |
+| {% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-documentation-skills-for-ai-agents-2026/logos/mintlify-skill.png" name="Mintlify skill" size=24 /%} Mintlify skill | Mintlify-hosted docs | $0 (Mintlify plans priced separately) | Mintlify Free plan | Yes (MIT repo) | 1 | Only useful on Mintlify | Written by the platform's own team |
+
+## 1. Architecture Decision Records
+
+{% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-documentation-skills-for-ai-agents-2026/logos/architecture-decision-records.png" name="Architecture Decision Records" size=40 /%}
+
+**What it is.** A skill from the `wshobson/agents` repo (43,236 GitHub stars, MIT, as of December 5, 2026) that teaches an agent to write and maintain Architecture Decision Records. Its catalog entry has 54 installs and 217 views, the highest install count among the documentation skills we found. The SKILL.md is about 5 KB.
+
+**Who it is for.** Teams that keep losing the reason behind a choice: why Postgres, why a queue, why this auth flow. It is also the one skill here that helps with legacy code in a quiet way, because the best question to ask of an old system is "what did we decide and why", and an ADR directory is where that answer lives.
+
+**Key features.**
+- A "write an ADR / skip an ADR" table: new framework adoption, database choice, API design pattern and security architecture get an ADR; minor version upgrades, bug fixes and config changes do not.
+- A lifecycle: Proposed, Accepted, Deprecated, Superseded, with Rejected as a branch.
+- A `docs/adr/` layout with a `README.md` index table (number, title, status, date) and a team `template.md`.
+- Two reference files: decision templates (standard, lightweight and Y-statement ADRs) and deprecation and RFC templates.
+
+**Pros.**
+- Agent-agnostic. Nothing in it depends on a particular client.
+- The skip table stops the agent from writing an ADR for every trivial change.
+- Recently maintained: the most recent commit touching the skill's folder is October 17, 2026, a fix to stop an index example overwriting an existing ADR README.
+
+**Cons.**
+- It is a pattern guide. It does not scan your repository for undocumented decisions, so someone has to tell the agent which decision to record.
+- The template files live in `references/` and are not in the catalog zip.
+
+**Benefits for you.** Ask the agent to draft an ADR after a design discussion and you get a consistent record with status and consequences instead of a Slack thread nobody can find.
+
+**Pricing and free tier.** $0. MIT license on the repo. Cost is your agent's tokens.
+
+**Standout use case.** After an incident review, record the decision to change an architecture as an ADR that supersedes the old one, so the old record is marked, not deleted.
+
+**Skip it if** your team already has an ADR tool and template and just wants the agent to fill them in; a short custom prompt will do.
+
+```bash
+curl -L https://agentskills.codes/api/skills/download/453 -o skill.zip \
+  && unzip skill.zip -d ~/.claude/skills/architecture-decision-records
+```
+
+## 2. OpenAPI Spec Generation
+
+{% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-documentation-skills-for-ai-agents-2026/logos/openapi-spec-generation.png" name="OpenAPI Spec Generation" size=40 /%}
+
+**What it is.** Another skill from `wshobson/agents`, aimed at creating, maintaining and validating OpenAPI 3.1 specifications for REST APIs. Catalog entry: 22 installs, 122 views. The SKILL.md is only about 2 KB; the substance sits in two reference files, `details.md` and `code-first-and-tooling.md`. The last commit to the folder is September 28, 2026.
+
+**Who it is for.** Anyone who needs API documentation that tools can render. An OpenAPI file is what documentation portals, SDK generators and contract tests read, so a good spec is the most reusable API doc you can write.
+
+**Key features.**
+- A decision table for the three approaches: design-first (spec before code, best for new APIs and contracts), code-first (generate the spec from code, best for existing APIs) and hybrid (annotate code, generate the spec).
+- Worked templates in the reference files: Python with FastAPI and Pydantic, TypeScript with tsoa decorators, and a Spectral ruleset with custom rules for linting.
+- SDK generation through `openapi-generator-cli` for TypeScript (fetch), Python and Go clients.
+- Use cases listed in the SKILL.md: documentation from scratch, specs from existing code, validating an implementation against its spec, and setting up documentation portals.
+
+**Pros.**
+- Covers the full loop: write the spec, lint it, generate clients, check the implementation.
+- The code-first path suits the common case of an old API with no spec.
+
+**Cons.**
+- The skill supplies patterns, not a renderer. You still pick a docs portal.
+- The reference files with the templates are outside the catalog zip.
+- It covers REST. It will not help you write GraphQL docs; for that, [API Documentation Generator](https://agentskills.codes/skills/api-documentation-generator) from `davila7` has a GraphQL example (see the also-considered section).
+
+**Benefits for you.** If someone asks "what is the best api documentation tool" for an agent workflow, a validated OpenAPI file is the answer that keeps working when you change docs tools later.
+
+**Pricing and free tier.** $0, MIT repo.
+
+**Standout use case.** Point it at an undocumented service, run the code-first path, lint the result with the Spectral rules, and commit the spec next to the code.
+
+**Skip it if** your API is GraphQL or gRPC, or you only need a human-readable README.
+
+```bash
+curl -L https://agentskills.codes/api/skills/download/448 -o skill.zip \
+  && unzip skill.zip -d ~/.claude/skills/openapi-spec-generation
+```
+
+## 3. Wiki Architect
+
+{% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-documentation-skills-for-ai-agents-2026/logos/wiki-architect.png" name="Wiki Architect" size=40 /%}
+
+**What it is.** The planning half of the deep-wiki plugin in `microsoft/skills` (3,311 stars, MIT, as of December 5, 2026). It analyzes a repository and produces a hierarchical documentation catalog plus onboarding guides. Catalog entry: 11 installs, 44 views. The SKILL.md is about 4 KB and declares version 1.0.0. The folder was last changed April 20, 2026.
+
+{% figure src="https://opengraph.githubassets.com/1/microsoft/skills" alt="GitHub social card for the microsoft/skills repository" caption="GitHub's social card for the microsoft/skills repository, home of the deep-wiki plugin. Source: GitHub" /%}
+
+**Who it is for.** Someone dropped into a repository with no map. The procedure scans the file tree and README, detects languages, frameworks and architectural layers, then writes a JSON catalog: an Onboarding section first, then Getting Started, then a Deep Dive that runs from architecture to subsystems, components and methods.
+
+**Key features.**
+- A mandatory first step: check `git remote get-url origin`, ask whether there is a source URL, and refuse to proceed until it is settled. This decides whether citations are linked (`file:line` pointing at the repo) or local.
+- Four onboarding guides: Contributor (progressive depth, with a glossary of 40 or more terms), Staff Engineer (the one core architectural insight, system and domain diagrams, tradeoffs), Executive (no code snippets, capability map, risk) and Product Manager (no engineering jargon, user journeys, FAQ).
+- A rule to cite real files in every section prompt.
+- Language detection that picks a comparison language for the contributor guide.
+
+**Pros.**
+- The audience split is unusual and useful. One repository, four documents, each written for a different reader.
+- Citation discipline is built in.
+
+**Cons.**
+- It produces the catalog, not the pages. You need the companion [Wiki Page Writer](https://agentskills.codes/skills/wiki-page-writer) (5 installs) to generate each page with Mermaid diagrams and source citations.
+- Four guides per repo is a lot of output for a small project.
+
+**Benefits for you.** For legacy code, the catalog is the plan: you get a reading order and a list of subsystems to document before anyone burns tokens writing pages.
+
+**Pricing and free tier.** $0, MIT.
+
+**Standout use case.** Run it on a service you just inherited and give the Executive and Product Manager guides to people who will never read the code.
+
+**Skip it if** the repository is small enough to cover with a README, or you want finished pages from a single command (use Litho).
+
+```bash
+curl -L https://agentskills.codes/api/skills/download/1762 -o skill.zip \
+  && unzip skill.zip -d ~/.claude/skills/wiki-architect
+```
+
+## 4. Litho (deepwiki-rs)
+
+{% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-documentation-skills-for-ai-agents-2026/logos/litho-deepwiki-rs.png" name="Litho (deepwiki-rs)" size=40 /%}
+
+**What it is.** A skill that drives `deepwiki-rs`, a Rust tool the project calls Litho, from the `sopaco/deepwiki-rs` repo (3,181 stars, MIT, as of December 5, 2026). The catalog entry, `deepwiki-rs`, has 25 installs and 170 views. The tool itself is on crates.io at version 1.6.0 (released September 13, 2026, 8,848 downloads), so it is more current than the skill file, whose last commit is October 30, 2025.
+
+{% figure src="https://raw.githubusercontent.com/sopaco/deepwiki-rs/main/assets/banner_litho.webp" alt="Litho banner image from the deepwiki-rs repository assets" caption="The banner image in the deepwiki-rs repository assets folder. Source: sopaco/deepwiki-rs" /%}
+
+**Who it is for.** Teams that want generated architecture documentation in one run and are willing to give an LLM provider read access to the code.
+
+**Key features.**
+- A command-line flow: `deepwiki-rs -p ./src` for basic analysis, or `deepwiki-rs -p ./project --model-efficient gpt5-mini --model-powerful gpt5` for dual-model C4 documentation.
+- C4 model output (Context, Container, Component, Code), written to `./litho.docs` by default as a numbered structure: Project Overview, Architecture Overview, Workflow Overview and a Deep Dive folder.
+- Flags to skip the preprocessing or research phases for memory-constrained or rate-limited runs.
+- Four reference files plus a scripts folder upstream: configuration, examples, CI/CD integration and troubleshooting.
+- The skill says it handles Rust, Python, Java, Go, C#, JavaScript and TypeScript, and "any language with recognizable code structure". That is the skill's own claim, which we did not test.
+
+**Pros.**
+- The only option here that produces a documentation set without the agent writing each page by hand.
+- Provider choice is configurable: the config reference shows OpenAI, Anthropic and a custom base URL, with `LITHO_API_KEY` and `LITHO_API_BASE_URL` environment variables.
+
+**Cons.**
+- It is a separate install. The skill assumes you have the binary (`cargo install deepwiki-rs`) and an API key.
+- Your source goes to whichever provider you configure. The skill's own security note tells you to install only from trusted sources.
+- The skill file is a year old. Check `deepwiki-rs --help` against what it says before trusting flag names.
+
+**Benefits for you.** For a large old codebase, one command gives a first-draft architecture document set you can edit, instead of starting from a blank page.
+
+**Pricing and free tier.** $0 for the tool and skill. LLM usage is billed by your provider.
+
+**Standout use case.** Generate C4 diagrams for a service with no architecture docs, then have a human fix what the model got wrong.
+
+**Skip it if** you cannot send code to an external LLM, or you need every statement verified (see Generate Verified Docs).
+
+```bash
+cargo install deepwiki-rs
+export LITHO_API_KEY="your-key"
+export LITHO_API_BASE_URL="https://api.openai.com/v1"
+deepwiki-rs -p ./src
+```
+
+## 5. Generate Verified Docs
+
+{% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-documentation-skills-for-ai-agents-2026/logos/generate-verified-docs.png" name="Generate Verified Docs" size=40 /%}
+
+**What it is.** A skill from the Quran.com frontend repository (`quran/quran.com-frontend-next`, 1,937 stars as of December 5, 2026) that documents one feature at a time through eight stages and refuses to finish if it cannot back its claims. Catalog entry: 5 installs, 23 views. The skill lives at `.agents/quran/skills/generate-verified-docs` on the `production` branch; the folder was last changed February 9, 2026. GitHub does not detect a license for the repository, so check the terms before reusing it outside your own project.
+
+**Who it is for.** Teams whose problem is trust, not volume. If you have been burned by an agent describing a state machine that does not exist, this is the skill built around that failure.
+
+**Key features.**
+- Hard rules at the top: no assumptions or inferred behavior, no undocumented states or transitions, every claim must link to a file and line, unknowns must be reported, and halt if verification fails.
+- Eight stages: scope resolution, codebase discovery, execution flow tracing, state and transition extraction, failure and edge case analysis, diagram generation, documentation assembly, and verification.
+- Diagrams in Mermaid (a state diagram, sequence diagrams and a dependency flowchart), each element cross-checked against the earlier stage outputs, with unverified elements removed.
+- Output sections: Overview, Entry Points, Data Models, Execution Flows, State Machine, Error Handling, Known Gaps and Limitations, and an appendix of code references, in a technical and a non-technical view.
+- A hallucination check in the last stage that halts the run when a claim has no code reference or contradicts the code, and a structured failure report that preserves partial output.
+
+**Pros.**
+- The only skill here with a gate that can fail the whole job.
+- A "Known Gaps and Limitations" section makes the agent say what it could not confirm.
+- Self-contained: the upstream folder is just `SKILL.md`, so the catalog zip is the complete skill.
+
+**Cons.**
+- It documents a named feature, not a whole repository. For a first map of a large codebase, start with Wiki Architect.
+- A skill that halts on unverifiable claims will halt on messy legacy code, which is when you most want help. Expect to narrow the scope.
+- No license is detected on the source repository.
+
+**Benefits for you.** The `[ref: file:line]` annotations turn a review from "does this sound right" into "open the file and check", which is the only review that scales.
+
+**Pricing and free tier.** $0. Cost is your model usage, and an eight-stage trace is likely to use more of it than a one-shot prompt.
+
+**Standout use case.** Document a payment or auth flow before an audit, and hand the non-technical view to compliance.
+
+**Skip it if** you want broad coverage fast or cannot tolerate a run that stops with a failure report.
+
+```bash
+curl -L https://agentskills.codes/api/skills/download/1574 -o skill.zip \
+  && unzip skill.zip -d ~/.claude/skills/generate-verified-docs
+```
+
+## 6. Docs Sync
+
+{% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-documentation-skills-for-ai-agents-2026/logos/docs-sync.png" name="Docs Sync" size=40 /%}
+
+**What it is.** A skill from OpenAI's Agents SDK for Python repository (`openai/openai-agents-python`, 31,061 stars, MIT, as of December 5, 2026) that finds missing, wrong or outdated pages by comparing the code on the main branch with the `docs/` folder. Catalog entry: 4 installs, 28 views. The upstream folder is `.agents/skills/docs-sync`, last changed September 5, 2026. The catalog zip's own `source:` line still points to an older `.codex/skills/docs-sync` path that no longer exists, so use the path in this paragraph if you go to the source.
+
+{% figure src="https://opengraph.githubassets.com/1/openai/openai-agents-python" alt="GitHub social card for the openai/openai-agents-python repository" caption="GitHub's social card for the repository that hosts the docs-sync skill. Source: GitHub" /%}
+
+**Who it is for.** Maintainers of a library or product whose docs lag the code. It is the nearest thing here to a recurring docs audit.
+
+**Key features.**
+- A seven-step workflow: confirm scope and base branch, build a feature inventory, a doc-first pass (walk each page and look for missing options), a code-first pass (map features to pages), detect gaps and inaccuracies, report, then apply authorized changes.
+- Focus on user-facing facts: public exports, configuration options, environment variables, CLI commands and default values, each with evidence (file path plus symbol or setting).
+- A coverage checklist file with red flags such as option names that no longer exist, defaults that do not match, and removed features that are still documented.
+- A fixed report template: doc-first findings, code-first gaps, incorrect or outdated docs, structural suggestions, proposed edits, unresolved decisions.
+- An authorization rule: for an audit-only request it reports without editing, and it edits only once you approve.
+
+**Pros.**
+- Report-first by design, so nothing changes until you say so.
+- Treats generated reference pages as derived: it says to fix the docstrings in source, not the generated page.
+- The "evidence for every item" rule makes findings checkable.
+
+**Cons.**
+- It is written for one repository: it excludes `docs/ja`, `docs/ko` and `docs/zh`, refers to `mkdocs.yml`, `make build-docs` and the repo's `AGENTS.md` verification tiers, and calls an `$openai-knowledge` helper. Copy it and edit those lines before using it elsewhere.
+- Its checklist and `agents/openai.yaml` file are not in the catalog zip.
+
+**Benefits for you.** Run it before a release and you get a list of options that shipped without a doc page, with the file that proves it.
+
+**Pricing and free tier.** $0, MIT.
+
+**Standout use case.** A pre-release docs audit that ends in a report you can turn into issues.
+
+**Skip it if** your repository has no `docs/` folder or you do not want to adapt a skill written for someone else's layout.
+
+```bash
+curl -L https://agentskills.codes/api/skills/download/928 -o skill.zip \
+  && unzip skill.zip -d ~/.claude/skills/docs-sync
+```
+
+## 7. Documentation Review
+
+{% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-documentation-skills-for-ai-agents-2026/logos/documentation-review.png" name="Documentation Review" size=40 /%}
+
+**What it is.** A very short skill from Stacklok's ToolHive project (`stacklok/toolhive`, 2,369 stars, Apache-2.0, as of December 5, 2026) that reviews a document for factual accuracy. Catalog entry `documentation-review`: 11 installs, 94 views. The upstream folder is `.claude/skills/doc-review`, last changed March 17, 2026. The `SKILL.md` is 828 bytes.
+
+**Who it is for.** Anyone who wants a second pair of eyes on a page before it ships, and who wants findings, not silent rewrites.
+
+**Key features.**
+- Four instructions: read the doc, confirm every claim about how the product works, confirm examples match real behavior and check formatting and typos, and confirm links point to real files with matching content.
+- A report rule: do not suggest inline changes; present each finding as a to-do item so the human reviews them manually.
+- A `CHECKING.md` file that says to launch a fact-checking agent when the doc makes a claim, another to confirm any Mermaid diagram matches the real flow, and to check command-line examples and Kubernetes manifests against the product.
+- An `EXAMPLES.md` file with one scenario per kind of claim: flow diagram, command line, manifest, and markdown link.
+
+**Pros.**
+- The smallest useful skill in this post, and the easiest to adapt: swap the product name and you have a house reviewer.
+- The "findings as a to-do list" rule keeps the agent from "fixing" correct text.
+
+**Cons.**
+- It names a ToolHive-specific subagent (`@agent-toolhive-expert`) in its helper files. Without an equivalent in your setup the agent has no instructions for how to check.
+- Only the single `SKILL.md` is in the catalog zip, so the helper files are missing.
+- It checks claims but supplies no way to find which pages are stale. Pair it with Docs Sync.
+
+**Benefits for you.** A reliable last step: after any agent writes or edits a page, run a review pass whose only job is to doubt it.
+
+**Pricing and free tier.** $0, Apache-2.0.
+
+**Standout use case.** Review a pull request that touches docs, with a to-do list posted as review comments.
+
+**Skip it if** you want the agent to fix problems for you; this skill deliberately will not.
+
+```bash
+curl -L https://agentskills.codes/api/skills/download/169 -o skill.zip \
+  && unzip skill.zip -d ~/.claude/skills/documentation-review
+```
+
+## 8. Gemini CLI docs-writer
+
+{% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-documentation-skills-for-ai-agents-2026/logos/gemini-cli-docs-writer.png" name="Gemini CLI docs-writer" size=40 /%}
+
+**What it is.** The documentation skill from the Gemini CLI repository (`google-gemini/gemini-cli`, 109,660 stars, Apache-2.0, as of December 5, 2026). It combines a style standard with a four-phase process for writing, editing and reviewing docs. Catalog entry `docs-writer`: 4 installs, 25 views. The `SKILL.md` is about 8.8 KB, plus a quota and limit style guide (2.1 KB) and a `references/docs-auditing.md` file. The folder was last changed April 17, 2026.
+
+{% figure src="https://geminicli.com/assets/social-poster.png" alt="Gemini CLI social poster image from geminicli.com" caption="The social poster image served on geminicli.com. Source: Gemini CLI" /%}
+
+**Who it is for.** Teams that want one written standard that every agent edit must follow, and a method for auditing a docset against it.
+
+**Key features.**
+- Voice and tone rules: address the reader as "you", active voice and present tense, no "please", prefer "must" or "we recommend" over "should", use contractions, avoid Latin abbreviations, write unambiguous dates.
+- Structure rules: start with an introduction explaining what to expect, use hierarchical headings, introduce step lists with a complete sentence, put conditions before instructions, number sequential steps, and drop tables of contents.
+- Four phases: documentation standards, preparation (clarify, investigate code, audit existing docs, check which pages reference the change, plan), execution, and verification (accuracy, self-review, link check, format).
+- A docset audit guide with an "Editor" pass and a "Technical Writer" pass that writes findings to a dated `audit-results-[YYYY-MM-DD].md` file.
+- A rule that changing a heading means finding and updating every link to it.
+
+**Pros.**
+- The most complete general-purpose style standard of the ten, and written down in plain language the agent can follow.
+- The heading and link rule prevents a very common breakage.
+- The audit mode gives you a whole-docset review process, not just per-page edits.
+
+**Cons.**
+- It is Gemini CLI specific in places: it reads `docs/sidebar.json`, looks for code under `packages/`, and uses a quota and limit vocabulary that only matters if you document quotas.
+- The zip carries only `SKILL.md`, so the quota guide and the audit guide are missing.
+- Style rules are opinionated (no "should", no tables of contents). Keep the ones you agree with.
+
+**Benefits for you.** Put the style rules in front of the agent once and every doc edit afterwards follows the same voice, which is cheaper than correcting each pull request by hand.
+
+**Pricing and free tier.** $0, Apache-2.0.
+
+**Standout use case.** Quarterly docset audit with a dated results file in the repo.
+
+**Skip it if** your team already has a style guide the agent can read; point the agent at that instead.
+
+```bash
+curl -L https://agentskills.codes/api/skills/download/953 -o skill.zip \
+  && unzip skill.zip -d ~/.claude/skills/docs-writer
+```
+
+## 9. Changelog Automation
+
+{% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-documentation-skills-for-ai-agents-2026/logos/changelog-automation.png" name="Changelog Automation" size=40 /%}
+
+**What it is.** The third documentation skill from `wshobson/agents`, covering changelogs, release notes and commit conventions. Catalog entry: 8 installs, 85 views. The `SKILL.md` is about 3.3 KB with a `references/details.md` file; the folder was last changed May 22, 2026 (a commit adding multi-harness plugin marketplaces for Codex, Cursor, OpenCode and Gemini).
+
+**Who it is for.** Maintainers who write release notes by scrolling through `git log`.
+
+**Key features.**
+- The [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) format with Semantic Versioning.
+- Conventional Commits, with examples for features, fixes and breaking changes (`feat(api)!:` plus a `BREAKING CHANGE:` footer).
+- Release tooling examples in the reference file: `standard-version` and `semantic-release` configuration, plus `commitlint` and `husky` setup.
+- A release-note template with Summary, Highlights, Breaking Changes, Upgrade Guide and Known Issues sections.
+- A do and don't list: one logical change per commit, validate in CI, mark breaking changes, and do not hand-edit generated changelogs.
+
+**Pros.**
+- It teaches the habit that makes changelogs automatic: well-formed commit messages.
+- The upgrade guide and known-issues sections in the release template are the parts people usually skip.
+
+**Cons.**
+- It supplies patterns and setup commands, not a finished pipeline. Check the current state of any release tool before adopting it.
+- The detailed patterns are in `references/details.md`, which the catalog zip leaves out.
+
+**Benefits for you.** Set up the commit rules once and the agent can turn a release's commits into a user-readable note instead of a list of hashes.
+
+**Pricing and free tier.** $0, MIT repo.
+
+**Standout use case.** Draft release notes for a tagged version from the commits since the previous tag, then edit the highlights by hand.
+
+**Skip it if** you want the agent to follow a project-specific changelog procedure; see the Gemini CLI `docs-changelog` skill in the also-considered section for what that looks like.
+
+```bash
+curl -L https://agentskills.codes/api/skills/download/457 -o skill.zip \
+  && unzip skill.zip -d ~/.claude/skills/changelog-automation
+```
+
+## 10. Mintlify skill
+
+{% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-documentation-skills-for-ai-agents-2026/logos/mintlify-skill.png" name="Mintlify skill" size=40 /%}
+
+**What it is.** An open-source skill that the Mintlify team wrote to teach coding agents how to build and maintain Mintlify documentation sites. The vendor's announcement is dated October 22, 2026. It lives in `mintlify/docs` (469 stars, MIT, as of December 5, 2026) under `agent-context/context/skills/mintlify`, last changed December 4, 2026. The catalog entry (`mintlify`, id 5677) has 1 install and 7 views.
+
+{% figure src="https://www.mintlify.com/images/featured/mintlify-agent-skill.webp" alt="Mintlify featured image for the Mintlify skill announcement" caption="Mintlify's featured image for its agent skill announcement. Source: Mintlify" /%}
+
+{% x id="2113349733167288576" /%}
+
+**Who it is for.** Teams that already host docs on Mintlify (or are about to) and let an agent touch the repository.
+
+**Key features.**
+- A `SKILL.md` of about 33 KB with a reference index; the agent reads the other files only when the task needs them. The vendor describes eleven reference files covering components, configuration, navigation, API docs, CLI, writing, publishing and review, widgets, and site building.
+- A new-site workflow built on the `mint` CLI: check the Node version, `mint dev --no-open`, `mint validate`, `mint broken-links`, then deploy. An unclaimed site created with `mint deploy` expires after 24 hours, according to the skill.
+- Writing rules for page creation, including a no-invention rule and a quality bar.
+- Install through the vendor's command: `npx skills@latest add https://github.com/mintlify/docs/tree/main/agent-context/context/skills/mintlify --skill mintlify` (needs Node.js).
+
+**Pros.**
+- Written by the people who build the platform, and updated the day before this post.
+- Progressive disclosure: only the relevant reference file loads for a task.
+- Covers API reference setup (OpenAPI, AsyncAPI) as well as page writing.
+
+**Cons.**
+- It only helps if you use Mintlify.
+- The catalog zip is a stub: frontmatter and a one-line description, with none of the 33 KB of instructions or reference files. Use the vendor's install command instead.
+- Only 1 catalog install as of December 5, 2026, so there is little community track record on this platform.
+
+**Benefits for you.** The agent knows `docs.json` and the component set before it edits, which avoids the guess-and-break cycle that new platform users hit.
+
+**Pricing and free tier.** The skill is $0. Mintlify's own plans, per its pricing page on December 5, 2026: Free at $0 per month (5 editors, custom domain, web editor, authentication, MCP server, API playground), Pro at $450 per month billed annually or $540 monthly (unlimited editors, Agent, Assistant, Autopilot, preview deployments, admin APIs), and Enterprise on request.
+
+**Standout use case.** Turn an existing `docs/` folder or README into a published Mintlify site with the agent running the CLI steps.
+
+**Skip it if** you do not host on Mintlify.
+
+```bash
+npx skills@latest add https://github.com/mintlify/docs/tree/main/agent-context/context/skills/mintlify --skill mintlify
+```
+
+Mintlify also announced that its own hosted agent can run skills you upload. That is a separate feature from the skill above, relevant if you use Mintlify's web editor:
+
+{% x id="2113692768115781795" /%}
+
+{% figure src="https://www.mintlify.com/images/featured/bring-your-own-skills.webp" alt="Mintlify featured image for the bring your own skills announcement" caption="Mintlify's featured image for its October 23, 2026 post on custom skills for its agent. Source: Mintlify" /%}
+
+Mintlify's post says an uploaded skill can be a folder, a zip, a single skill file or a `.skill` file, and that personal skills apply only to your requests while organization skills apply to everyone on the team. Its suggested first skills are the ones that encode your repeated review feedback: a style guide, a page-type skill, a changelog skill and a pre-PR review skill. For the plugin route, Mintlify also announced a Claude Code plugin on April 2, 2026:
+
+{% x id="2039728897705890001" /%}
+
+## Also considered, and why they did not make the ten
+
+These are real catalog entries we read. Each is either narrower, thinner or less durable than the ten above.
+
+- **[Wiki Page Writer](https://agentskills.codes/skills/wiki-page-writer)** (Microsoft, 5 installs). The companion to Wiki Architect: it writes one page at a time with dark-mode Mermaid diagrams and source citations, with depth rules such as "trace actual code paths" and "distinguish fact from inference". Not ranked separately because it only makes sense after Wiki Architect has planned the catalog. Install both for the full deep-wiki flow.
+- **[API Documentation Generator](https://agentskills.codes/skills/api-documentation-generator)** (davila7, 8 installs). A five-step process (analyze the API, document endpoints, add usage guidance, document errors, add examples) with worked REST, GraphQL and authentication examples. Source folder last changed January 25, 2026. It fits when you want hand-written reference pages for REST or GraphQL; OpenAPI Spec Generation fits better when you want a machine-readable spec.
+- **[README](https://agentskills.codes/skills/readme)** (sickn33, 7 installs). A short SKILL.md that points to a detailed guide: explore the codebase, identify the deployment target, ask only if critical, then write a README sized to the project. Source folder last changed October 24, 2026. A solid default for README work, but one narrow job.
+- **[Smart Docs](https://agentskills.codes/skills/smart-docs)** (sopaco, 4 installs). A prompt-only version of the Litho idea: a phased workflow that uses ordinary shell tools, C4 structure and Mermaid diagrams, without the Rust binary. Its folder was last changed November 12, 2025, the oldest source in this list. A good fallback when you cannot install Litho.
+- **[Docs Changelog](https://agentskills.codes/skills/docs-changelog)** (Gemini CLI, 4 installs). A procedure for updating Gemini CLI's own changelog files from release data (for example it stops on nightly versions and keeps highlights to three to five points). Useful as a model for writing your own project-specific changelog skill, not as a general tool.
+- **[Metabase docs-write](https://agentskills.codes/skills/docs-write)** (22 installs, the same count as OpenAPI Spec Generation). The catalog zip is only a one-line description, and the `docs-write` folder named in its source link no longer exists on the Metabase repo's `master` branch (the last commit touching that path is December 1, 2026). The current skill in that repo is `metabase-docs`, which says to state only facts confirmed in the code, match each edit to its Diataxis type (tutorial, how-to, explanation, reference), and end with lists of evidence, open facts and checks not run. We did not rank the catalog entry because the zip and the live source no longer match.
+- **[Crafting Effective READMEs](https://agentskills.codes/skills/crafting-effective-readmes)** (davila7, 3 installs), **[Docs Architect](https://agentskills.codes/skills/docs-architect)** (sickn33, 2 installs) and **[Doc Reader](https://agentskills.codes/skills/doc-reader)** (Mintlify, 11 installs). Doc Reader is about reading other people's docs through `llms.txt` and MCP discovery, which is the subject of our [Context7 post](https://agentskills.codes/blog/context7-and-best-docs-mcp-servers-2026), not this one.
+
+A note on legacy code. We searched the catalog for "legacy code" and got 9 results on December 5, 2026, none of them documentation skills (they were refactoring and modernization entries such as `legacy-modernizer` and `code-refactor`). There is no catalog skill built specifically for documenting a legacy system. The best substitute is a combination: Wiki Architect to map it, Litho or Smart Docs to draft the architecture documents, Generate Verified Docs for the flows you cannot afford to get wrong, and ADRs to record decisions as you rediscover them.
+
+## Pricing and license table
+
+Checked December 5, 2026. Skills are free to install; the only cost is the model usage your own agent plan bills.
+
+| Skill | Price | Source repo license (per GitHub) | Source repo stars | Other costs |
+| --- | --- | --- | --- | --- |
+| Architecture Decision Records | $0 | MIT (`wshobson/agents`) | 43,236 | Model tokens |
+| OpenAPI Spec Generation | $0 | MIT (`wshobson/agents`) | 43,236 | Spectral or SDK generators are optional extras |
+| Wiki Architect | $0 | MIT (`microsoft/skills`) | 3,311 | Model tokens |
+| Litho (deepwiki-rs) | $0 | MIT (`sopaco/deepwiki-rs`) | 3,181 | LLM API usage on your provider, Rust toolchain to install |
+| Generate Verified Docs | $0 | None detected (`quran/quran.com-frontend-next`) | 1,937 | Model tokens |
+| Docs Sync | $0 | MIT (`openai/openai-agents-python`) | 31,061 | Model tokens |
+| Documentation Review | $0 | Apache-2.0 (`stacklok/toolhive`) | 2,369 | Model tokens |
+| Gemini CLI docs-writer | $0 | Apache-2.0 (`google-gemini/gemini-cli`) | 109,660 | Model tokens |
+| Changelog Automation | $0 | MIT (`wshobson/agents`) | 43,236 | Model tokens |
+| Mintlify skill | $0 | MIT (`mintlify/docs`) | 469 | Mintlify plans: Free $0, Pro $450 per month annual or $540 monthly, Enterprise on request |
+
+## Feature matrix
+
+"No" means the skill's SKILL.md does not require or describe the feature, not that the agent can never do it. Read from each skill's source on December 5, 2026; we did not run the skills.
+
+| Skill | Reads real code first | Cites files or lines | Makes diagrams | Checks docs against code | Needs an outside tool | Helper files missing from catalog zip |
+| --- | --- | --- | --- | --- | --- | --- |
+| Architecture Decision Records | No | No | No | No | No | Yes |
+| OpenAPI Spec Generation | Partial (code-first path) | No | No | Partial (validates implementation against spec) | Partial (Spectral, SDK generator) | Yes |
+| Wiki Architect | Yes | Yes | Partial (diagrams in the staff guide prompt) | No | No | No |
+| Litho (deepwiki-rs) | Yes | No | Yes (C4) | No | Yes (Rust binary, LLM key) | Yes |
+| Generate Verified Docs | Yes | Yes | Yes (Mermaid) | Yes (final stage) | No | No |
+| Docs Sync | Yes | Partial (file path and symbol) | No | Yes | Partial (repo build commands) | Yes |
+| Documentation Review | Partial | No | No | Yes | Partial (a fact-checking subagent) | Yes |
+| Gemini CLI docs-writer | Partial (investigate step) | No | No | Partial (audit mode) | No | Yes |
+| Changelog Automation | No | No | No | No | Partial (commitlint, release tools) | Yes |
+| Mintlify skill | No | No | Partial (Mermaid component) | No | Yes (`mint` CLI) | Yes |
+
+## Head-to-head: the closest pairs
+
+### Wiki Architect vs Litho: which to pick
+
+Pick **Wiki Architect** if you want a plan you can review before spending tokens, citations on every section prompt, and onboarding guides for four different audiences. It works in any agent with no extra install, and you write or generate the pages afterwards with Wiki Page Writer. Pick **Litho** if you want one command to produce a first-draft documentation set with C4 diagrams, and you are fine installing a Rust tool and giving an LLM provider your source. Wiki Architect gives you control and citations; Litho gives you speed. Neither verifies its own output, so review either before you publish.
+
+### Docs Sync vs Documentation Review: which to pick
+
+Pick **Docs Sync** to find where docs and code disagree across a whole docs folder; it audits, reports and edits only when authorized. Pick **Documentation Review** to challenge one specific page you or an agent just wrote. They compose well: Docs Sync produces the list of pages that need work, an agent fixes them, and Documentation Review is the second opinion. Docs Sync needs more adaptation because it names one repository's tooling; Documentation Review needs less but leans on a ToolHive subagent you have to replace.
+
+### OpenAPI Spec Generation vs API Documentation Generator: which to pick
+
+Pick **OpenAPI Spec Generation** when the output should be a spec that renderers, SDK generators and tests can use. Pick **[API Documentation Generator](https://agentskills.codes/skills/api-documentation-generator)** when you want written reference pages with examples, including for GraphQL, and do not need a machine-readable contract. If you have a REST API and a long life ahead of it, the spec is the better investment; you can always generate pages from it.
+
+## Skills and MCP servers that work with these tools
+
+Every entry below is a real catalog page that returned HTTP 200 on December 5, 2026. The first group are the ten ranked skills; the second group are close companions.
+
+- [architecture-decision-records](https://agentskills.codes/skills/architecture-decision-records), [openapi-spec-generation](https://agentskills.codes/skills/openapi-spec-generation), [wiki-architect](https://agentskills.codes/skills/wiki-architect), [deepwiki-rs](https://agentskills.codes/skills/deepwiki-rs), [generate-verified-docs](https://agentskills.codes/skills/generate-verified-docs), [docs-sync](https://agentskills.codes/skills/docs-sync), [documentation-review](https://agentskills.codes/skills/documentation-review), [docs-writer](https://agentskills.codes/skills/docs-writer), [changelog-automation](https://agentskills.codes/skills/changelog-automation) and [mintlify](https://agentskills.codes/skills/mintlify): the ten sections above.
+- [wiki-page-writer](https://agentskills.codes/skills/wiki-page-writer): the page-writing half of the deep-wiki flow. Run it after Wiki Architect has produced the catalog.
+- [smart-docs](https://agentskills.codes/skills/smart-docs): the prompt-only alternative to Litho when you cannot install the Rust tool.
+- [api-documentation-generator](https://agentskills.codes/skills/api-documentation-generator): hand-written API reference pages to go beside an OpenAPI spec.
+- [readme](https://agentskills.codes/skills/readme) and [crafting-effective-readmes](https://agentskills.codes/skills/crafting-effective-readmes): two README skills for the front door of a project.
+- [docs-changelog](https://agentskills.codes/skills/docs-changelog): an example of a project-specific changelog procedure.
+- [doc-reader](https://agentskills.codes/skills/doc-reader), [docs-seeker](https://agentskills.codes/skills/docs-seeker) and [context7-auto-research](https://agentskills.codes/skills/context7-auto-research): for the opposite problem, reading other projects' docs. See [Context7 and the best docs MCP servers](https://agentskills.codes/blog/context7-and-best-docs-mcp-servers-2026) for how those compare with MCP servers.
+
+For documents that are not code documentation (decks, spreadsheets, long-form Word files), see [best AI skills for slides, docs and spreadsheets](https://agentskills.codes/blog/best-ai-skills-for-slides-docs-and-spreadsheets-2026). If you are adding tests alongside the docs, see [best testing and QA skills](https://agentskills.codes/blog/best-testing-and-qa-skills-for-ai-agents-2026).
+
+## Install commands
+
+The hosted zip pattern is the same for every catalog skill. Replace the folder with your client's skill directory (see the works-with matrix). Every zip we downloaded on December 5, 2026 contains only `SKILL.md`, so for the skills marked "helper files missing" in the matrix, also copy the upstream folder.
+
+| Skill | Catalog id | Install command |
+| --- | --- | --- |
+| Architecture Decision Records | 453 | `curl -L https://agentskills.codes/api/skills/download/453 -o skill.zip && unzip skill.zip -d ~/.claude/skills/architecture-decision-records` |
+| OpenAPI Spec Generation | 448 | `curl -L https://agentskills.codes/api/skills/download/448 -o skill.zip && unzip skill.zip -d ~/.claude/skills/openapi-spec-generation` |
+| Wiki Architect | 1762 | `curl -L https://agentskills.codes/api/skills/download/1762 -o skill.zip && unzip skill.zip -d ~/.claude/skills/wiki-architect` |
+| Litho (deepwiki-rs) | 101 | `curl -L https://agentskills.codes/api/skills/download/101 -o skill.zip && unzip skill.zip -d ~/.claude/skills/deepwiki-rs` |
+| Generate Verified Docs | 1574 | `curl -L https://agentskills.codes/api/skills/download/1574 -o skill.zip && unzip skill.zip -d ~/.claude/skills/generate-verified-docs` |
+| Docs Sync | 928 | `curl -L https://agentskills.codes/api/skills/download/928 -o skill.zip && unzip skill.zip -d ~/.claude/skills/docs-sync` |
+| Documentation Review | 169 | `curl -L https://agentskills.codes/api/skills/download/169 -o skill.zip && unzip skill.zip -d ~/.claude/skills/documentation-review` |
+| Gemini CLI docs-writer | 953 | `curl -L https://agentskills.codes/api/skills/download/953 -o skill.zip && unzip skill.zip -d ~/.claude/skills/docs-writer` |
+| Changelog Automation | 457 | `curl -L https://agentskills.codes/api/skills/download/457 -o skill.zip && unzip skill.zip -d ~/.claude/skills/changelog-automation` |
+| Mintlify skill | 5677 | Prefer the vendor command: `npx skills@latest add https://github.com/mintlify/docs/tree/main/agent-context/context/skills/mintlify --skill mintlify` (the hosted zip is a stub) |
+
+To get the full folder for a skill with helper files, clone or download the upstream path. For example, to fetch the full Architecture Decision Records folder:
+
+```bash
+git clone --depth 1 --filter=blob:none --sparse https://github.com/wshobson/agents.git
+cd agents
+git sparse-checkout set plugins/documentation-generation/skills/architecture-decision-records
+cp -r plugins/documentation-generation/skills/architecture-decision-records ~/.claude/skills/
+```
+
+We ran a sparse checkout of that path on December 5, 2026 and it returned `SKILL.md` plus a `references/` folder containing `decision-templates.md` and `deprecation-rfc-templates.md`, which confirms those two files are missing from the catalog zip.
+
+## Works-with matrix
+
+Skill directories each client documents on its skills page, read December 5, 2026. "Yes" means the client documents loading a `SKILL.md` folder from the listed path. We did not run these particular skills in each client.
+
+| Client | Documented skill directories | Works with these skills |
+| --- | --- | --- |
+| Claude Code | `.claude/skills/` (project), `~/.claude/skills/` (user) | Yes |
+| Codex | `.agents/skills/` | Yes |
+| Cursor | `.agents/skills/`, `.claude/skills/`, `.cursor/skills/`, `.codex/skills/` | Yes |
+| Gemini CLI | `.gemini/skills/`, `~/.gemini/skills/`, `.agents/skills/` alias | Yes |
+| OpenCode | `.opencode/skills/`, `.claude/skills/`, `.agents/skills/` | Yes |
+| Hermes Agent | `~/.hermes/skills/`, `.agents/skills/` | Yes |
+
+Three skills have a client dependency beyond the folder. Docs Sync refers to an `$openai-knowledge` helper and OpenAI repo tooling. Documentation Review expects a fact-checking subagent. The Mintlify skill expects the `mint` CLI and Node.js. In any other client those instructions need editing.
+
+## Best for X: decision table
+
+| If you need | Pick | Why |
+| --- | --- | --- |
+| Best overall starting point | Architecture Decision Records | Most installs, agent-agnostic, useful on any project |
+| An API reference | OpenAPI Spec Generation | A spec feeds portals, SDKs and tests |
+| To understand an inherited codebase | Wiki Architect, then Wiki Page Writer | Plan first, cite every section |
+| A fast first-draft architecture set | Litho | One command, C4 output |
+| Docs you can audit line by line | Generate Verified Docs | Every claim carries a file and line, and the run halts on failure |
+| To find stale docs | Docs Sync | Doc-first and code-first passes with evidence |
+| A second opinion on one page | Documentation Review | Findings as a to-do list |
+| One house style for every edit | Gemini CLI docs-writer | Written standard plus audit mode |
+| Release notes | Changelog Automation | Keep a Changelog plus Conventional Commits |
+| Docs on Mintlify | Mintlify skill | Written by the platform team |
+| Zero setup, nothing to adapt | Architecture Decision Records or Generate Verified Docs | Neither depends on a particular repository |
+
+## Common mistakes with documentation skills
+
+1. **Trusting generated docs without a review pass.** Wiki Architect and Litho produce plausible drafts. Neither verifies itself. Run Documentation Review or Generate Verified Docs on the parts that matter.
+2. **Installing a zip and assuming it is complete.** Every catalog zip we downloaded was a single `SKILL.md`. For eight of the ten, upstream has more files. The agent will then try to read files that are not there.
+3. **Copying a project-specific skill unchanged.** Docs Sync, Documentation Review and Gemini CLI docs-writer name one repository's folders and tools. Edit those lines first.
+4. **Documenting everything at once.** Generate Verified Docs halts on unverifiable claims, and a whole-repository run of anything else produces pages nobody will maintain. Start with the feature people ask about most.
+5. **Sending private code to an LLM provider without checking.** Litho needs an API key and sends your source to the provider you configure.
+6. **Letting an agent hand-edit generated files.** Docs Sync says to fix the source comments for generated reference pages. The same goes for generated changelogs.
+7. **Skipping the skip table.** Architecture Decision Records tells the agent when not to write an ADR. Keep that table, or you will have 200 records for config tweaks.
+
+## Setup checklist
+
+1. Decide the job: explain, specify, record, keep correct, or set style.
+2. Pick one skill per job. Two skills for one job competes for the agent's attention.
+3. Download the zip, then compare it with the upstream folder (`source:` line in the zip's frontmatter, with the Docs Sync and Mintlify caveats above).
+4. Copy helper files into the skill folder if the upstream has them.
+5. Edit repository-specific lines: folder names, build commands, subagent names.
+6. Try it on a small, well-understood directory and read the output against the code.
+7. Add a review pass (Documentation Review or Generate Verified Docs) for anything you will publish.
+8. Commit the skill folder so the whole team gets the same behavior.
+
+## How we evaluated
+
+**What we did.** On December 5, 2026 we queried the agentskills.codes API (`/api/v1/skills?q=<term>&limit=50&sort=installs`) with terms covering documentation, docs, readme, api docs, changelog, release notes, ADR, OpenAPI, legacy code and reverse engineering. For "documentation" the catalog returned 394 matches out of 11,524 total skills. We read the catalog page for about 20 candidates, then the upstream GitHub folder for each finalist: the raw `SKILL.md`, the list of files in the folder, the last commit date touching the path, and repository stars, license and last push. We downloaded 17 of the hosted zips and checked that each contains only `SKILL.md`, and we ran one sparse Git checkout (Architecture Decision Records) to confirm which upstream files the zip omits. We also fetched the Mintlify pricing page, the Mintlify announcement posts, the crates.io record for `deepwiki-rs`, and each client's skills documentation page.
+
+**What we did not do.** We did not run any of these skills inside an agent, we did not install `deepwiki-rs`, and we did not compare the quality of the documentation they produce. Everything above about what a skill does comes from reading its instructions, so it describes intended behavior, not measured results. No independent benchmark of documentation skills exists that we could find, so none is cited. Catalog install counts are small (single and double digits for most), and are a rough signal of interest, not of quality.
+
+**How we ranked.** Concreteness of the procedure, source freshness, fit for the jobs people search for, and portability across agents. Where two skills tied, we preferred the one that needs fewer outside tools. No skill here is sponsored and none of the links is an affiliate link.
+
+## FAQ
+
+### What are the best ai documentation tools for a coding agent?
+
+For agent workflows, the best options are skills that tell your existing agent how to document. By our reading on December 5, 2026: Architecture Decision Records for decisions, OpenAPI Spec Generation for APIs, Wiki Architect and Litho for codebases, Generate Verified Docs for accuracy, Docs Sync for staleness, and Documentation Review for fact-checking. They are free to install and cost only model usage.
+
+### What are the best ai documentation tools for legacy code?
+
+The catalog has no skill built only for legacy code (its "legacy code" search returned 9 results, all refactoring or modernization). Combine Wiki Architect (map the system and plan the pages), Litho or Smart Docs (draft architecture documents), Generate Verified Docs (verify the critical flows) and Architecture Decision Records (record decisions as you rediscover them). Review any generated document against the code before relying on it.
+
+### What is the best api documentation tool?
+
+For a skill, [OpenAPI Spec Generation](https://agentskills.codes/skills/openapi-spec-generation) is our pick for REST because its output, an OpenAPI 3.1 spec, is readable by documentation portals, SDK generators and contract tests. If you want written reference pages with examples (including GraphQL), look at API Documentation Generator. If you host on Mintlify, its skill covers OpenAPI and AsyncAPI setup.
+
+### Which skill is the most installed?
+
+On December 5, 2026 Architecture Decision Records had the most catalog installs of the documentation skills we found, at 54. Litho (the `deepwiki-rs` entry) followed with 25, then Metabase docs-write and OpenAPI Spec Generation with 22 each, then Documentation Review, Wiki Architect and Doc Reader with 11 each. Counts are small, so treat them as a rough signal.
+
+### Are these documentation skills free?
+
+Yes, all ten cost $0 to install. You pay for the model usage on your own agent plan, and Litho also needs an LLM API key from your provider. The Mintlify skill is free, but Mintlify's hosting plans are priced separately: Free $0, Pro $450 per month billed annually or $540 monthly, Enterprise on request (December 5, 2026).
+
+### Why does the hosted zip contain only SKILL.md?
+
+The catalog hosts the skill's main file. Every one of the 17 zips we downloaded held a single `SKILL.md`. For skills whose instructions point to reference files, such as Architecture Decision Records, OpenAPI Spec Generation, Docs Sync and Litho, copy the upstream folder as well. Our test sparse checkout of Architecture Decision Records confirmed the two reference files are missing from the zip.
+
+### Can I use these skills in Codex, Cursor or Gemini CLI, or only in Claude Code?
+
+All of them are plain `SKILL.md` folders. Codex, Cursor, Gemini CLI, OpenCode and Hermes each document a skills directory, listed in the works-with matrix. The exceptions are the client-specific lines inside Docs Sync, Documentation Review and the Mintlify skill, which you need to edit or satisfy.
+
+### How do I keep documentation accurate after an agent writes it?
+
+Use two passes. First, make claims traceable: Generate Verified Docs requires a file and line for every claim, and Wiki Architect cites real files. Second, add a checker: Documentation Review asks the agent to doubt a page and list findings, and Docs Sync compares the docs folder to the code. Then have a human read the findings.
+
+### Is Litho safe to run on private code?
+
+Litho calls the LLM provider you configure, so your source is sent to that provider. The config reference shows OpenAI, Anthropic and custom base URLs, and the skill's own security note says to install only from trusted sources. Check your provider's data terms, or use a prompt-only skill such as Smart Docs inside an agent you already trust.
+
+### Should I write an ADR or just update the README?
+
+Architecture Decision Records gives a rule: write one for new frameworks, database choices, API design patterns, security architecture and integration patterns, and skip it for minor version upgrades, bug fixes, implementation details, routine maintenance and config changes. A README says what the project is; an ADR says why a significant choice was made.
+
+### How current are these skills?
+
+As of December 5, 2026, the source folder for Mintlify changed on December 4, 2026, and Architecture Decision Records on October 17, 2026. Docs Sync changed September 5, 2026, OpenAPI Spec Generation September 28, 2026, Changelog Automation May 22, 2026, Wiki Architect April 20, 2026, Gemini CLI docs-writer April 17, 2026, Documentation Review March 17, 2026 and Generate Verified Docs February 9, 2026. The Litho skill file last changed October 30, 2025, though the `deepwiki-rs` crate released version 1.6.0 on September 13, 2026.
+
+## Sources
+
+All pages were fetched on December 5, 2026 unless noted.
+
+**agentskills.codes catalog (HTTP 200 on December 5, 2026)**
+- API: `https://agentskills.codes/api/v1/skills?q=documentation&limit=50&sort=installs` (and the other search terms listed above)
+- Catalog pages: [architecture-decision-records](https://agentskills.codes/skills/architecture-decision-records), [openapi-spec-generation](https://agentskills.codes/skills/openapi-spec-generation), [wiki-architect](https://agentskills.codes/skills/wiki-architect), [deepwiki-rs](https://agentskills.codes/skills/deepwiki-rs), [generate-verified-docs](https://agentskills.codes/skills/generate-verified-docs), [docs-sync](https://agentskills.codes/skills/docs-sync), [documentation-review](https://agentskills.codes/skills/documentation-review), [docs-writer](https://agentskills.codes/skills/docs-writer), [changelog-automation](https://agentskills.codes/skills/changelog-automation), [mintlify](https://agentskills.codes/skills/mintlify), [docs-write](https://agentskills.codes/skills/docs-write)
+- Sister posts: [Context7 and the best docs MCP servers](https://agentskills.codes/blog/context7-and-best-docs-mcp-servers-2026), [best testing and QA skills](https://agentskills.codes/blog/best-testing-and-qa-skills-for-ai-agents-2026), [best AI skills for slides, docs and spreadsheets](https://agentskills.codes/blog/best-ai-skills-for-slides-docs-and-spreadsheets-2026)
+
+**Skill sources on GitHub**
+- [wshobson/agents, documentation-generation skills (ADR, OpenAPI, changelog)](https://github.com/wshobson/agents/tree/main/plugins/documentation-generation/skills/architecture-decision-records)
+- [microsoft/skills, deep-wiki plugin](https://github.com/microsoft/skills/tree/main/.github/plugins/deep-wiki)
+- [sopaco/deepwiki-rs, skill-litho](https://github.com/sopaco/deepwiki-rs/tree/main/assets/skill-litho) and the `deepwiki-rs` crate record on crates.io (read through the crates.io API, version 1.6.0, 8,848 downloads) and the [repository releases page](https://github.com/sopaco/deepwiki-rs/releases)
+- [quran/quran.com-frontend-next, generate-verified-docs](https://github.com/quran/quran.com-frontend-next/tree/production/.agents/quran/skills/generate-verified-docs)
+- [openai/openai-agents-python, docs-sync](https://github.com/openai/openai-agents-python/tree/main/.agents/skills/docs-sync)
+- [stacklok/toolhive, doc-review](https://github.com/stacklok/toolhive/tree/main/.claude/skills/doc-review)
+- [google-gemini/gemini-cli, docs-writer](https://github.com/google-gemini/gemini-cli/tree/main/.gemini/skills/docs-writer) and [docs-changelog](https://github.com/google-gemini/gemini-cli/tree/main/.gemini/skills/docs-changelog)
+- [mintlify/docs, mintlify skill](https://github.com/mintlify/docs/tree/main/agent-context/context/skills/mintlify)
+- [sickn33/antigravity-awesome-skills, readme](https://github.com/sickn33/antigravity-awesome-skills/tree/main/skills/readme)
+- [metabase/metabase](https://github.com/metabase/metabase) (`.claude/skills/metabase-docs` on `master`)
+
+**Vendor pages**
+- [Mintlify pricing](https://www.mintlify.com/pricing)
+- [The Mintlify skill for Claude Code, Cursor, and Codex (October 22, 2026)](https://www.mintlify.com/library/mintlify-agent-skill)
+- [Bring your own skills to the Mintlify agent (October 23, 2026)](https://www.mintlify.com/blog/bring-your-own-skills)
+- [Mintlify Claude Code plugin](https://github.com/mintlify/mintlify-claude-plugin)
+
+**Client skill documentation**
+- [Claude Code skills](https://code.claude.com/docs/en/skills), [Codex skills](https://developers.openai.com/codex/skills), [Cursor skills](https://cursor.com/docs/skills), [Gemini CLI skills](https://geminicli.com/docs/cli/skills/), [OpenCode skills](https://opencode.ai/docs/skills/), [Hermes Agent skills](https://hermes-agent.nousresearch.com/docs/user-guide/features/skills)
+
+**Standards referenced**
+- [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/), [OpenAPI Specification 3.1.0](https://spec.openapis.org/oas/v3.1.0), [MADR](https://adr.github.io/madr/)
+
+**Media**
+- YouTube: Joel Stevick, "Claude Code Documentation: A Skill That Keeps Your README True" (published November 17, 2026), verified through the YouTube oEmbed endpoint.
+- X: three first-party posts from the @mintlify account (October 22, 2026; October 23, 2026; April 2, 2026), verified through the X syndication endpoint.
