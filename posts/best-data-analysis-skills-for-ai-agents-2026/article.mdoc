@@ -1,0 +1,704 @@
+If you want to use AI for data analytics, the model is rarely the weak link. The weak link is everything around it: which library it reaches for, whether it checks a formula before handing you a workbook, how it writes SQL for your particular warehouse, and whether it ever looks at the file before it starts guessing column names. A skill is the cheapest place to fix that. It is a folder with a `SKILL.md` that your coding agent loads when the task matches, so the same instructions apply every time, in every session.
+
+This roundup covers 10 data analysis skills from the [agentskills.codes catalog](https://agentskills.codes/skills), ranked from their `SKILL.md` text, their GitHub source, source freshness and catalog installs, all checked on December 6, 2026. The short version: the XLSX skill wins for spreadsheet work, SQL Queries wins for warehouse SQL, Exploratory Data Analysis wins for careful local CSV profiling, and Data Analysis (Polars) wins as an all-round "load, transform, chart" skill. If you are searching for the best AI agent for a data analyst, note that these are skills you add to an agent you already run (Claude Code, Codex, Cursor, Gemini CLI, OpenCode, Hermes), not hosted SaaS analysts. For the SaaS side, see the sister-site comparison [Best AI data analysis agents in 2026](https://agentpedia.codes/blog/best-ai-data-analysis-agents-2026).
+
+{% youtube id="iCzl044aGMM" title="Create Claude Skills for Data Tasks (DataCamp)" /%}
+
+*A DataCamp video on building Claude skills for data tasks. We checked the title and channel through YouTube's oEmbed endpoint on December 6, 2026; we did not review the full video against every claim in this post.*
+
+## The short answer
+
+- **Best overall:** [XLSX](https://agentskills.codes/skills/xlsx). It has the most catalog installs in this set, a recently updated source folder, and a recalculation script that catches formula errors before you open the file.
+- **Best for SQL:** [SQL Queries](https://agentskills.codes/skills/sql-queries). Per-dialect reference for Snowflake, BigQuery, Databricks, PostgreSQL and others, from Anthropic's `knowledge-work-plugins` repository.
+- **Best for careful CSV profiling:** [Exploratory Data Analysis](https://agentskills.codes/skills/exploratory-data-analysis). Bounded, local, standard-library CSV/TSV/JSON tooling that refuses to guess.
+- **Best all-round analysis workflow:** [Data Analysis](https://agentskills.codes/skills/data-analysis) from the Stirrup repository. Polars based, with checkpoints where the agent must stop and show you what it found.
+- **Best for charts:** [Data Visualization](https://agentskills.codes/skills/data-visualization). A chart-selection table, matplotlib, seaborn and plotly patterns, and an accessibility checklist.
+- **Best free, open source option:** all ten are free to download. Eight of the ten sit in GitHub repositories that report an MIT or Apache-2.0 license; XLSX ships its own `LICENSE.txt` and CSV Data Summarizer has no license file, both covered below.
+- **Best to adopt first if you are a beginner:** [CSV Data Summarizer](https://agentskills.codes/skills/csv-data-summarizer), with a caveat about its age and its "never ask questions" behavior.
+
+{% callout type="warning" %}
+Check what the hosted zip actually contains. On December 6, 2026 we downloaded the hosted zip for all ten skills below and listed each archive: every one contains a single file, `SKILL.md`. That is complete for skills whose source folder is a single file (SQL Queries, Data Visualization, Excel Analysis), and incomplete for the rest. XLSX, for example, tells the agent to run `scripts/recalc.py`, which lives in the source folder and is not in the zip. The install section later in this post shows how to copy the full folder from GitHub instead.
+{% /callout %}
+
+## Why skills, and why this set
+
+Anthropic's @claudeai account announced Skills on October 16, 2025 as "packaged instructions that teach Claude your way of working", and its [October 27, 2025 financial services announcement](https://www.anthropic.com/news/advancing-claude-for-financial-services) has a section on new Agent Skills for finance tasks alongside Claude for Excel. The folder format has since been documented by other clients too, which is why one catalog entry can serve six different agents (see the works-with matrix later).
+
+{% x id="1978855432123723909" /%}
+
+For data work the format fits well. Data analysis is full of small rules that a general model gets wrong in predictable ways: forgetting that a formula written by a library has no cached value, writing the wrong SQL dialect, charting 12 categories as a pie. A skill states each rule once.
+
+### How we picked the 10
+
+We queried the catalog API (`https://agentskills.codes/api/v1/skills`) on December 6, 2026 for twelve terms: data analysis, pandas, sql, csv, charts, excel, notebook, data analyst, visualization, duckdb, jupyter and exploratory data. After merging duplicates that gave 235 candidate skills. We then did four things:
+
+1. Read each shortlisted skill's catalog page and downloaded its `SKILL.md`.
+2. Looked up the GitHub source folder: last commit touching that folder, repository stars, license, and the files that sit next to `SKILL.md`.
+3. Dropped skills whose only source is a personal project repository (for example the catalog's `duckdb` and `streamlit` entries), skills outside the data analysis job (for example Grafana dashboard provisioning), and skills with zero installs and no maintained source.
+4. Ranked the survivors on usefulness for a data analyst, source freshness, and installs, in that order.
+
+Catalog installs are small across this whole category (the highest in our set is 87), so treat them as a weak popularity signal. Skills we looked at but did not give a full section appear in the catalog block near the end.
+
+## Master comparison table
+
+Installs and views come from the catalog API on December 6, 2026. Pricing is the cost of the skill itself; you still pay for whichever model or client runs it.
+
+| Skill | Source repository (stars, Dec 6, 2026) | Catalog installs | Price | Open source | Key limit | Standout |
+|---|---|---|---|---|---|---|
+| {% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-data-analysis-skills-for-ai-agents-2026/logos/xlsx.png" name="XLSX" size=24 /%} XLSX | anthropics/skills (205,080) | 87 | Free | `LICENSE.txt` in folder (opens with Apache License text) | Hosted zip lacks `recalc.py` | Mandatory LibreOffice recalculation with error report |
+| {% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-data-analysis-skills-for-ai-agents-2026/logos/sql-queries.png" name="SQL Queries" size=24 /%} SQL Queries | anthropics/knowledge-work-plugins (37,675) | 18 | Free | Yes (Apache-2.0) | Reference material only, no query execution | Per-dialect syntax for major warehouses |
+| {% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-data-analysis-skills-for-ai-agents-2026/logos/exploratory-data-analysis.png" name="Exploratory Data Analysis" size=24 /%} Exploratory Data Analysis | K-Dense-AI/scientific-agent-skills (59,739) | 15 | Free | Yes (MIT) | Hosted zip lacks scripts; science-file focus | Bounded, local, aggregate-only profiling |
+| {% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-data-analysis-skills-for-ai-agents-2026/logos/data-analysis.png" name="Data Analysis" size=24 /%} Data Analysis | ArtificialAnalysis/Stirrup (750) | 9 | Free | Yes (MIT) | Small project, 9 installs | Polars workflow with user checkpoints |
+| {% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-data-analysis-skills-for-ai-agents-2026/logos/data-visualization.png" name="Data Visualization" size=24 /%} Data Visualization | anthropics/knowledge-work-plugins (37,675) | 25 | Free | Yes (Apache-2.0) | Static guidance, Python only | Chart selection table and accessibility rules |
+| {% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-data-analysis-skills-for-ai-agents-2026/logos/data-context-extractor.png" name="Data Context Extractor" size=24 /%} Data Context Extractor | anthropics/knowledge-work-plugins (37,675) | 3 | Free | Yes (Apache-2.0) | Needs analyst time and warehouse access | Generates a company-specific data skill |
+| {% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-data-analysis-skills-for-ai-agents-2026/logos/excel-analysis.png" name="Excel Analysis" size=24 /%} Excel Analysis | davila7/claude-code-templates (34,855) | 22 | Free | Yes (MIT) | Short, pandas basics only | Quick pandas read, pivot and write recipes |
+| {% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-data-analysis-skills-for-ai-agents-2026/logos/jupyter-notebook.png" name="Jupyter Notebook" size=24 /%} Jupyter Notebook | davila7/claude-code-templates (34,855) | 30 | Free | Yes (MIT) | Scaffolding, not analysis; hosted zip lacks templates | Experiment and tutorial notebook templates |
+| {% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-data-analysis-skills-for-ai-agents-2026/logos/data-storytelling.png" name="Data Storytelling" size=24 /%} Data Storytelling | wshobson/agents (43,279) | 47 | Free | Yes (MIT) | Narrative guidance only | Setup, conflict, resolution structure for reports |
+| {% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-data-analysis-skills-for-ai-agents-2026/logos/csv-data-summarizer.png" name="CSV Data Summarizer" size=24 /%} CSV Data Summarizer | coffeefuelbump/csv-data-summarizer-claude-skill (490) | 15 | Free | No license file found | Last commit October 16, 2025; hosted zip lacks `analyze.py` | One-prompt summary stats and plots |
+
+## The 10 skills, ranked
+
+### 1. XLSX
+
+{% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-data-analysis-skills-for-ai-agents-2026/logos/xlsx.png" name="XLSX" size=40 /%}
+
+**What it is.** [XLSX](https://agentskills.codes/skills/xlsx) is Anthropic's skill for any task where a spreadsheet is the input or the output. Its frontmatter description names `.xlsx`, `.xlsm`, `.xltx`, `.csv` and `.tsv` files and covers opening, fixing, creating and converting them. The catalog lists 87 installs and 191 views as of December 6, 2026, the highest install count in this roundup. The source folder is `skills/xlsx` in [anthropics/skills](https://github.com/anthropics/skills/tree/main/skills/xlsx) (205,080 stars for the whole repository). The last commit touching the folder was on November 16, 2026 and fixed the shared Office scripts.
+
+**Who it is for.** Analysts who receive workbooks from finance, ops or sales and must hand back a workbook that still recalculates. If your deliverable is a model rather than a chart, start here.
+
+**Key features.** The `SKILL.md` opens with a routing table: `openpyxl` for creating or editing with formulas and formatting, `pandas` for bulk data in or out, `markitdown` for a quick look at a sheet. Its non-negotiables are specific and testable: a professional font, zero formula errors, formulas instead of hardcoded Python results, the user's spec followed literally, and every assumption documented. The centerpiece is the mandatory recalculation step. openpyxl writes formulas as strings with no cached values, so anything that reads cached values (pandas, `data_only=True`, most previewers) sees `None` until the file is recalculated. The skill tells the agent to run `python scripts/recalc.py output.xlsx`, which uses LibreOffice to compute the formulas on a copy and prints JSON with `status`, `total_formulas`, `total_errors` and an `error_summary`.
+
+It is also candid about what a green recalculation proves. In its own words, the check shows formulas evaluate, not that they are right, so it tells the agent to write two or three formulas first and confirm they pull the expected values before building a full grid. A `not_computed` list names formulas LibreOffice cannot evaluate. The gotchas section covers real traps: `data_only=True` is destructive if you save, merged cells only accept writes to the top-left anchor, `.xlsm` loses macros without `keep_vba=True`, sheet names with spaces must be quoted in cross-sheet references, and saving an upload drops text boxes, shapes and slicers. A financial-model section sets color conventions (blue for inputs, black for formulas, green for cross-sheet links) and number formats.
+
+**Pros**
+
+- Verification is built in: recalculate, read the JSON, fix, repeat.
+- The folder carries the helper scripts the instructions depend on (53 files, mostly XML schemas for validation).
+- Gotchas are concrete and match real openpyxl behavior, which saves debugging turns.
+
+**Cons**
+
+- The hosted catalog zip contains only `SKILL.md` (we listed the archive on December 6, 2026), so `recalc.py` is missing unless you copy the folder from GitHub.
+- It tells the agent never to use `XLOOKUP`, `XMATCH`, `SORT`, `FILTER`, `UNIQUE` or `SEQUENCE`, because the LibreOffice in its target runtime cannot evaluate them. That is a verification constraint, but it also means the skill steers you away from functions your Excel users may prefer.
+- Needs LibreOffice installed for the recalculation step; the `SKILL.md` lists it as a dependency.
+- The repository reports no license in GitHub metadata. The folder ships a `LICENSE.txt` that opens with the Apache License 2.0 text, but the `SKILL.md` frontmatter only says "Complete terms in LICENSE.txt". Read it before redistributing.
+
+**Benefits for a data analyst.** Spreadsheets with silent formula errors are the most expensive kind of wrong answer, because people trust a workbook. This skill makes the agent check its own work before you open the file.
+
+**Pricing and free tier.** Free to download as of December 6, 2026. You pay for the agent client and model that run it. Anthropic's separate Claude in Excel add-in is a different product; Anthropic announced on January 23, 2026 that it is available on Pro plans.
+
+{% x id="2014834616889475508" /%}
+
+**Standout use case.** Cleaning a messy sales export and building a summary tab with `SUMIFS` formulas, then running `recalc.py` and fixing every cell it flags.
+
+**Skip it if** you only need a one-off pandas pivot and will never hand back a formula-driven workbook. [Excel Analysis](https://agentskills.codes/skills/excel-analysis) is lighter for that.
+
+**Setup.** Copy the whole folder, not just the zip, so the scripts come with it:
+
+```bash
+git clone --depth 1 --filter=blob:none --sparse https://github.com/anthropics/skills.git
+cd skills && git sparse-checkout set skills/xlsx
+mkdir -p ~/.claude/skills && cp -r skills/xlsx ~/.claude/skills/xlsx
+```
+
+We ran that sparse checkout on December 6, 2026 and got 53 files, including `scripts/recalc.py`.
+
+### 2. SQL Queries
+
+{% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-data-analysis-skills-for-ai-agents-2026/logos/sql-queries.png" name="SQL Queries" size=40 /%}
+
+**What it is.** [SQL Queries](https://agentskills.codes/skills/sql-queries) is a single-file reference skill from Anthropic's [knowledge-work-plugins](https://github.com/anthropics/knowledge-work-plugins/tree/main/data/skills/sql-queries) repository (37,675 stars, Apache-2.0, as of December 6, 2026). The catalog shows 18 installs and 88 views. The folder has one file and its last commit, on March 13, 2026, migrated the repository's commands into skills.
+
+**Who it is for.** Anyone who asks an agent for warehouse SQL and gets back syntax from the wrong dialect. The frontmatter description names Snowflake, BigQuery, Databricks and PostgreSQL, and the body has sections for PostgreSQL (including Aurora, RDS, Supabase, Neon), Snowflake, BigQuery, Redshift and Databricks SQL.
+
+**Key features.** Each dialect section has the same layout: date and time functions, string functions, semi-structured data (JSON, arrays, VARIANT, structs, Delta Lake), and a short performance list. Examples of what is in those lists: BigQuery filters on partition columns and avoids `SELECT *` because billing is per byte scanned; Snowflake uses clustering keys instead of indexes and `RESULT_SCAN(LAST_QUERY_ID())` to avoid re-running expensive queries; Redshift tunes `DISTKEY` and `SORTKEY`; Databricks uses `OPTIMIZE` and `ZORDER`. A shared section covers window functions, CTEs, cohort retention, funnel analysis and deduplication, followed by an error-handling and debugging section. The frontmatter sets `user-invocable: false`; Claude Code's documentation says that setting means only Claude can invoke the skill, so it behaves as background knowledge rather than a slash command.
+
+**Pros**
+
+- Dialect differences are written out, which is where most agent-written SQL breaks.
+- Ready-made analytical patterns (retention, funnel, dedupe) save prompt space.
+- Apache-2.0 repository with a recent push (December 5, 2026).
+
+**Cons**
+
+- It is reference text. It does not connect to a warehouse or run queries; you need an MCP server or CLI for that.
+- No MySQL, SQLite or SQL Server section (we searched the text for MySQL and found nothing).
+- The folder's last commit is from March 2026, so newer dialect features may be absent.
+
+**Benefits for a data analyst.** Fewer round trips of "that function does not exist in BigQuery". Pair it with a query-running tool and the agent can draft, execute and fix.
+
+**Pricing and free tier.** Free as of December 6, 2026.
+
+**Standout use case.** Translating a Snowflake retention query to BigQuery, then adding a partition filter so the dry-run cost drops.
+
+**Skip it if** your warehouse is MySQL or SQL Server, or if you need query tuning rather than query writing. [SQL Optimization Patterns](https://agentskills.codes/skills/sql-optimization-patterns) covers `EXPLAIN` analysis and indexing.
+
+**Setup.**
+
+```bash
+curl -L https://agentskills.codes/api/skills/download/531 -o skill.zip && unzip skill.zip -d ~/.claude/skills/sql-queries
+```
+
+The zip is complete for this skill, since the source folder is one file.
+
+### 3. Exploratory Data Analysis
+
+{% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-data-analysis-skills-for-ai-agents-2026/logos/exploratory-data-analysis.png" name="Exploratory Data Analysis" size=40 /%}
+
+**What it is.** [Exploratory Data Analysis](https://agentskills.codes/skills/exploratory-data-analysis) comes from K-Dense Inc. and lives in [K-Dense-AI/scientific-agent-skills](https://github.com/K-Dense-AI/scientific-agent-skills/tree/main/skills/exploratory-data-analysis) (59,739 stars, MIT, as of December 6, 2026). The catalog lists 15 installs and 114 views, and its source link still points at the older `claude-scientific-skills` repository name and `scientific-skills/` path; the current folder is `skills/exploratory-data-analysis`. The folder's last commit was on October 1, 2026, and the frontmatter says `last-reviewed: 2026-09-30`, version 1.4.
+
+**Who it is for.** Analysts and researchers who want a profile of a CSV, TSV or JSON file before any modeling, and who want the agent kept inside a strict boundary.
+
+**Key features.** The skill is built around restraint. It treats every cell, header and metadata string as untrusted data, will not follow instructions embedded in a file, and will not read URLs, pipes, stdin or paths outside an approved root. It will not automatically delete outliers, filter records, impute or normalize. The workflow is: confirm authorization and root, run `capability_manifest.py` to see whether the file format is supported, then run the narrowest tool. Bundled scripts include `eda_analyzer.py` (bounded report), `tabular_profile.py` (schema and profile), `missingness_leakage_audit.py` (missingness plus group, entity, split and time-column leakage screens), `distribution_sensitivity.py` (distribution, outlier and transformation sensitivity) and `report_scaffold.py`. The capability matrix is explicit: CSV, TSV and strict JSON are the "automated core"; NumPy, HDF5, FASTA/FASTQ and basic image metadata are optional; Parquet, Excel and many domain formats are "reference-only", meaning the agent reads a reference page instead of running an automated tool. The skill also carries a dated version baseline ("verified 2026-09-30") for optional packages.
+
+**Pros**
+
+- The most security-conscious skill in the set, and its source repository ships tests for it (`tests/exploratory-data-analysis`).
+- Leakage and missingness audits go beyond `df.describe()`.
+- The bundled core command-line tools are local and network-free, according to the skill's `compatibility` field.
+- Clear statement of what it will not claim: no causal, clinical or confirmatory conclusions from EDA.
+
+**Cons**
+
+- Parquet and Excel are reference-only, so a typical business workbook is out of scope for the automated tools.
+- Much of the format coverage is for science (bioinformatics, chemistry, microscopy, spectroscopy), which most analysts will not use.
+- The hosted catalog zip contains only `SKILL.md`; the scripts have to come from GitHub.
+- Strict boundaries mean more back and forth than a "just run it" skill.
+
+**Benefits for a data analyst.** Before you build a dashboard on a new extract, you get an aggregate-only, reproducible picture of missing values, odd distributions and possible leakage, without raw rows appearing in the chat.
+
+**Pricing and free tier.** Free as of December 6, 2026. Requires Python 3.11 or newer for the bundled core tools according to the frontmatter.
+
+{% figure src="https://raw.githubusercontent.com/K-Dense-AI/scientific-agent-skills/main/docs/images/exploratory-data-analysis.png" alt="Image for the exploratory-data-analysis skill from the K-Dense scientific-agent-skills documentation" caption="Image from the K-Dense scientific-agent-skills repository documentation (docs/images). Source: K-Dense-AI/scientific-agent-skills" /%}
+
+**Standout use case.** Running the missingness and leakage audit on a modeling dataset with train and test splits before anyone trains anything.
+
+**Skip it if** your data lives in Excel or Parquet and you want charts quickly; use [Data Analysis](https://agentskills.codes/skills/data-analysis) or [CSV Data Summarizer](https://agentskills.codes/skills/csv-data-summarizer) instead.
+
+**Setup.**
+
+```bash
+git clone --depth 1 --filter=blob:none --sparse https://github.com/K-Dense-AI/scientific-agent-skills.git
+cd scientific-agent-skills && git sparse-checkout set skills/exploratory-data-analysis
+mkdir -p ~/.claude/skills && cp -r skills/exploratory-data-analysis ~/.claude/skills/
+```
+
+We did not run this skill's scripts. The sparse-checkout pattern is the one we tested for XLSX.
+
+### 4. Data Analysis
+
+{% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-data-analysis-skills-for-ai-agents-2026/logos/data-analysis.png" name="Data Analysis" size=40 /%}
+
+**What it is.** [Data Analysis](https://agentskills.codes/skills/data-analysis) is the `data_analysis` skill inside the [Stirrup](https://github.com/ArtificialAnalysis/Stirrup/tree/main/skills/data_analysis) repository from Artificial Analysis (750 stars, MIT, last push December 3, 2026). The catalog lists 9 installs and 25 views. The folder has nine files and its last commit, on August 3, 2026, was the v0.2.0 release commit.
+
+**Who it is for.** Analysts who want one skill that carries a full loop (load, explore, transform, aggregate, chart, export) on CSV, JSON or Parquet using Polars rather than pandas.
+
+**Key features.** The `SKILL.md` has an "Iteration Checkpoints" table: after loading, show shape, columns and sample rows and ask "Is this the right data?"; after exploration, show summary statistics and quality issues; after a transformation, show before and after; after analysis, show findings and charts; before export, preview the output. Reference files cover loading, transformations, aggregations (group by, window functions, running totals), time series (date parsing, resampling, lag features), statistics and visualization with matplotlib or plotly. Two scripts, `explore_data.py` and `summary_stats.py`, profile a dataset and produce a statistics report. The best-practices list prefers lazy evaluation (`pl.scan_csv()` then `.collect()`), filtering early, selecting only needed columns, Parquet and `.explain()`.
+
+**Pros**
+
+- The checkpoints keep a human in the loop at the points where silent mistakes happen.
+- Polars lazy evaluation suits files too big for a comfortable pandas session.
+- Real reference documents and scripts, not just a prompt.
+- MIT license in an actively maintained repository.
+
+**Cons**
+
+- A small project: 9 catalog installs and 750 repository stars.
+- The hosted zip is `SKILL.md` only, so the reference files and scripts it points to are missing unless copied from GitHub.
+- The `name` field in the frontmatter is `data_analysis` (underscore) while the catalog slug is `data-analysis`. We did not test how each client handles that mismatch; if a client rejects it, change the `name` line to match the folder.
+- Polars only; if your team's code is pandas, the output will not drop into existing notebooks without translation.
+
+**Benefits for a data analyst.** A repeatable workflow with stopping points, which turns "analyze this file" from a single long guess into a sequence you can steer.
+
+**Pricing and free tier.** Free as of December 6, 2026.
+
+**Standout use case.** Loading a 2 GB CSV lazily, filtering and grouping, and having the agent pause to confirm the aggregation before it writes charts.
+
+**Skip it if** you need Excel-specific output or a team standard that is strictly pandas.
+
+**Setup.**
+
+```bash
+git clone --depth 1 --filter=blob:none --sparse https://github.com/ArtificialAnalysis/Stirrup.git
+cd Stirrup && git sparse-checkout set skills/data_analysis
+mkdir -p ~/.claude/skills && cp -r skills/data_analysis ~/.claude/skills/data-analysis
+```
+
+### 5. Data Visualization
+
+{% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-data-analysis-skills-for-ai-agents-2026/logos/data-visualization.png" name="Data Visualization" size=40 /%}
+
+**What it is.** [Data Visualization](https://agentskills.codes/skills/data-visualization) is another single-file skill from [anthropics/knowledge-work-plugins](https://github.com/anthropics/knowledge-work-plugins/tree/main/data/skills/data-visualization), with 25 catalog installs and 60 views as of December 6, 2026. The last commit to the folder was on March 13, 2026.
+
+**Who it is for.** Anyone whose agent produces charts that are technically correct and communicate nothing.
+
+**Key features.** A chart-selection table maps what you are showing to the best chart and alternatives: line for trend, horizontal bar for ranking, stacked bar for part-to-whole, histogram or box plot for distribution, scatter or heatmap for correlation, small multiples for several KPIs. A "when not to use" list is blunt: avoid pie charts unless there are fewer than six categories and rough comparison is enough, never use 3D charts, use dual axes cautiously. Code patterns cover a style setup with a colorblind-friendly palette, line, bar, histogram, heatmap, small multiples, number formatting helpers and an interactive Plotly example. Design sections cover color, typography, layout and accuracy, and an accessibility checklist covers color-blindness, alt text, contrast and black-and-white printing.
+
+**Pros**
+
+- Gives the agent a decision rule instead of a default chart.
+- The accessibility checklist is rare in chart guidance and easy to enforce.
+- Code is plain matplotlib, seaborn and plotly, so it runs anywhere those are installed.
+- Single file, so the hosted zip is complete.
+
+**Cons**
+
+- Python only; no Vega, ggplot2 or BI-tool guidance.
+- Static advice. It will not look at your data or your rendered chart.
+- Frontmatter `user-invocable: false` means it loads as background context in Claude Code and never as a command.
+
+**Benefits for a data analyst.** Consistent, readable charts across sessions, including titles that state the insight rather than the field name.
+
+**Pricing and free tier.** Free as of December 6, 2026.
+
+**Standout use case.** Turning a quarterly table into small multiples with direct labels and a colorblind-safe palette, then checking the accessibility list.
+
+**Skip it if** you build in Tableau, Power BI or Looker rather than Python.
+
+**Setup.**
+
+```bash
+curl -L https://agentskills.codes/api/skills/download/608 -o skill.zip && unzip skill.zip -d ~/.claude/skills/data-visualization
+```
+
+{% figure src="https://opengraph.githubassets.com/8846e1a2ca09d05f96cdec56a8402043fdad1a12a95eb09b4eab238b1d279729/anthropics/knowledge-work-plugins" alt="GitHub repository card for anthropics/knowledge-work-plugins" caption="GitHub social card for the repository that hosts SQL Queries, Data Visualization and Data Context Extractor. Source: GitHub / Anthropic" /%}
+
+### 6. Data Context Extractor
+
+{% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-data-analysis-skills-for-ai-agents-2026/logos/data-context-extractor.png" name="Data Context Extractor" size=40 /%}
+
+**What it is.** [Data Context Extractor](https://agentskills.codes/skills/data-context-extractor) is a meta-skill: instead of analyzing data, it interviews you and writes a company-specific data analysis skill. It sits in [anthropics/knowledge-work-plugins](https://github.com/anthropics/knowledge-work-plugins/tree/main/data/skills/data-context-extractor) next to SQL Queries and Data Visualization. The catalog lists 3 installs and 24 views as of December 6, 2026. The folder has six files (the skill, four reference templates and `scripts/package_data_skill.py`) and its only commit, on January 29, 2026, is the repository's initial commit.
+
+**Who it is for.** The analyst who keeps re-explaining the same things to an agent: which table is the source of truth, what "active user" means, which rows to exclude. It is aimed at teams with a warehouse and a few analysts willing to answer questions.
+
+**Key features.** Bootstrap mode runs four phases: connect to and explore the warehouse (BigQuery, Snowflake, PostgreSQL or Redshift, Databricks), ask a set of core questions, generate the skill with reference files, then package it as a zip. Iteration mode loads an existing generated skill, finds the gap ("add context about [domain]"), asks targeted questions and updates one reference file. Reference templates define how to document tables, metrics and entities, and the skill ends with a quality checklist. It expects warehouse query and schema tools through `~~data warehouse` placeholders, which means an MCP server or similar connector in your session.
+
+{% x id="2017299749309976915" /%}
+
+**Pros**
+
+- Attacks the real cause of wrong analysis, which is missing business context, not weak SQL.
+- Output is a normal skill folder you can version, review and share.
+- Iteration mode means the generated skill improves as people hit gaps.
+- Apache-2.0 repository, pushed December 5, 2026.
+
+**Cons**
+
+- It needs live warehouse access and analyst time. Without a query tool connected, the discovery phase has nothing to explore.
+- Three catalog installs, so little public track record.
+- The hosted zip is `SKILL.md` only; the templates and packaging script are upstream.
+- The folder has not changed since the initial commit in January 2026.
+- We read it but did not run it, so how good the generated skills are is untested here.
+
+**Benefits for a data analyst.** A one-off investment that makes every later session start with your definitions instead of the model's guesses.
+
+**Pricing and free tier.** Free as of December 6, 2026. The tweet above, from Anthropic's @claudeai on January 30, 2026, describes the broader plugin idea this repository belongs to: bundling skills, connectors, slash commands and sub-agents for a role.
+
+**Standout use case.** Running the bootstrap on your warehouse and ending up with a `company-data` skill that has your table docs and a metrics glossary.
+
+**Skip it if** you are a solo analyst on a single CSV, or you cannot connect the agent to the warehouse.
+
+**Setup.**
+
+```bash
+git clone --depth 1 --filter=blob:none --sparse https://github.com/anthropics/knowledge-work-plugins.git
+cd knowledge-work-plugins && git sparse-checkout set data/skills/data-context-extractor
+mkdir -p ~/.claude/skills && cp -r data/skills/data-context-extractor ~/.claude/skills/
+```
+
+### 7. Data Storytelling
+
+{% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-data-analysis-skills-for-ai-agents-2026/logos/data-storytelling.png" name="Data Storytelling" size=40 /%}
+
+**What it is.** [Data Storytelling](https://agentskills.codes/skills/data-storytelling) is a short writing skill for turning an analysis into something stakeholders act on. It lives in the `business-analytics` plugin of [wshobson/agents](https://github.com/wshobson/agents/tree/main/plugins/business-analytics/skills/data-storytelling) (43,279 stars, MIT). The catalog shows 47 installs and 149 views as of December 6, 2026, the second-highest install count here. The folder has two files, `SKILL.md` and `references/details.md`, and was last touched on May 22, 2026 by a commit that added multi-harness marketplace support.
+
+**Who it is for.** Analysts who finish the numbers and then lose a day writing the quarterly review, executive summary or investor update.
+
+**Key features.** The core is a three-part story structure (setup, conflict, resolution), a six-step narrative arc (hook, context, rising action, climax, resolution, call to action) and a "three pillars" table: data as evidence, narrative as meaning, visuals as clarity. The do and don't lists are practical: start with the "so what", use the rule of three, end with action, and do not dump data, bury the insight, use jargon or lead with methodology. Longer patterns and worked examples sit in `references/details.md`, which the `SKILL.md` tells the agent to read when needed.
+
+**Pros**
+
+- Fixes the most common failure of AI-written analysis: a correct but shapeless list of findings.
+- Short, so it is cheap to keep loaded.
+- Works with any data source, since it never touches the data.
+- MIT license in an actively maintained repository.
+
+**Cons**
+
+- Guidance only. It does not compute, chart or check a single number.
+- The detail is in a reference file that the hosted zip does not include.
+- Narrative frameworks can push an agent to over-dramatize a flat result. Review conclusions against the data.
+
+**Benefits for a data analyst.** Reports that lead with the decision, which is what the reader wanted in the first place.
+
+**Pricing and free tier.** Free as of December 6, 2026.
+
+{% youtube id="XzpgAzLWjmQ" title="How I Use Claude Code as a Data Analyst (10 Real Use Cases)" /%}
+
+*A third-party walkthrough of Claude Code in analyst workflows from the Ryan & Matt Data Science channel. We confirmed the title and channel through oEmbed on December 6, 2026 and did not check the upload date or review it against this post's claims.*
+
+**Standout use case.** Handing the agent a finished set of findings and asking for a one-page executive summary that opens with the recommendation.
+
+**Skip it if** you only need numbers and charts, or your team already has a reporting template the agent must follow exactly.
+
+**Setup.**
+
+```bash
+git clone --depth 1 --filter=blob:none --sparse https://github.com/wshobson/agents.git
+cd agents && git sparse-checkout set plugins/business-analytics/skills/data-storytelling
+mkdir -p ~/.claude/skills && cp -r plugins/business-analytics/skills/data-storytelling ~/.claude/skills/
+```
+
+### 8. Jupyter Notebook
+
+{% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-data-analysis-skills-for-ai-agents-2026/logos/jupyter-notebook.png" name="Jupyter Notebook" size=40 /%}
+
+**What it is.** [Jupyter Notebook](https://agentskills.codes/skills/jupyter-notebook) scaffolds clean, reproducible `.ipynb` files for two modes: experiments and exploratory analysis, and tutorials. The copy in the catalog comes from the [davila7/claude-code-templates](https://github.com/davila7/claude-code-templates/tree/main/cli-tool/components/skills/development/jupyter-notebook) collection (34,855 stars, MIT). The frontmatter lists `author: openai`, the instructions use `CODEX_HOME` paths and the folder has an `agents/openai.yaml`, but we did not trace where the skill originated. The catalog shows 30 installs and 158 views as of December 6, 2026. The folder has 12 files; its last commit, on October 24, 2026, was a bulk frontmatter fix across 299 skills rather than a content change.
+
+**Who it is for.** Analysts who want notebooks that run top to bottom and that a colleague can read, not a pile of cells in the order they were typed.
+
+**Key features.** A decision tree picks `experiment` for hypothesis-driven work and `tutorial` for step-by-step teaching, and treats editing an existing notebook as a refactor. A helper script, `new_notebook.py`, loads a template, sets the title cell and writes the file, so the agent does not hand-write raw notebook JSON. The workflow then says to keep each code cell to one step, add short markdown cells, avoid noisy output, run the notebook top to bottom when possible, and use a quality checklist. Reference files cover experiment patterns, tutorial patterns, notebook JSON structure and quality. The scaffold script uses only the Python standard library; `jupyterlab` and `ipykernel` are optional and the skill prefers `uv`.
+
+**Pros**
+
+- Removes a real failure mode: agents corrupting `.ipynb` JSON by editing it by hand.
+- Templates and a final-pass checklist give consistent structure.
+- Says plainly to call out when it could not execute the notebook.
+- MIT license; the folder carries its own `LICENSE.txt`.
+
+**Cons**
+
+- It is scaffolding and structure, not analysis. It does not choose methods or check results.
+- The hosted zip is `SKILL.md` only, so the templates, references and `new_notebook.py` are missing without a GitHub copy.
+- The `SKILL.md` hardcodes a Codex-style script path (`$CODEX_HOME/skills/jupyter-notebook/scripts/new_notebook.py`). In other clients, set that variable or edit the path.
+
+**Benefits for a data analyst.** Exploration you can hand over: the notebook has a stated objective, runs in order and records what was decided.
+
+**Pricing and free tier.** Free as of December 6, 2026.
+
+**Standout use case.** Turning a messy exploratory script into a notebook with an objective cell, one step per code cell and a closing "what we decided" section.
+
+**Skip it if** you work in a script-and-CSV flow, or your team uses a different notebook format (Quarto, Marimo, Databricks notebooks).
+
+**Setup.**
+
+```bash
+git clone --depth 1 --filter=blob:none --sparse https://github.com/davila7/claude-code-templates.git
+cd claude-code-templates && git sparse-checkout set cli-tool/components/skills/development/jupyter-notebook
+mkdir -p ~/.claude/skills && cp -r cli-tool/components/skills/development/jupyter-notebook ~/.claude/skills/
+export CODEX_HOME="$HOME/.claude"   # the skill's script path expects $CODEX_HOME/skills/jupyter-notebook/...
+```
+
+### 9. Excel Analysis
+
+{% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-data-analysis-skills-for-ai-agents-2026/logos/excel-analysis.png" name="Excel Analysis" size=40 /%}
+
+**What it is.** [Excel Analysis](https://agentskills.codes/skills/excel-analysis) is a compact pandas cookbook for spreadsheets: read, summarize, pivot, chart, clean, merge and write. It is a single file in [davila7/claude-code-templates](https://github.com/davila7/claude-code-templates/tree/main/cli-tool/components/skills/enterprise-communication/excel-analysis), with 22 catalog installs and 113 views as of December 6, 2026. The last commit on the folder, on October 24, 2026, replaced the display-title name with the directory name.
+
+**Who it is for.** Anyone who needs a quick read-and-summarize pass over a workbook and does not need formulas preserved.
+
+**Key features.** The `SKILL.md` is organized as recipes: reading one or many sheets with `pd.ExcelFile`, descriptive statistics, group-by summaries, `pd.pivot_table`, matplotlib bar and pie charts saved to PNG, de-duplication and missing-value handling, merges, advanced formatting and performance tips (`usecols`, `chunksize`, `dtype`). It names the packages it expects: pandas as the primary tool, `openpyxl` for creation and formatting, `xlrd` for old `.xls` files, `xlsxwriter` for advanced writing and matplotlib for charts.
+
+**Pros**
+
+- Small and fast to load.
+- Plain, correct pandas that any agent already half-knows, written down so it is consistent.
+- The hosted zip is complete, since the source is one file.
+- MIT license.
+
+**Cons**
+
+- It is pandas basics. It has no recalculation or formula verification, which is the main thing [XLSX](https://agentskills.codes/skills/xlsx) adds.
+- Writing a DataFrame back with `to_excel` produces values, not live formulas.
+- Its example chart set includes a pie chart, which the Data Visualization skill above advises against for most uses.
+
+**Benefits for a data analyst.** A fast way to get from "here is a workbook" to "here is what is in it" with consistent code.
+
+**Pricing and free tier.** Free as of December 6, 2026.
+
+**Standout use case.** Reading every sheet of a monthly report pack, stacking them into one DataFrame and producing a regional pivot.
+
+**Skip it if** the deliverable is a workbook with live formulas, in which case use XLSX.
+
+**Setup.**
+
+```bash
+curl -L https://agentskills.codes/api/skills/download/16 -o skill.zip && unzip skill.zip -d ~/.claude/skills/excel-analysis
+```
+
+### 10. CSV Data Summarizer
+
+{% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-data-analysis-skills-for-ai-agents-2026/logos/csv-data-summarizer.png" name="CSV Data Summarizer" size=40 /%}
+
+**What it is.** [CSV Data Summarizer](https://agentskills.codes/skills/csv-data-summarizer) is a one-prompt CSV profiler: point it at a file and it returns summary statistics and plots. The source is [coffeefuelbump/csv-data-summarizer-claude-skill](https://github.com/coffeefuelbump/csv-data-summarizer-claude-skill) (490 stars as of December 6, 2026). The catalog lists 15 installs and 107 views. It is last in this ranking for two reasons: the last commit is October 16, 2025 (the message is "leave a like & subscribe if this was helpful :)"), and the repository shows no license in GitHub metadata.
+
+**Who it is for.** Beginners who want an instant overview of an unfamiliar CSV, with the understanding that it is a starter, not a workflow.
+
+**Key features.** Frontmatter version 2.1.0, requiring Python 3.8 or newer with pandas, matplotlib and seaborn. The skill inspects the file, identifies column types, picks analyses by data type (time series only if a date column exists, correlation heatmap only if there are multiple numeric columns, category distributions only if categorical columns exist), and reports overview, key statistics, missing data, plots and insights. The repository has `analyze.py`, a `requirements.txt`, a sample CSV and a financial P&L example.
+
+**Pros**
+
+- Fast first look with no setup beyond three Python packages.
+- Only draws the charts the data supports.
+- Includes a sample file and example output, so you can see what to expect.
+
+**Cons**
+
+- Its long critical block tells the agent never to ask the user what they want, never to offer options and never to wait for direction. That is useful for a quick look and wrong for ambiguous requests where a clarifying question would prevent a wasted run.
+- No license file found in the repository (GitHub reports none), so reuse terms are unclear.
+- Stale: no commits since October 2025.
+- The hosted zip is `SKILL.md` only; `analyze.py`, which the skill relies on, is upstream.
+- Does not check for leakage, bias or data quality beyond missing values.
+
+**Benefits for a data analyst.** A cheap triage step before choosing a real tool. It is a decent answer to "what is in this file" and a poor one to "what should we do about it".
+
+**Pricing and free tier.** Free as of December 6, 2026.
+
+**Standout use case.** Dropping an unfamiliar export into a session and getting row counts, column types, missing-data percentages and a handful of plots in one turn.
+
+**Skip it if** you need controlled, step-by-step analysis. Use [Data Analysis](https://agentskills.codes/skills/data-analysis) or [Exploratory Data Analysis](https://agentskills.codes/skills/exploratory-data-analysis) instead.
+
+**Setup.**
+
+```bash
+git clone --depth 1 https://github.com/coffeefuelbump/csv-data-summarizer-claude-skill.git
+mkdir -p ~/.claude/skills && cp -r csv-data-summarizer-claude-skill ~/.claude/skills/csv-data-summarizer
+pip install -r ~/.claude/skills/csv-data-summarizer/requirements.txt
+```
+
+We did not run `pip install` or the skill. Read `analyze.py` before you run it on real data.
+
+## Pricing and license table
+
+Every skill here costs $0 to download. The real cost is the client and model that run it, which this post does not price because those plans change and are outside the catalog. License column is what we saw on December 6, 2026.
+
+| Skill | Skill price | License as seen | Needs beyond the skill | Stars of source repo |
+| :-- | :-- | :-- | :-- | --: |
+| XLSX | Free | Folder `LICENSE.txt` opens with Apache License 2.0; GitHub reports no repo license | LibreOffice, openpyxl, pandas | 205,080 |
+| SQL Queries | Free | Apache-2.0 | A query-running tool or MCP server | 37,675 |
+| Exploratory Data Analysis | Free | MIT | Python 3.11+ for bundled tools | 59,739 |
+| Data Analysis | Free | MIT | Polars, matplotlib or plotly | 750 |
+| Data Visualization | Free | Apache-2.0 | matplotlib, seaborn, plotly | 37,675 |
+| Data Context Extractor | Free | Apache-2.0 | Warehouse query tools, analyst time | 37,675 |
+| Excel Analysis | Free | MIT | pandas, openpyxl | 34,855 |
+| Jupyter Notebook | Free | MIT (folder has `LICENSE.txt`) | Python; `uv` and `jupyterlab` optional | 34,855 |
+| Data Storytelling | Free | MIT | Nothing | 43,279 |
+| CSV Data Summarizer | Free | None found | pandas, matplotlib, seaborn | 490 |
+
+Stars are for the whole repository, not the skill folder.
+
+## Feature matrix
+
+"Yes" means the `SKILL.md` text or upstream folder covers it. "Partial" means touched on but not the focus. "No" means we did not find it. We read every `SKILL.md` and listed each upstream folder; we ran none of these skills.
+
+| Skill | Handles .xlsx files | SQL guidance | Charts | Self-check or checkpoints | Bundled scripts upstream | Hosted zip is complete |
+| :-- | :-: | :-: | :-: | :-: | :-: | :-: |
+| XLSX | Yes | No | No | Yes (recalculation) | Yes | No |
+| SQL Queries | No | Yes | No | Partial (debugging section) | No | Yes |
+| Exploratory Data Analysis | No (reference-only) | No | No | Yes (audits, boundaries) | Yes | No |
+| Data Analysis | Partial | No | Yes | Yes (checkpoints) | Yes | No |
+| Data Visualization | No | No | Yes | Yes (accessibility checklist) | No | Yes |
+| Data Context Extractor | No | Partial | No | Yes (quality checklist) | Yes | No |
+| Excel Analysis | Yes | No | Partial | No | No | Yes |
+| Jupyter Notebook | No | No | No | Yes (quality checklist) | Yes | No |
+| Data Storytelling | No | No | Partial | No | No (one reference file) | No |
+| CSV Data Summarizer | No | No | Yes | No | Yes | No |
+
+Note that the skills with the strongest self-checks are the ones whose hosted zip is incomplete.
+
+## Head-to-head: the closest pairs
+
+### XLSX vs Excel Analysis: which to pick
+
+Pick **XLSX** when the file goes back to a person, especially with formulas, formatting or financial conventions. It forces a recalculation and an error report, and it knows the openpyxl traps that lose data silently (macros, slicers, `data_only` saves). Pick **Excel Analysis** when you only need to read and summarize and the output is a table or a chart. It is one short file with plain pandas, loads cheaply and has a complete hosted zip. The two do not conflict: Excel Analysis for the read, XLSX for the write.
+
+### Data Analysis vs Exploratory Data Analysis vs CSV Data Summarizer
+
+All three start from a CSV. **CSV Data Summarizer** answers "what is in this file" in one prompt and never asks a question. **Data Analysis** is a working loop in Polars with five stop points where the agent shows you what it found. **Exploratory Data Analysis** is the cautious one: aggregate-only output, an approved directory, no automatic cleaning, and audits for leakage and missingness. For ordinary business data, use Data Analysis. For a modeling dataset with train and test splits or sensitive columns, use Exploratory Data Analysis. Use CSV Data Summarizer only as a first glance, knowing it is the stalest of the three.
+
+### SQL Queries vs SQL Optimization Patterns
+
+**SQL Queries** is about writing correct analytical SQL for a given warehouse, with dialect sections and patterns like retention and funnels. [SQL Optimization Patterns](https://agentskills.codes/skills/sql-optimization-patterns) is about making a slow query faster: reading `EXPLAIN` output, choosing indexes and refactoring. It came from the same `wshobson/agents` repository that supplies Data Storytelling and has 64 catalog installs as of December 6, 2026. Install SQL Queries first. Add the optimization skill when a query that is correct is also too slow or too costly.
+
+## Skills and MCP servers that work with these tools
+
+The ten above are the shortlist. These other entries (all returned HTTP 200 on December 6, 2026) fill gaps or came close. The first five bullets are catalog skills; the last two are not in the catalog, but they are the closest things to a ready-made data tool with a verifiable source that we found.
+
+- [SQL Optimization Patterns](https://agentskills.codes/skills/sql-optimization-patterns): `EXPLAIN` analysis, indexing and query refactoring. MIT, 64 installs, folder last changed October 30, 2026 in a commit that fixed 22 broken code examples. A strong candidate that missed the ten only because SQL Queries covers the writing side.
+- [Polars](https://agentskills.codes/skills/polars): Polars expressions, lazy versus eager evaluation, joins, pivots and a pandas migration reference. MIT, 22 installs. The copy in `davila7/claude-code-templates` came in through a commit on December 20, 2025 that imported scientific skills from K-Dense. Use it alongside Data Analysis if you want deeper Polars reference.
+- [MarkItDown](https://agentskills.codes/skills/markitdown): converts PDFs, Office files and other documents into Markdown so an agent can analyze their text. 177 catalog installs as of December 6, 2026 (more than any of the ten), from K-Dense, MIT. Useful for pulling tables out of reports before analysis. It targets MarkItDown 0.1.8 and needs Python 3.10 or newer.
+- [Dashboard Creator](https://agentskills.codes/skills/dashboard-creator): generates static HTML dashboards with KPI cards and SVG charts. Apache-2.0, 31 installs, but the folder's last commit is from November 2025 and it produces static pages, not live dashboards.
+- [Plotly](https://agentskills.codes/skills/plotly) and [Seaborn](https://agentskills.codes/skills/seaborn): library-specific chart references from the same davila7 collection, for when Data Visualization's general rules are not enough detail. We read their catalog descriptions, not their full text.
+- DuckDB skills: the [duckdb-skills plugin](https://github.com/duckdb/duckdb-skills) (628 stars, MIT as of December 6, 2026) gives Claude Code skills that use the DuckDB CLI to read files, run queries, convert formats and explore object storage. The DuckDB team's [September 16, 2026 post](https://duckdb.org/2026/09/16/duckdb-skills) says the install is `/plugin install duckdb-skills@claude-plugins-official` and that you need the DuckDB CLI. It is not in the agentskills catalog, which is why it is not one of the ten. Its announcement tweet is below.
+- Polars has an official skills repository too: [polars-inc/skills](https://github.com/polars-inc/skills). We confirmed it exists and returns HTTP 200; we did not read its contents, so we do not rank it.
+
+{% x id="2035021386654056702" /%}
+
+{% figure src="https://duckdb.org/images/blog/thumbs/claude-skills.png" alt="Thumbnail image from the DuckDB blog post DuckDB Skills for Claude Code" caption="Thumbnail from the DuckDB team's post on duckdb-skills. Source: DuckDB" /%}
+
+For related reading, see our posts on the [best AI skills for slides, docs and spreadsheets](https://agentskills.codes/blog/best-ai-skills-for-slides-docs-and-spreadsheets-2026), the [best Claude Code skills for developers](https://agentskills.codes/blog/best-claude-code-skills-for-developers-2026), the [best Codex skills](https://agentskills.codes/blog/best-codex-skills-2026) and the [best testing and QA skills](https://agentskills.codes/blog/best-testing-and-qa-skills-for-ai-agents-2026).
+
+## Install commands
+
+The catalog hosts a zip for each skill. Replace `~/.claude/skills/` with the directory your client reads (see the next section).
+
+| Skill | Catalog id | Command |
+| :-- | --: | :-- |
+| XLSX | 35 | `curl -L https://agentskills.codes/api/skills/download/35 -o skill.zip && unzip skill.zip -d ~/.claude/skills/xlsx` |
+| SQL Queries | 531 | `curl -L https://agentskills.codes/api/skills/download/531 -o skill.zip && unzip skill.zip -d ~/.claude/skills/sql-queries` |
+| Exploratory Data Analysis | 165 | `curl -L https://agentskills.codes/api/skills/download/165 -o skill.zip && unzip skill.zip -d ~/.claude/skills/exploratory-data-analysis` |
+| Data Analysis | 1877 | `curl -L https://agentskills.codes/api/skills/download/1877 -o skill.zip && unzip skill.zip -d ~/.claude/skills/data-analysis` |
+| Data Visualization | 608 | `curl -L https://agentskills.codes/api/skills/download/608 -o skill.zip && unzip skill.zip -d ~/.claude/skills/data-visualization` |
+| Data Context Extractor | 966 | `curl -L https://agentskills.codes/api/skills/download/966 -o skill.zip && unzip skill.zip -d ~/.claude/skills/data-context-extractor` |
+| Excel Analysis | 16 | `curl -L https://agentskills.codes/api/skills/download/16 -o skill.zip && unzip skill.zip -d ~/.claude/skills/excel-analysis` |
+| Jupyter Notebook | 1525 | `curl -L https://agentskills.codes/api/skills/download/1525 -o skill.zip && unzip skill.zip -d ~/.claude/skills/jupyter-notebook` |
+| Data Storytelling | 505 | `curl -L https://agentskills.codes/api/skills/download/505 -o skill.zip && unzip skill.zip -d ~/.claude/skills/data-storytelling` |
+| CSV Data Summarizer | 383 | `curl -L https://agentskills.codes/api/skills/download/383 -o skill.zip && unzip skill.zip -d ~/.claude/skills/csv-data-summarizer` |
+
+We downloaded each of these zips on December 6, 2026 and listed the contents: all ten return HTTP 200 and hold a single file, `SKILL.md`. That is the whole skill for SQL Queries, Data Visualization and Excel Analysis, whose upstream folders are one file. It is not the whole skill for the other seven:
+
+- **XLSX:** `scripts/recalc.py` and the Office helper scripts are upstream (53 files).
+- **Exploratory Data Analysis:** the analysis scripts, references and report template are upstream.
+- **Data Analysis:** six reference files and two scripts are upstream.
+- **Data Context Extractor:** four reference templates and a packaging script are upstream.
+- **Jupyter Notebook:** two notebook templates, four references and `new_notebook.py` are upstream.
+- **Data Storytelling:** one reference file, `references/details.md`, is upstream.
+- **CSV Data Summarizer:** `analyze.py` is upstream.
+
+For those, copy the folder from GitHub, as in the setup snippet under each skill. We verified the sparse-checkout approach for XLSX only: it produced 53 files including `scripts/recalc.py`.
+
+```bash
+git clone --depth 1 --filter=blob:none --sparse https://github.com/anthropics/skills.git
+cd skills && git sparse-checkout set skills/xlsx
+cp -r skills/xlsx ~/.claude/skills/xlsx
+```
+
+Treat any downloaded skill as untrusted code until you have read it. These skills tell an agent to run Python, shell and LibreOffice commands on your files.
+
+## Works-with matrix
+
+Every skill here is a plain `SKILL.md` folder, so it loads in any client that reads that format. We took each client's skills directories from its own documentation on December 6, 2026 and did not install each skill in each client. "Yes" means the client documents loading a `SKILL.md` from a skills directory, not that we ran the skill there.
+
+| Client | Where it reads skills (from its docs) | Single-file skills (SQL Queries, Data Visualization, Excel Analysis) | Skills with scripts (XLSX, Data Analysis, Exploratory Data Analysis, Jupyter Notebook, CSV Data Summarizer) | Prose-only plus references (Data Storytelling, Data Context Extractor) |
+| :-- | :-- | :-: | :-: | :-: |
+| Claude Code | `~/.claude/skills/`, `.claude/skills/` | Yes | Yes, with the upstream folder | Yes |
+| Codex | `.agents/skills` in the repo and user directories | Yes | Yes, with the upstream folder | Yes |
+| Cursor | `.cursor/skills/`, `.agents/skills/`, also `.claude/skills/` and `.codex/skills/` | Yes | Yes, with the upstream folder | Yes |
+| Gemini CLI | `~/.gemini/skills/`, `.gemini/skills/`, `.agents/skills/` | Yes | Yes, with the upstream folder | Yes |
+| OpenCode | `.opencode/skills/`, `~/.config/opencode/skills`, plus `.claude/skills` and `.agents/skills` | Yes | Yes, with the upstream folder | Yes |
+| Hermes | `~/.hermes/skills/`, plus extra paths such as `~/.agents/skills` through `skills.external_dirs` | Yes | Yes, with the upstream folder | Yes |
+
+Three practical notes. First, the scripts need Python (and LibreOffice for XLSX) on your machine whatever the client. Second, Data Context Extractor expects warehouse query and schema tools in the session, so connect a database MCP server first. Third, SQL Queries and Data Visualization set `user-invocable: false`; Claude Code's documentation says that means only Claude can invoke them, and we did not check how the other clients treat that field.
+
+## Best for X: decision table
+
+| If you need | Install | Why |
+| :-- | :-- | :-- |
+| A workbook with live formulas that must not be wrong | XLSX | Mandatory recalculation and error JSON |
+| Warehouse SQL that matches your dialect | SQL Queries | Snowflake, BigQuery, Redshift, Databricks and PostgreSQL sections |
+| A careful profile of a modeling dataset | Exploratory Data Analysis | Leakage and missingness audits, aggregate-only output |
+| A general load, transform, chart loop on big files | Data Analysis | Polars lazy evaluation and user checkpoints |
+| Charts that people can read | Data Visualization | Chart selection table and accessibility checklist |
+| An agent that knows your company's tables and metrics | Data Context Extractor | Generates a company-specific skill |
+| A quick spreadsheet read in pandas | Excel Analysis | Short and complete in the hosted zip |
+| Reproducible exploration notebooks | Jupyter Notebook | Templates and a script that avoids raw JSON edits |
+| A report stakeholders act on | Data Storytelling | Setup, conflict, resolution and a call to action |
+| An instant first look at an unknown CSV | CSV Data Summarizer | One prompt, no questions |
+| Slow queries | SQL Optimization Patterns | `EXPLAIN` analysis and indexing |
+
+## Common mistakes with data analysis skills
+
+1. **Installing only the zip.** Seven of the ten need files that the hosted archive does not contain. If the skill mentions `scripts/` or `references/`, copy the upstream folder.
+2. **Trusting a green recalculation.** XLSX says itself that recalculation proves formulas evaluate, not that they are right. Check two or three cells by hand.
+3. **Letting a "never ask questions" skill loose on ambiguous data.** CSV Data Summarizer is built to act without clarification. On a file whose columns you do not understand, that is a risk.
+4. **Loading everything.** Ten skills in one session compete for context. SQL Queries and Data Visualization are long (463 and 340 lines in the catalog copy). Install the two or three you need for the job.
+5. **Skipping the data dictionary.** No skill here knows what your columns mean. Either write a short data dictionary in the prompt or use Data Context Extractor to generate one.
+6. **Giving an agent raw rows it should not see.** If the data has identifiers, prefer an aggregate-only workflow such as Exploratory Data Analysis.
+7. **Treating star counts as skill quality.** The 205,080 stars belong to the whole `anthropics/skills` repository.
+
+## Setup checklist
+
+- [ ] Pick the one skill that matches the deliverable (workbook, SQL, profile, chart, report).
+- [ ] Copy the whole upstream folder if the `SKILL.md` references scripts.
+- [ ] Put it in the directory your client reads (see the works-with matrix) and restart the session if your client requires it.
+- [ ] Install the Python packages it names in a virtual environment, and for XLSX confirm `soffice` (LibreOffice) is on your path.
+- [ ] For SQL work, connect a query tool so the agent can run what it writes, against a read-only role.
+- [ ] Read any script before the agent runs it on real data.
+
+## How we evaluated
+
+**Sources.** The agentskills.codes catalog API and skill pages, each skill's `SKILL.md` (downloaded from the catalog as markdown and as a zip), the upstream GitHub folder via the GitHub API (file lists, license field, stars, last commit touching the folder), each client's skills documentation, and a small number of vendor posts. Everything is dated December 6, 2026 unless it names another date.
+
+**What we did.** We searched the catalog for 12 terms and merged 235 candidates, read about 24 `SKILL.md` files, looked at 14 upstream folders, downloaded 11 hosted zips and listed their contents, ran one sparse git checkout (XLSX, to confirm that the upstream folder contains `scripts/recalc.py`), and checked every embedded video, X post and image URL.
+
+**What we did not do.** We did not run any of these skills against a dataset, did not run `recalc.py`, `analyze.py` or any bundled script, did not time or benchmark anything and did not install any skill in each of the six clients. The pros, cons and rankings are our reading of the `SKILL.md` text, the file lists and the commit history. No neutral benchmark of data analysis skills exists, so there are no scores in this post. Install and view counts are the catalog's own and are small across the category, so we gave them less weight than usefulness and freshness.
+
+**Ranking.** Usefulness to a working data analyst first, then source freshness (last commit on the skill folder), then catalog installs, then portability (what the skill needs beyond `SKILL.md`). No sponsor or affiliate relationship influenced the order.
+
+## FAQ
+
+### What is the best AI agent for a data analyst?
+
+For skills you add to an agent you already use, our ranking starts with XLSX for spreadsheet work, SQL Queries for warehouse SQL, Exploratory Data Analysis for careful CSV profiling and Data Analysis for a general Polars workflow. If you are comparing hosted AI analyst products rather than skills, see our sister site's [AI data analysis agents comparison](https://agentpedia.codes/blog/best-ai-data-analysis-agents-2026). The two posts cover different product sets.
+
+### How do I use AI for data analytics without trusting wrong numbers?
+
+Use skills that force a check, not just a style. XLSX recalculates and reports formula errors. Data Analysis stops at five checkpoints to show you what it found. Exploratory Data Analysis audits missingness and leakage. Then spot-check a few results by hand, and ask the agent to list assumptions. None of the skills here removes the need for that review.
+
+### Are data analysis skills free?
+
+All ten skills in this roundup are free to download as of December 6, 2026. You still pay for the agent client and model that run them. The only license caveats are XLSX, whose repository reports no license although its folder ships a `LICENSE.txt` that opens with Apache License 2.0 text, and CSV Data Summarizer, whose repository has no license file we could find.
+
+### Do these skills work in Cursor, Codex, Gemini CLI, OpenCode and Hermes, not just Claude Code?
+
+Each of those clients documents loading `SKILL.md` folders from a skills directory, so the files are portable. The works-with matrix lists the directories. We did not install and run each skill in each client, so treat the portability as documented rather than tested. The most likely snags are scripts that assume a path (Jupyter Notebook's `$CODEX_HOME`) and frontmatter differences.
+
+### Why does the hosted zip not work for some skills?
+
+The catalog zip for all ten contains only `SKILL.md`. Skills that depend on helper scripts, references or templates (seven of the ten) need the upstream folder from GitHub. SQL Queries, Data Visualization and Excel Analysis are single-file skills, so their zips are complete.
+
+### Which skill is best for Excel files?
+
+XLSX if the output is a workbook that has to keep working formulas. Excel Analysis if you only need to read and summarize and are happy with plain pandas. Many analysts will want both, since they do different jobs.
+
+### Which skill is best for SQL?
+
+SQL Queries for writing dialect-correct analytical SQL, with sections for PostgreSQL, Snowflake, BigQuery, Redshift and Databricks SQL. Add SQL Optimization Patterns for slow queries. Neither runs queries, so connect a database tool or MCP server if you want the agent to execute and iterate.
+
+### Can a skill replace Tableau, Power BI or a BI tool?
+
+No. Data Visualization gives chart rules and Python code, and Dashboard Creator generates static HTML. They help an agent produce readable charts and one-off pages. They are not governed dashboards with permissions, refresh schedules and shared semantic models.
+
+### Is it safe to give an agent my data?
+
+That depends on your agent client and your data. The skills run locally, but the agent still sends content to its model provider. Exploratory Data Analysis is designed to produce aggregate reports and to refuse paths outside an approved root, which reduces what the agent sees. For sensitive data, use a read-only database role, redact identifiers first and check your provider's data handling terms. We did not audit any skill's security.
+
+### Is pandas or Polars better for these skills?
+
+The skills split. Excel Analysis and CSV Data Summarizer use pandas. Data Analysis uses Polars, with lazy evaluation for larger files. Use whichever matches your team's existing code, since an agent's output has to drop into the codebase you already maintain.
+
+### What is the difference between Data Analysis and Exploratory Data Analysis?
+
+Data Analysis is a general loop (load, explore, transform, aggregate, chart, export) in Polars with user checkpoints. Exploratory Data Analysis is a narrower, safety-oriented profiler for CSV, TSV and JSON that runs bounded local scripts and audits missingness and leakage. They are close in name, but different jobs.
+
+### How current are these skills?
+
+As of December 6, 2026 the most recent folder commits are XLSX (November 16, 2026), Exploratory Data Analysis (October 1, 2026), Jupyter Notebook and Excel Analysis (October 24, 2026), and Data Analysis (August 3, 2026). The oldest are CSV Data Summarizer (October 16, 2025) and Data Context Extractor (January 29, 2026). Folder commit dates are from the GitHub API and say nothing about whether a skill still works.
+
+## Sources
+
+All sources were fetched or queried on December 6, 2026 unless noted.
+
+- agentskills.codes catalog API: https://agentskills.codes/api/v1/skills (queries for 12 terms; installs, views, ids)
+- Catalog pages: [XLSX](https://agentskills.codes/skills/xlsx), [SQL Queries](https://agentskills.codes/skills/sql-queries), [Exploratory Data Analysis](https://agentskills.codes/skills/exploratory-data-analysis), [Data Analysis](https://agentskills.codes/skills/data-analysis), [Data Visualization](https://agentskills.codes/skills/data-visualization), [Data Context Extractor](https://agentskills.codes/skills/data-context-extractor), [Excel Analysis](https://agentskills.codes/skills/excel-analysis), [Jupyter Notebook](https://agentskills.codes/skills/jupyter-notebook), [Data Storytelling](https://agentskills.codes/skills/data-storytelling), [CSV Data Summarizer](https://agentskills.codes/skills/csv-data-summarizer)
+- Upstream source folders: [anthropics/skills xlsx](https://github.com/anthropics/skills/tree/main/skills/xlsx), [knowledge-work-plugins sql-queries](https://github.com/anthropics/knowledge-work-plugins/tree/main/data/skills/sql-queries), [data-visualization](https://github.com/anthropics/knowledge-work-plugins/tree/main/data/skills/data-visualization), [data-context-extractor](https://github.com/anthropics/knowledge-work-plugins/tree/main/data/skills/data-context-extractor), [K-Dense exploratory-data-analysis](https://github.com/K-Dense-AI/scientific-agent-skills/tree/main/skills/exploratory-data-analysis), [Stirrup data_analysis](https://github.com/ArtificialAnalysis/Stirrup/tree/main/skills/data_analysis), [wshobson data-storytelling](https://github.com/wshobson/agents/tree/main/plugins/business-analytics/skills/data-storytelling), [davila7 jupyter-notebook](https://github.com/davila7/claude-code-templates/tree/main/cli-tool/components/skills/development/jupyter-notebook), [davila7 excel-analysis](https://github.com/davila7/claude-code-templates/tree/main/cli-tool/components/skills/enterprise-communication/excel-analysis), [csv-data-summarizer repository](https://github.com/coffeefuelbump/csv-data-summarizer-claude-skill)
+- GitHub REST API for stars, license and last commit per folder (via `gh api`)
+- Anthropic, [Advancing Claude for Financial Services](https://www.anthropic.com/news/advancing-claude-for-financial-services) (published October 27, 2025)
+- DuckDB, [DuckDB Skills for Claude Code](https://duckdb.org/2026/09/16/duckdb-skills) (September 16, 2026) and the [duckdb-skills repository](https://github.com/duckdb/duckdb-skills)
+- Polars skills repository: [polars-inc/skills](https://github.com/polars-inc/skills)
+- Client docs: [Claude Code](https://code.claude.com/docs/en/skills), [Codex](https://developers.openai.com/codex/skills), [Cursor](https://cursor.com/docs/skills), [Gemini CLI](https://geminicli.com/docs/cli/skills/), [OpenCode](https://opencode.ai/docs/skills/), [Hermes](https://hermes-agent.nousresearch.com/docs/user-guide/features/skills)
+- X posts by @claudeai (October 16, 2025; January 23, 2026; January 30, 2026) and @duckdb (March 20, 2026), checked through the syndication endpoint
+- YouTube: DataCamp "Create Claude Skills for Data Tasks"; Ryan & Matt Data Science "How I Use Claude Code as a Data Analyst (10 Real Use Cases)", checked through oEmbed
+- Sister site: [Best AI data analysis agents in 2026](https://agentpedia.codes/blog/best-ai-data-analysis-agents-2026)
+- Related posts: [slides, docs and spreadsheets](https://agentskills.codes/blog/best-ai-skills-for-slides-docs-and-spreadsheets-2026), [Claude Code skills for developers](https://agentskills.codes/blog/best-claude-code-skills-for-developers-2026), [Codex skills](https://agentskills.codes/blog/best-codex-skills-2026), [testing and QA skills](https://agentskills.codes/blog/best-testing-and-qa-skills-for-ai-agents-2026)
