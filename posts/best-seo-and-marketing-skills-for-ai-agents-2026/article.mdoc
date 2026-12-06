@@ -1,0 +1,685 @@
+"Best AI agent for SEO" is a slightly off question, because the agent is whichever one you already run (Claude Code, Codex, Cursor, Gemini CLI, OpenCode, Hermes) and what changes the result is the procedure you hand it. A skill is that procedure: a folder with a SKILL.md that tells the agent what to ask, what to check and what to hand back. The agentskills.codes catalog holds 11,524 skills as of December 6, 2026, and a search returns 85 for "seo", 72 for "marketing", 337 for "content", 207 for "ads", 95 for "keyword", 24 for "social media" and 7 for "copywriting". Installs are tiny almost everywhere (the most-installed skill in this post has 143, most have fewer than 35), so install counts cannot choose for you and the upstream source has to.
+
+We read the catalog page and the upstream GitHub source for 17 candidates, kept ten, and ranked them on four things: how concrete the procedure is, how recently its source changed, how much of it survives the catalog's hosted zip, and how much of its advice still matches Google's current documentation. **SEO Audit** wins for diagnosing a site. **Content Strategy**, paired with **Product Marketing Context**, wins for marketing planning. **Ad Creative** is the only skill here that ships a script, and we ran it. The two to handle with care are Schema Markup and SEO Optimizer, which carry advice that Google's documentation has moved past. Every skill is $0 to install; the real costs are model tokens, ad spend, and whatever paid SEO tools you wire in yourself.
+
+{% youtube id="yjj1RedLMmc" title="What Happens When You Give Claude 40 Marketing Skills | Corey Haines" /%}
+
+*A walkthrough of Corey Haines' marketing skills, the project behind the Content Strategy and Product Marketing Context entries below. The video is by Gerrid Smith, a third party, not by Corey Haines. We confirmed the id and title through YouTube oEmbed on December 6, 2026 and did not watch it end to end. The title says 40 skills; the repository lists 53 skill folders today.*
+
+## Short answer: which skill to install first
+
+- **Best overall for SEO work:** [SEO Audit](https://agentskills.codes/skills/seo-audit). A priority-ordered audit (crawlability and indexation, technical, on-page, content quality, authority) that ends in an issue, impact, evidence, fix, priority report. The catalog copy is older than the upstream version, so read the SEO Audit section before choosing where to install it from.
+- **Best overall for marketing:** [Content Strategy](https://agentskills.codes/skills/content-strategy). Searchable versus shareable content, topic clusters, a weighted scoring template, a 60/30/10 calendar split. The catalog body is 98.9 percent similar to the current upstream file by character comparison.
+- **Best foundation for everything else:** [Product Marketing Context](https://agentskills.codes/skills/product-marketing-context). It interviews you (or drafts from your repo) once and saves positioning, audience, objections and customer language to a file the other marketing skills read.
+- **Most installed, and the oldest:** [Google Official SEO Guide](https://agentskills.codes/skills/google-official-seo-guide), 143 installs. It was generated from Google's documentation, and its last upstream commit is October 20, 2025.
+- **Best for pages at scale:** [Programmatic SEO](https://agentskills.codes/skills/programmatic-seo). Twelve playbooks and an explicit quality gate against thin pages.
+- **Best for paid ads:** [Ad Creative](https://agentskills.codes/skills/ad-creative). Character limits per platform, funnel-stage frameworks, and a validator script that we ran.
+- **Best for drafting across channels:** [Content Creation](https://agentskills.codes/skills/content-creation), Anthropic's marketing-plugin skill.
+- **Best for social posts:** [Social Content](https://agentskills.codes/skills/social-content). Platform guides, hook formulas and a repurposing workflow, with no posting integration.
+- **Use with a correction:** [Schema Markup](https://agentskills.codes/skills/schema-markup) still ships FAQPage and HowTo templates, and [SEO Optimizer](https://agentskills.codes/skills/seo-optimizer) still lists First Input Delay as a Core Web Vital.
+- **Best open source:** all ten are in public GitHub repositories. MIT: the marketingskills repo (Content Strategy, Product Marketing Context), claude-code-templates (SEO Audit, SEO Optimizer, Programmatic SEO, Schema Markup, Social Content), claude-skills (Ad Creative) and awesomeAgentskills (Google Official SEO Guide). Apache-2.0: Anthropic's knowledge-work-plugins (Content Creation). Licenses are the repository license from the GitHub API on December 6, 2026.
+- **Best free option:** all ten cost $0 to install.
+- **Biggest trap:** the catalog zip for every skill here contains only `SKILL.md`. Four of the ten point to reference files or a script that live next to it upstream and are missing from the zip.
+
+## A skill is a procedure, not an SEO tool
+
+None of these skills crawls a site, pulls rankings or reads Search Console. Each is Markdown that changes how your agent behaves. When you invoke SEO Audit, your agent reads a checklist and then does the work with whatever it has: `curl`, a browser tool, your repository, files you paste in. The quality of the audit is the quality of the model, the access you give it and the checklist. We searched the catalog for "ahrefs", "semrush" and "dataforseo" and got zero results each, and "search console" returned one result, the Google guide below. The ranking-data layer for SEO is not in the catalog, so if you need volumes, difficulty or backlink counts, plan to supply them yourself.
+
+That framing matters for the three phrases people search for. "Best AI agent for SEO" and "best AI agent for marketing" are mostly questions about which procedures to load. "Best AI agent for social media marketing" is the one where a skill helps least: Social Content will write and plan posts, but nothing in it publishes them. If you want the paid SaaS side of this market (Surfer, Jasper, Frase, Writesonic, Semrush and others), our sister site covers it in [Best AI SEO and Content Writing Tools 2026](https://agentpedia.codes/blog/best-ai-seo-content-writing-tools-2026); this post is skills only.
+
+A skill is also code your agent will obey, so it belongs in your threat model. We covered how to review one before installing in [Best Security and Audit Skills for AI Agents](https://agentskills.codes/blog/best-security-skills-for-ai-agents-2026). For these ten, the practical risk is smaller than for a security skill, because they are instructions about copy and markup, but the one script (Ad Creative's validator) is worth reading before you run it, and we did.
+
+{% x id="2013272998191812906" /%}
+
+*Corey Haines (@coreyhainesco), the author of the marketingskills repository, announcing the collection on January 19, 2026. The post is his own description; we did not verify its "most valuable thing I've ever released" framing, which is an opinion.*
+
+## Master comparison table
+
+Catalog installs and views come from the agentskills.codes API on December 6, 2026. Stars, licenses and commit dates come from the GitHub API the same day. "Last upstream commit" is the last commit that touched the skill's own folder, which is not the same as the repository's latest push, and for several folders it is a bulk metadata commit that tells you nothing about when the advice last changed.
+
+| Skill | Upstream source | Catalog installs | License (repo) | Last upstream commit | Free tier | Key limit | Standout |
+| :-- | :-- | --: | :-- | :-- | :-- | :-- | :-- |
+| {% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-seo-and-marketing-skills-for-ai-agents-2026/logos/seo-audit.png" name="SEO Audit" size=24 /%} SEO Audit | davila7/claude-code-templates | 29 | MIT | Jan 25, 2026 (bulk migration) | Yes, $0 | Catalog copy is 384 lines; upstream marketingskills version is 498 lines with 7 reference files | Issue, impact, evidence, fix, priority report format |
+| {% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-seo-and-marketing-skills-for-ai-agents-2026/logos/content-strategy.png" name="Content Strategy" size=24 /%} Content Strategy | coreyhaines31/marketingskills | 8 | MIT | Nov 9, 2026 | Yes, $0 | 2 reference files not in zip; some unsourced statistics | Weighted idea scoring and 60/30/10 calendar |
+| {% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-seo-and-marketing-skills-for-ai-agents-2026/logos/product-marketing-context.png" name="Product Marketing Context" size=24 /%} Product Marketing Context | coreyhaines31/marketingskills | 15 | MIT | Nov 9, 2026 | Yes, $0 | Catalog description names a different file path than the body | Versioned context file with a Learnings table |
+| {% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-seo-and-marketing-skills-for-ai-agents-2026/logos/google-official-seo-guide.png" name="Google Official SEO Guide" size=24 /%} Google Official SEO Guide | littleben/awesomeAgentskills | 143 | MIT (Google docs content is CC BY 4.0) | Oct 20, 2025 | Yes, $0 | 9 reference files (about 457 KB) not in zip; 13 months old | Largest install count in the set |
+| {% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-seo-and-marketing-skills-for-ai-agents-2026/logos/programmatic-seo.png" name="Programmatic SEO" size=24 /%} Programmatic SEO | davila7/claude-code-templates | 3 | MIT | Nov 18, 2026 (metadata commit) | Yes, $0 | Needs your own data source | 12 playbooks plus a thin-page quality gate |
+| {% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-seo-and-marketing-skills-for-ai-agents-2026/logos/ad-creative.png" name="Ad Creative" size=24 /%} Ad Creative | alirezarezvani/claude-skills | 33 | MIT | Oct 30, 2026 | Yes, $0 | Script and 2 reference files not in zip; catalog source link 404s | Validator script with a 0 to 100 copy score |
+| {% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-seo-and-marketing-skills-for-ai-agents-2026/logos/content-creation.png" name="Content Creation" size=24 /%} Content Creation | anthropics/knowledge-work-plugins | 22 | Apache-2.0 | Mar 13, 2026 | Yes, $0 | Generic; no brand-voice input | Templates for six content types in one file |
+| {% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-seo-and-marketing-skills-for-ai-agents-2026/logos/social-content.png" name="Social Content" size=24 /%} Social Content | davila7/claude-code-templates | 20 | MIT | Nov 18, 2026 (metadata commit) | Yes, $0 | No posting or scheduling integration | Repurposing system and platform-by-platform guides |
+| {% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-seo-and-marketing-skills-for-ai-agents-2026/logos/schema-markup.png" name="Schema Markup" size=24 /%} Schema Markup | davila7/claude-code-templates | 10 | MIT | Jan 25, 2026 (bulk migration) | Yes, $0 | FAQPage and HowTo templates not flagged as deprecated by Google | Copyable JSON-LD for 11 schema types |
+| {% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-seo-and-marketing-skills-for-ai-agents-2026/logos/seo-optimizer.png" name="SEO Optimizer" size=24 /%} SEO Optimizer | davila7/claude-code-templates | 33 | MIT | Oct 24, 2026 (rename commit) | Yes, $0 | Lists FID and a 1 to 2 percent keyword density | Broad single-file checklist with code samples |
+
+{% figure src="https://opengraph.githubassets.com/2/coreyhaines31/marketingskills" alt="GitHub social card for the coreyhaines31/marketingskills repository" caption="The coreyhaines31/marketingskills repository, source of Content Strategy and Product Marketing Context. It had 64,744 stars and 9,591 forks on December 6, 2026, and its latest release was v2.14.31 (December 5, 2026). Source: GitHub" /%}
+
+
+## 1. SEO Audit
+
+{% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-seo-and-marketing-skills-for-ai-agents-2026/logos/seo-audit.png" name="SEO Audit" size=40 /%}
+
+**What it is.** A diagnostic procedure for "why am I not ranking". The catalog entry is [SEO Audit](https://agentskills.codes/skills/seo-audit) (id 666, 29 installs, 68 views as of December 6, 2026), sourced from the davila7/claude-code-templates repository. The zip holds a single 384-line, 1,283-word SKILL.md.
+
+**Who it is for.** Site owners and developers who want an agent to walk a site in a sensible order and hand back a fix list rather than a pile of observations.
+
+**Key features.**
+- An **Initial Assessment** that asks for site type, business goal, priority keywords, known issues, recent migrations and whether you have Search Console access, before it audits anything.
+- A fixed priority order: crawlability and indexation, technical foundations, on-page optimization, content quality, authority and links.
+- Technical checks for crawlability, indexation, speed, mobile, HTTPS and URL structure. The Core Web Vitals block lists LCP under 2.5s, **INP under 200ms** and CLS under 0.1, which is the current metric set (web.dev says INP has officially replaced First Input Delay).
+- On-page checks for titles, meta descriptions, headings, images, internal links and keyword targeting, plus E-E-A-T signals and content depth.
+- "Common issues by site type" lists for SaaS, e-commerce, blogs and local businesses.
+- An output format that forces each finding into Issue, Impact, Evidence, Fix and Priority, then a prioritized action plan (critical fixes, high-impact improvements, quick wins, long-term).
+
+**Pros.**
+- The evidence field is the useful part. An agent that must say how it found each issue is harder to let hallucinate one.
+- The ordering stops the agent from polishing meta descriptions on a site that blocks crawling.
+- It is short enough (about 1,300 words) to load cheaply on every audit.
+
+**Cons.**
+- The catalog copy does not mention hreflang, JSON-LD, AI Overviews or llms.txt. We counted zero lines matching any of those terms, against 21 matching lines in the longer version in the marketingskills repository.
+- That longer upstream version is 498 lines and ships 7 reference files (international SEO, local SEO, title tags, rankings push, AI-writing detection and more). None of it is in the catalog zip.
+- It names Screaming Frog, Ahrefs, Semrush, Sitebulb and ContentKing as paid tools "if available", but cannot call any of them. Without crawl data you supply, the audit is only as good as what the agent can fetch.
+
+**Benefits for you.** One command turns a vague worry into a ranked punch list with evidence attached, which is also the format a developer or client can act on.
+
+**Pricing (as of December 6, 2026).** $0 to install. The davila7 repository is MIT-licensed per the GitHub API. Cost is model tokens.
+
+**Free tier / limits.** No account. The limit is access: give the agent Search Console exports or a crawl file if you want findings beyond what it can see from fetching pages.
+
+**Standout use case.** A pre-relaunch audit of a SaaS marketing site where you need a prioritized list before a redesign.
+
+**Skip it if** you need international or local SEO depth; install the longer upstream version from [coreyhaines31/marketingskills](https://github.com/coreyhaines31/marketingskills) instead, and use [Schema Markup](https://agentskills.codes/skills/schema-markup) for structured data.
+
+```bash
+curl -L https://agentskills.codes/api/skills/download/666 -o skill.zip && unzip skill.zip -d ~/.claude/skills/seo-audit
+```
+
+## 2. Content Strategy
+
+{% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-seo-and-marketing-skills-for-ai-agents-2026/logos/content-strategy.png" name="Content Strategy" size=40 /%}
+
+**What it is.** A planning skill for deciding what to publish. The catalog entry is [Content Strategy](https://agentskills.codes/skills/content-strategy) (id 1668, 8 installs, 33 views), sourced from Corey Haines' marketingskills repository. The zip's SKILL.md is 442 lines and 2,827 words, and it is 98.9 percent similar to the upstream file by character comparison.
+
+**Who it is for.** Founders and small marketing teams who keep writing posts nobody asked for.
+
+**Key features.**
+- Starts by gathering business context, customer research, current state and competitors.
+- Splits content into **searchable** (captures demand) and **shareable** (creates demand), and prioritizes searchable first.
+- An "information-gain gate": before committing to a searchable piece, read the current top results and write one sentence on what yours adds that none of them have. If you cannot, do not write it.
+- Pillars and topic clusters, keyword research by buyer stage (awareness, consideration, decision, implementation), and six ideation sources including call transcripts, surveys, forums and sales input.
+- A scoring template weighting Customer Impact 40 percent, Content-Market Fit 30 percent, Search Potential 20 percent and Resources 10 percent, then a **60/30/10 calendar** (searchable, shareable, experimental) that the skill calls "a starting ratio, not a rule".
+- Output format: content pillars, priority topics, topic cluster map.
+
+**Pros.**
+- The information-gain gate is the one idea here that directly fights the failure mode in Google's guidance on AI-generated pages (many pages, no added value).
+- The scoring table gives an agent something concrete to rank, instead of "ideas I like".
+- It points at Product Marketing Context for positioning, so the plan starts from your customers, not generic advice.
+
+**Cons.**
+- Some statistics are stated without a source, for example that Facebook organic reach fell from about 20 percent to under 2 percent, and that teams spend about 90 percent of effort on channels they do not control. We could not trace either.
+- Two reference files (content distribution, 5,576 bytes; headless CMS, 8,583 bytes) live upstream and are not in the zip.
+- Weights and the 60/30/10 split are opinions, not research. Treat them as defaults to change.
+
+**Benefits for you.** You get a prioritized backlog with a stated reason for each item, which is what you want before paying a writer or spending tokens on drafts.
+
+**Pricing (as of December 6, 2026).** $0; MIT repository. The upstream folder's last commit was November 9, 2026 ("fix: cover each skill's common judgement calls in its description").
+
+**Free tier / limits.** No account. Upstream also offers `npx skills add coreyhaines31/marketingskills` per its README (we did not run it).
+
+**Standout use case.** A new blog with no backlog: run it after Product Marketing Context to get 15 scored topics and a cluster map.
+
+**Skip it if** you only need one article written; use [Content Creation](https://agentskills.codes/skills/content-creation) instead.
+
+```bash
+curl -L https://agentskills.codes/api/skills/download/1668 -o skill.zip && unzip skill.zip -d ~/.claude/skills/content-strategy
+```
+
+## 3. Product Marketing Context
+
+{% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-seo-and-marketing-skills-for-ai-agents-2026/logos/product-marketing-context.png" name="Product Marketing Context" size=40 /%}
+
+**What it is.** A one-time interview that writes down your positioning so every other marketing skill stops asking. The catalog entry is [Product Marketing Context](https://agentskills.codes/skills/product-marketing-context) (id 841, 15 installs, 74 views). The zip's SKILL.md is 318 lines and 2,075 words.
+
+**Who it is for.** Anyone running more than one marketing skill, because without shared context each skill re-asks the same questions or invents answers.
+
+**Key features.**
+- Checks for an existing context file first (`.agents/product-marketing.md`, `.claude/product-marketing.md`, or the legacy `product-marketing-context.md`).
+- Two modes: auto-draft from your repository (README, landing pages, marketing copy, about pages, meta descriptions, package.json) and then ask what is wrong, or interview you one section at a time.
+- Fourteen sections, including customer language (verbatim phrases), switching dynamics, objections and anti-personas, proof points, an optional paid-ads section and an initially empty **Learnings** section.
+- The saved document has a version number and a Changelog. A typo fix does not bump the version; any other change does.
+- The paid-ads section records what an agent may do (read, compare, flag, draft, recommend) and what needs approval (change budgets or bids, pause or launch, edit tracking, publish ads).
+
+**Pros.**
+- The Learnings table is the rare feature that makes a marketing file get better with use: which angles won, which offers flopped, and why.
+- The approval boundary for ad changes is exactly the guardrail you want written down before an agent touches a budget.
+- Content Strategy and Ad Creative both reference it, so it is the hub of this set.
+
+**Cons.**
+- The catalog description says the skill creates `.claude/product-marketing-context.md`, while the body saves `.agents/product-marketing.md`. The upstream folder has since been renamed to `skills/product-marketing`, and the catalog's source link (`.../skills/product-marketing-context`) returns 404 today.
+- A brand-voice reference file is not in the zip.
+- The file holds positioning and customer language. Do not commit it to a public repository by reflex.
+
+**Benefits for you.** You answer the questions once, and every later copy, ad or content task starts from the same facts.
+
+**Pricing (as of December 6, 2026).** $0; MIT repository. Upstream folder last commit November 9, 2026.
+
+**Free tier / limits.** None needed. Budget 15 to 30 minutes of your own answers.
+
+**Standout use case.** Before a launch, auto-draft from the repo, then correct the draft with real customer quotes.
+
+**Skip it if** you run a single one-off task such as a single ad set; [Ad Creative](https://agentskills.codes/skills/ad-creative) asks its own short intake.
+
+```bash
+curl -L https://agentskills.codes/api/skills/download/841 -o skill.zip && unzip skill.zip -d ~/.claude/skills/product-marketing-context
+```
+
+## 4. Google Official SEO Guide
+
+{% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-seo-and-marketing-skills-for-ai-agents-2026/logos/google-official-seo-guide.png" name="Google Official SEO Guide" size=40 /%}
+
+**What it is.** A skill generated from Google Search Central documentation, per its own notes. The catalog entry is [Google Official SEO Guide](https://agentskills.codes/skills/google-official-seo-guide) (id 225, **143 installs**, 239 views), the most installed and most viewed skill in this post. It comes from littleben/awesomeAgentskills (195 stars, MIT, last push January 17, 2026).
+
+**Who it is for.** People who want answers grounded in Google's documentation (crawling, indexing, canonicals, robots, hreflang, structured data) rather than a blog's version of it.
+
+**Key features.**
+- A "When to use" map covering SEO, structured data, technical SEO, Search Console and content and links.
+- The three stages of Google Search (crawling, indexing, serving), mobile-first indexing, canonical URLs and Search Essentials.
+- A pitfalls list (keyword stuffing, hidden text, bought links, cloaking, mobile and desktop mismatches).
+- Quick reference examples, all video structured data: VideoObject, BroadcastEvent for the LIVE badge, and Clip for key moments.
+- Nine upstream reference files totaling about 457 KB: appearance (187 KB), crawling (129 KB), fundamentals (55 KB), spam policies and other (54 KB), specialty, guides, indexing, APIs and an index.
+
+**Pros.**
+- The only skill here anchored to the primary source. Google's own documentation is CC BY 4.0, per its site footer.
+- High install count suggests people reach for it, though 143 is small in absolute terms.
+- Useful as a reference an agent can open when another skill makes a claim you doubt.
+
+**Cons.**
+- The zip contains only the 16.8 KB SKILL.md. The nine reference files it keeps pointing to are missing, so the answer-from-the-docs promise is mostly unmet when installed from the catalog.
+- The last commit on the folder is October 20, 2025, about 13 months before this post, while the Google pages we fetched were updated on November 23, December 1 and December 4, 2026. Documentation moves faster than this snapshot.
+- Neither "INP" nor "FID" appears in the SKILL.md, and the worked examples lean toward video markup rather than ordinary pages.
+
+**Benefits for you.** A grounded cross-check. If SEO Optimizer says something odd, ask this skill what Google's documentation says.
+
+**Pricing (as of December 6, 2026).** $0; MIT repository, with Google's documentation content under CC BY 4.0 (attribute it if you republish).
+
+**Free tier / limits.** No account. Install from the upstream repository, not the catalog zip, if you want the reference folder.
+
+**Standout use case.** Settling a canonical, robots or hreflang argument with a developer by citing documentation.
+
+**Skip it if** you want a procedure; it is a reference. Use [SEO Audit](https://agentskills.codes/skills/seo-audit) for the doing.
+
+```bash
+curl -L https://agentskills.codes/api/skills/download/225 -o skill.zip && unzip skill.zip -d ~/.claude/skills/google-official-seo-guide
+```
+
+## 5. Programmatic SEO
+
+{% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-seo-and-marketing-skills-for-ai-agents-2026/logos/programmatic-seo.png" name="Programmatic SEO" size=40 /%}
+
+**What it is.** A playbook for generating many pages from templates and data without producing doorway spam. The catalog entry is [Programmatic SEO](https://agentskills.codes/skills/programmatic-seo) (id 982, 3 installs, 23 views), a 626-line, 2,339-word SKILL.md from davila7/claude-code-templates.
+
+**Who it is for.** Teams with a real dataset (integrations, locations, comparisons, glossary terms) who want hundreds of pages and are tempted to generate them carelessly.
+
+**Key features.**
+- Six principles, including unique value per page, proprietary data wins, and "better to have 100 great pages than 10,000 thin ones".
+- **Twelve playbooks:** templates, curation, conversions, comparisons, examples, locations, personas, integrations, glossary, translations, directory and profiles.
+- A five-step implementation: keyword pattern research, data requirements, template design, internal linking architecture, indexation strategy (index high-volume patterns, noindex very thin variations, separate sitemaps by page type).
+- A pre-launch quality checklist.
+
+**Pros.**
+- It argues against its own use case first. The principles section is the right brake on an agent that will happily generate 5,000 near-identical pages.
+- Google's spam policies name **scaled content abuse**, including generative AI used to produce many pages without adding value for users (policy page last updated November 23, 2026). The skill's quality gate lines up with that risk.
+- The playbooks double as a menu of page types if you are unsure what to build.
+
+**Cons.**
+- It talks about "thin content penalties" and doorway pages but does not name Google's scaled content abuse policy in the sections we read.
+- It cannot supply data. If you do not own a dataset, the template generates variations of nothing.
+- The last upstream commit (November 18, 2026) is a bulk metadata change, so it says little about when the advice was reviewed.
+
+**Benefits for you.** A structured way to decide whether programmatic SEO suits you at all, and what to check before indexing a batch.
+
+**Pricing (as of December 6, 2026).** $0; MIT repository.
+
+**Free tier / limits.** No account. Real limits are your data and your crawl and indexation budget.
+
+**Standout use case.** An integrations directory with 200 partner pages, each with real setup steps and screenshots.
+
+**Skip it if** you have fewer than a couple of dozen genuinely different pages to make; use [Content Strategy](https://agentskills.codes/skills/content-strategy) and write them by hand.
+
+```bash
+curl -L https://agentskills.codes/api/skills/download/982 -o skill.zip && unzip skill.zip -d ~/.claude/skills/programmatic-seo
+```
+
+
+## 6. Ad Creative
+
+{% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-seo-and-marketing-skills-for-ai-agents-2026/logos/ad-creative.png" name="Ad Creative" size=40 /%}
+
+**What it is.** A paid-ads copy skill with three modes (generate from scratch, iterate from performance data, scale variations) and a validator script. The catalog entry is [Ad Creative](https://agentskills.codes/skills/ad-creative) (id 2100, 33 installs, 95 views), from alirezarezvani/claude-skills (30,978 stars, MIT). The zip's SKILL.md is 261 lines and 1,798 words.
+
+**Who it is for.** Anyone writing Google Search, Meta, LinkedIn, X or TikTok ad copy who keeps getting ads rejected for length or tone.
+
+**Key features.**
+- A platform spec table (per the skill: Google RSA 30-character headlines and 90-character descriptions, Meta 40-character headline and 125-character primary text, LinkedIn 70 and 150, X 70 and 280, TikTok 80 to 100 character captions) and a funnel-stage framework: awareness leads with the problem, consideration with the solution, decision with proof.
+- Five headline formula families (benefit-first, curiosity, social proof, urgency "done right", problem agitation) and a five-step iteration method: diagnose the winner, extract the pattern, generate on theme, test a new angle, validate and submit.
+- "Proactive triggers" that make the agent flag generic headlines, character-count violations, stage-message mismatch, fake urgency, a single hook type across all headlines, and copy lifted straight from the landing page.
+- Output artifacts spelled out per request ("generate RSA headlines" gives 15 headlines grouped by formula, all 30 characters or fewer, with pinning recommendations).
+- Upstream extras: `references/creative-frameworks.md` (PAS, BAB, FAB, AIDA and four more frames), `references/platform-specs.md`, and `scripts/ad_copy_validator.py`.
+
+**What we ran.** We downloaded the upstream `ad_copy_validator.py` (18,209 bytes) on December 6, 2026, read it first (it imports only `json`, `re`, `sys`, `argparse` and `collections`, with no network or subprocess calls), and ran it with `python3 -I` against a three-headline Google RSA sample. It printed character counts for each headline and description, flagged "FIX YOUR RANKINGS NOW!!!" for all-caps words and excessive punctuation, and returned a quality score of 60/100 with `passed: false`. The other two headlines raised no issues. That is one sample on one platform; we did not test the other platform modes.
+
+**Pros.**
+- It is the only skill in this set with executable validation, and character counting is exactly the job an LLM does badly.
+- The proactive triggers read like a reviewer's checklist, not a creativity prompt.
+- It tells the agent to check for fake urgency, which protects both ad approval and trust.
+
+**Cons.**
+- The zip contains only SKILL.md. The script it tells the agent to call (`scripts/ad_copy_validator.py`) and both reference files are missing, so a catalog install cannot run its own validator.
+- The catalog's source link (`.../marketing-skill/ad-creative`) returns 404; the folder moved to `.../marketing-skill/skills/ad-creative`, which returns 200.
+- Platform limits change. We did not check them against each ad platform's documentation, so confirm before you upload.
+- It does not connect to any ad account. Performance data has to be pasted in.
+
+**Benefits for you.** You get volume (15 headlines, three funnel stages) with a mechanical gate against rejections, and a way to iterate from the ads that actually won.
+
+**Pricing (as of December 6, 2026).** $0; MIT repository. Last upstream commit October 30, 2026. Ad spend is yours.
+
+**Free tier / limits.** No account. Limit: the model sees only what you paste.
+
+**Standout use case.** A weekly loop: paste last week's top three Meta ads, get five on-theme variations and two new angles, run the validator, upload.
+
+**Skip it if** you want strategy for what to advertise; Product Marketing Context first, then this. For campaign structure and targeting advice, the catalog's [Paid Ads](https://agentskills.codes/skills/paid-ads) skill (id 589, 15 installs) covers platforms and budgets; we read its description and section headings but did not review its body for this post.
+
+```bash
+curl -L https://agentskills.codes/api/skills/download/2100 -o skill.zip && unzip skill.zip -d ~/.claude/skills/ad-creative
+```
+
+Or, from upstream, to get the script and references:
+
+```bash
+git clone https://github.com/alirezarezvani/claude-skills && cp -r claude-skills/marketing-skill/skills/ad-creative ~/.claude/skills/ad-creative
+```
+
+## 7. Content Creation
+
+{% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-seo-and-marketing-skills-for-ai-agents-2026/logos/content-creation.png" name="Content Creation" size=40 /%}
+
+**What it is.** A single-file reference for drafting marketing content across six formats. The catalog entry is [Content Creation](https://agentskills.codes/skills/content-creation) (id 605, 22 installs, 54 views), from the marketing plugin in anthropics/knowledge-work-plugins (37,675 stars, Apache-2.0). The zip's SKILL.md is 156 lines and 1,375 words.
+
+**Who it is for.** Teams that want a decent first draft of a blog post, newsletter, landing page, press release or case study, with the structure already decided.
+
+**Key features.**
+- Templates for six content types: blog post, social post, email newsletter, landing page, press release and case study.
+- Writing rules per channel (blog, social, email, web) and SEO fundamentals: one primary keyword and two or three secondary, title under 60 characters, meta description under 160, a short slug, one H1, two or three internal links and one or two external links.
+- Seven headline formulas and six hook formulas, CTA principles with examples by context, and CTA placement rules.
+
+**Pros.**
+- Anthropic's own repository is a plain source: the upstream folder is a single 8,830-byte SKILL.md with no scripts.
+- The structures are specific enough to produce a consistent first draft (for example a blog introduction of 100 to 150 words and a conclusion of 75 to 100 words).
+- The SEO section advises "do not keyword-stuff", with no density target, which is consistent with Google's spam policy.
+
+**Cons.**
+- It has no brand voice or audience input, so output sounds like everyone else's. Pair it with Product Marketing Context.
+- Several rules of thumb are unsourced (for example that shorter Facebook posts get more link engagement, or that 1,300 characters is the LinkedIn sweet spot).
+- The sample headlines are dated ("SEO: What Marketers Need to Know in 2025"), and the last upstream commit (March 13, 2026, "Migrate commands to skills across all plugins") predates this month by nine months.
+
+**Benefits for you.** A reliable skeleton for the long tail of content requests, so each one does not need its own prompt.
+
+**Pricing (as of December 6, 2026).** $0; Apache-2.0 repository.
+
+**Free tier / limits.** No account.
+
+**Standout use case.** A case study from a customer call transcript, where the skill supplies the structure and you supply the facts.
+
+**Skip it if** you want ideas for what to write (use [Content Strategy](https://agentskills.codes/skills/content-strategy)) or keyword-driven long-form drafts (see the catalog's [SEO Content Writer](https://agentskills.codes/skills/seo-content-writer) below).
+
+```bash
+curl -L https://agentskills.codes/api/skills/download/605 -o skill.zip && unzip skill.zip -d ~/.claude/skills/content-creation
+```
+
+## 8. Social Content
+
+{% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-seo-and-marketing-skills-for-ai-agents-2026/logos/social-content.png" name="Social Content" size=40 /%}
+
+**What it is.** A social media content skill with platform guides, post templates, hooks, a repurposing system and a weekly routine. The catalog entry is [Social Content](https://agentskills.codes/skills/social-content) (id 597, 20 installs, 56 views), a 807-line, 3,307-word SKILL.md from davila7/claude-code-templates.
+
+**Who it is for.** Founders and small teams posting on LinkedIn, X, Instagram, TikTok or Facebook who want a system, not one-off captions.
+
+**Key features.**
+- A context intake (goals, audience, brand voice, resources) before it writes anything.
+- Per-platform sections for LinkedIn, Twitter/X, Instagram, TikTok and Facebook with "what works" and "what doesn't" lists and posting frequencies.
+- LinkedIn and X thread templates, Instagram caption templates and five hook families (curiosity, story, value, contrarian, social proof).
+- Repurposing tables (blog post to LinkedIn insight, carousel or X thread; interview to quote graphic, thread or Reel) and a five-step repurposing workflow.
+- A six-step "reverse engineer" workflow: find top creators in a niche, scrape their posts, analyze what works, codify a playbook, layer your voice, convert. Its scrape step names Apify actors for LinkedIn and X.
+- Weekly planning, monthly content mix, a batching strategy, engagement and community rules, and metrics to track.
+
+**Pros.**
+- The repurposing tables turn one blog post into a week of posts, which is where most small teams actually lose time.
+- Hooks and templates are concrete and easy to edit.
+- The "what doesn't work" lists (promotional, generic quotes, corporate speak) are a reasonable guard against bland output.
+
+**Cons.**
+- The persona assumes "direct access to a scheduling platform that publishes to all major social networks". Nothing in the skill provides one, and your agent will not have one unless you connect it separately. Treat it as a writing and planning skill.
+- Posting times, frequencies and reach claims (for example "links in the main post kill reach") are platform folklore that changes; none are sourced.
+- The scrape step can collect other people's posts at scale. Check each platform's terms and the law that applies to you before using it. We did not run it.
+
+**Benefits for you.** A repeatable weekly content routine for each platform, and a way to get several posts out of every long piece you publish.
+
+**Pricing (as of December 6, 2026).** $0; MIT repository. Last upstream commit November 18, 2026 (a bulk commit across 49 or more skills, titled "Agent compatibility per skill ... fix $N amounts in 49 skills"), which says little about when the advice was reviewed.
+
+**Free tier / limits.** No account. For posting, you need your own scheduler or each platform's API.
+
+**Standout use case.** Turn a published blog post into one LinkedIn post, one X thread and one carousel outline in a single pass.
+
+**Skip it if** you want ad copy ([Ad Creative](https://agentskills.codes/skills/ad-creative)) or a skill that actually publishes.
+
+```bash
+curl -L https://agentskills.codes/api/skills/download/597 -o skill.zip && unzip skill.zip -d ~/.claude/skills/social-content
+```
+
+## 9. Schema Markup
+
+{% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-seo-and-marketing-skills-for-ai-agents-2026/logos/schema-markup.png" name="Schema Markup" size=40 /%}
+
+**What it is.** A structured data skill that produces JSON-LD for common page types. The catalog entry is [Schema Markup](https://agentskills.codes/skills/schema-markup) (id 1656, 10 installs, 42 views), a 596-line, 1,480-word SKILL.md from davila7/claude-code-templates.
+
+**Who it is for.** Developers adding structured data to templates, and marketers who keep asking for "schema" without knowing which type.
+
+**Key features.**
+- Four principles: accuracy first, use JSON-LD, follow Google's guidelines (only use markup Google supports), validate everything.
+- Copyable templates for 11 types: Organization, WebSite with SearchAction, Article or BlogPosting, Product, SoftwareApplication, FAQPage, HowTo, BreadcrumbList, LocalBusiness, Review or AggregateRating, and Event.
+- Multiple types on one page, validation with Google's Rich Results Test and the Schema.org validator, common errors (missing properties, invalid dates, markup that does not match visible content) and implementation patterns for static sites, React or Next.js, and CMSs.
+- An output format with full JSON-LD, placement instructions and a testing checklist.
+
+**Pros.**
+- Its "markup must match visible content" rule is the right one, and the common errors list is accurate in spirit.
+- JSON-LD templates are the right level of detail for an agent to fill in and for a developer to review.
+- The testing checklist makes the agent finish the job (validate, then confirm no errors).
+
+**Cons.**
+- **FAQPage and HowTo are presented as ordinary rich-result wins.** Google's Search Central updates page records that the How-to rich result is deprecated and no longer shown on desktop or mobile (September 2023 entry), that a deprecation notice was added to the FAQ rich result documentation on May 8, 2026, and that the FAQ documentation was later removed because the feature "is no longer shown in Google Search results". Before that, FAQ rich results had been limited to well-known, authoritative government and health sites. The markup is still valid schema.org, but do not expect a rich result for either type, and the skill never says so.
+- That conflicts with the skill's own principle to "only use markup Google supports".
+- The last upstream commit (January 25, 2026) is a bulk migration, and it is not clear anyone re-checked the templates against current documentation.
+
+**Benefits for you.** Fast, consistent JSON-LD for the types that still matter (Organization, Article, Product, BreadcrumbList, SoftwareApplication) with a validation step baked in.
+
+**Pricing (as of December 6, 2026).** $0; MIT repository.
+
+**Free tier / limits.** No account. Google's testing tools are free.
+
+**Standout use case.** Adding Product and BreadcrumbList markup to an e-commerce template and validating it before deploy.
+
+**Skip it if** you are hoping FAQ or HowTo markup will win you a visible result; or ask [Google Official SEO Guide](https://agentskills.codes/skills/google-official-seo-guide) what the documentation currently supports before you generate it.
+
+```bash
+curl -L https://agentskills.codes/api/skills/download/1656 -o skill.zip && unzip skill.zip -d ~/.claude/skills/schema-markup
+```
+
+## 10. SEO Optimizer
+
+{% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-seo-and-marketing-skills-for-ai-agents-2026/logos/seo-optimizer.png" name="SEO Optimizer" size=40 /%}
+
+**What it is.** A broad single-file SEO checklist with code samples. The catalog entry is [SEO Optimizer](https://agentskills.codes/skills/seo-optimizer) (id 650, 33 installs, 81 views), a 413-line, 1,502-word SKILL.md from davila7/claude-code-templates.
+
+**Who it is for.** Someone who wants one skill that touches keywords, on-page, technical, performance, mobile, internal links and local SEO, with HTML to paste.
+
+**Key features.**
+- Seven fundamentals: keyword research and strategy, on-page, content quality (with an article outline template), technical SEO, Core Web Vitals, mobile SEO and internal linking.
+- Good-versus-bad examples for title tags and meta descriptions, JSON-LD and sitemap snippets, and preload, defer and viewport tags.
+- Advanced sections: topic clusters and pillar pages, featured snippet optimization, local SEO with schema, monitoring and analytics, and an SEO content checklist.
+
+**Pros.**
+- It is the most hands-on single file for developers, with paste-ready HTML.
+- Its title and meta description guidance is mainstream and easy to verify.
+- One skill to trigger from "improve SEO" without extra configuration.
+
+**Cons.**
+- Its Core Web Vitals section lists **First Input Delay under 100ms**. web.dev states INP has officially replaced FID as a Core Web Vital. SEO Audit above lists INP correctly. The word INP does not appear in this skill.
+- It recommends "primary keyword: 1-2% density". None of the three Google pages we fetched (the SEO starter guide, the spam policies and the generative AI guidance) mentions keyword density as a target, and the spam policy defines keyword stuffing as an abuse. An agent following the density rule can end up writing worse, more repetitive text.
+- It suggests "3-5 internal links per 1,000 words" and a "mobile-friendly test" without sources. We did not verify either.
+- Last upstream commit October 24, 2026 is a rename ("replace display-title names with the directory name"), not a content review.
+
+**Benefits for you.** A quick, broad pass when you do not need a full audit, as long as you strike the two outdated rules before they reach production.
+
+**Pricing (as of December 6, 2026).** $0; MIT repository.
+
+**Free tier / limits.** No account.
+
+**Standout use case.** A developer shipping a new blog template who wants title, meta, JSON-LD and sitemap boilerplate right once.
+
+**Skip it if** you want accuracy on current metrics; use [SEO Audit](https://agentskills.codes/skills/seo-audit), and use this one only for the HTML snippets.
+
+```bash
+curl -L https://agentskills.codes/api/skills/download/650 -o skill.zip && unzip skill.zip -d ~/.claude/skills/seo-optimizer
+```
+
+
+{% x id="2055011827600572668" /%}
+
+*Corey Haines (@coreyhainesco), May 14, 2026, on the v2.0 release of his marketing skills, which renamed several skills (for example /paid-ads became /ads). Names in the upstream repository differ from the catalog's older copies, so match by content, not by name.*
+
+## Pricing table (as of December 6, 2026)
+
+Every skill here is free to install. The money is in tokens, ad budgets and any SEO data tool you connect yourself.
+
+| Skill | Install cost | Repository license | What you actually pay for |
+| :-- | :-- | :-- | :-- |
+| SEO Audit | $0 | MIT | Model tokens; crawl or Search Console data if you have it |
+| Content Strategy | $0 | MIT | Model tokens; keyword data from a tool you already use |
+| Product Marketing Context | $0 | MIT | 15 to 30 minutes of your answers, plus tokens |
+| Google Official SEO Guide | $0 | MIT (Google docs: CC BY 4.0) | Tokens; larger context if you add the reference folder |
+| Programmatic SEO | $0 | MIT | Tokens; the dataset that fills the templates |
+| Ad Creative | $0 | MIT | Tokens; ad spend on the platforms |
+| Content Creation | $0 | Apache-2.0 | Tokens |
+| Social Content | $0 | MIT | Tokens; a scheduler if you want automated posting |
+| Schema Markup | $0 | MIT | Tokens |
+| SEO Optimizer | $0 | MIT | Tokens |
+
+The Marketing Skills README says its library is "free and MIT-licensed" and that vetted "Verified Partners" fund the work, with tool integrations disclosed and listed alongside neutral options. We did not evaluate those partner listings and they play no part in our ranking.
+
+## Feature matrix
+
+"Partial" means the skill touches the topic without a dedicated section. Based on the SKILL.md in the catalog zip, not on the longer upstream versions.
+
+| Skill | Technical SEO | On-page and keywords | Content planning | Copy drafting | Paid ads | Social | Structured data | Script included | Asks for your context |
+| :-- | :-- | :-- | :-- | :-- | :-- | :-- | :-- | :-- | :-- |
+| SEO Audit | Yes | Yes | No | No | No | No | Partial | No | Yes |
+| Content Strategy | No | Partial | Yes | No | No | Partial | No | No | Yes |
+| Product Marketing Context | No | No | No | No | Partial | No | No | No | Yes |
+| Google Official SEO Guide | Yes | Partial | No | No | No | No | Yes | No | No |
+| Programmatic SEO | Partial | Yes | Partial | No | No | No | Partial | No | Yes |
+| Ad Creative | No | No | No | Yes | Yes | No | No | Upstream only | Yes |
+| Content Creation | No | Partial | No | Yes | No | Partial | No | No | No |
+| Social Content | No | No | Yes | Yes | No | Yes | No | No | Yes |
+| Schema Markup | Partial | No | No | No | No | No | Yes | No | Yes |
+| SEO Optimizer | Yes | Yes | Partial | Partial | No | No | Yes | No | No |
+
+## Head-to-head: which to pick
+
+### SEO Audit vs SEO Optimizer
+
+Pick **SEO Audit** when you want a report: it asks about the site, works in a fixed priority order and forces every finding into issue, impact, evidence, fix and priority. Pick **SEO Optimizer** only when you want paste-ready HTML (title tags, JSON-LD, sitemap, preload tags) and you will cross out two rules first: the First Input Delay target and the 1 to 2 percent keyword density. SEO Audit is shorter (1,283 words against 1,502), and it is the only one of the two with the current Core Web Vitals set. If you can install only one, install SEO Audit, and use the longer marketingskills version if you need international or local SEO.
+
+### Content Strategy vs Content Creation
+
+**Content Strategy** decides what to publish and why (scoring, pillars, 60/30/10 split, information-gain gate). **Content Creation** produces the draft (templates for six formats, headline and hook formulas, CTA rules). They do not overlap much, which is why the real answer is both, in that order: strategy picks the topic, creation structures the piece, and Product Marketing Context keeps both in your voice. If you must pick one and you already know what to write, take Content Creation. If you do not, Content Strategy.
+
+### Schema Markup vs Google Official SEO Guide
+
+**Schema Markup** writes JSON-LD you can ship; the **Google Official SEO Guide** explains what Google supports. Use the guide's logic to decide what to mark up and Schema Markup to generate it. The risk in Schema Markup is that its FAQPage and HowTo templates look as valuable as Product or Article markup, and Google's own changelog says they are not. The risk in the guide is that its snapshot is 13 months old and its reference files are missing from the catalog zip. Neither is a safe single source; used together they check each other.
+
+{% callout type="warning" %}
+**Check before you ship.** Two catalog skills in this post carry advice that conflicts with Google's current documentation: FAQ and HowTo rich-result expectations (Schema Markup) and First Input Delay plus keyword density (SEO Optimizer). Both skills are still useful, but read their output before it reaches production.
+{% /callout %}
+
+## Skills and MCP servers that work with these tools
+
+All ten products above are catalog skills, and they link back to their pages: [SEO Audit](https://agentskills.codes/skills/seo-audit), [Content Strategy](https://agentskills.codes/skills/content-strategy), [Product Marketing Context](https://agentskills.codes/skills/product-marketing-context), [Google Official SEO Guide](https://agentskills.codes/skills/google-official-seo-guide), [Programmatic SEO](https://agentskills.codes/skills/programmatic-seo), [Ad Creative](https://agentskills.codes/skills/ad-creative), [Content Creation](https://agentskills.codes/skills/content-creation), [Social Content](https://agentskills.codes/skills/social-content), [Schema Markup](https://agentskills.codes/skills/schema-markup) and [SEO Optimizer](https://agentskills.codes/skills/seo-optimizer).
+
+Other catalog entries that pair well with them. We confirmed each page returns 200 and read its catalog description and source link on December 6, 2026, but we did not review these bodies in depth, so treat them as leads:
+
+- [SEO Content Writer](https://agentskills.codes/skills/seo-content-writer) (id 1673, 24 installs, from sickn33): a keyword-to-article writer. The catalog copy is a short generic template (3,201 bytes, 103 lines) that states its quality standard as "natural keyword use without a fixed density target", and points to a `resources/implementation-playbook.md` that the zip omits. We left it out of the ten because it is the thinnest of the group.
+- [Paid Ads](https://agentskills.codes/skills/paid-ads) (id 589, 15 installs): platform selection, campaign structure, targeting and optimization for Google, Meta, LinkedIn, X and TikTok. Pairs with Ad Creative, which writes the copy.
+- [Copywriting](https://agentskills.codes/skills/copywriting) (id 664, 18 installs) and [Copy Editing](https://agentskills.codes/skills/copy-editing): page copy and a review pass.
+- [Page CRO](https://agentskills.codes/skills/page-cro) (id 1036, 4 installs): conversion work on the pages your SEO brings traffic to.
+- [SEO Meta Optimizer](https://agentskills.codes/skills/seo-meta-optimizer) (id 1937, 2 installs): titles, descriptions and URL suggestions within character limits.
+- [Analytics Tracking](https://agentskills.codes/skills/analytics-tracking) and [Google Analytics](https://agentskills.codes/skills/google-analytics): measurement setup (GA4, events, UTM) and a skill described as retrieving and analyzing Google Analytics metrics. Neither is an MCP server, and we did not test the second.
+- [AI SEO](https://agentskills.codes/skills/ai-seo-karanjot786) (id 17541, 0 installs) and [GEO Fundamentals](https://agentskills.codes/skills/geo-fundamentals) (id 1665, 3 installs): optimizing for AI search answers. Both have almost no usage, so verify claims in them against sources before relying on them.
+- [Content Humanizer](https://agentskills.codes/skills/content-humanizer) (id 2166, 22 installs): an editing pass for drafts that sound like a model.
+
+On MCP servers: we searched the catalog for "ahrefs", "semrush" and "dataforseo" and got 0 results each, and "search console" returned only the Google guide. If you want live rankings or keyword volumes inside an agent, you will have to add that yourself. For picking and vetting skills in general, see [Best Claude Code Skills for Developers](https://agentskills.codes/blog/best-claude-code-skills-for-developers-2026) and [Best Security and Audit Skills for AI Agents](https://agentskills.codes/blog/best-security-skills-for-ai-agents-2026).
+
+### Install commands
+
+The hosted zip pattern from the catalog, using each skill's id from the API on December 6, 2026. For Claude Code, unzip into `~/.claude/skills/<slug>`; for other clients use the folder in the works-with table below.
+
+| Skill | Id | Install (Claude Code) |
+| :-- | --: | :-- |
+| SEO Audit | 666 | `curl -L https://agentskills.codes/api/skills/download/666 -o skill.zip && unzip skill.zip -d ~/.claude/skills/seo-audit` |
+| Content Strategy | 1668 | `curl -L https://agentskills.codes/api/skills/download/1668 -o skill.zip && unzip skill.zip -d ~/.claude/skills/content-strategy` |
+| Product Marketing Context | 841 | `curl -L https://agentskills.codes/api/skills/download/841 -o skill.zip && unzip skill.zip -d ~/.claude/skills/product-marketing-context` |
+| Google Official SEO Guide | 225 | `curl -L https://agentskills.codes/api/skills/download/225 -o skill.zip && unzip skill.zip -d ~/.claude/skills/google-official-seo-guide` |
+| Programmatic SEO | 982 | `curl -L https://agentskills.codes/api/skills/download/982 -o skill.zip && unzip skill.zip -d ~/.claude/skills/programmatic-seo` |
+| Ad Creative | 2100 | `curl -L https://agentskills.codes/api/skills/download/2100 -o skill.zip && unzip skill.zip -d ~/.claude/skills/ad-creative` |
+| Content Creation | 605 | `curl -L https://agentskills.codes/api/skills/download/605 -o skill.zip && unzip skill.zip -d ~/.claude/skills/content-creation` |
+| Social Content | 597 | `curl -L https://agentskills.codes/api/skills/download/597 -o skill.zip && unzip skill.zip -d ~/.claude/skills/social-content` |
+| Schema Markup | 1656 | `curl -L https://agentskills.codes/api/skills/download/1656 -o skill.zip && unzip skill.zip -d ~/.claude/skills/schema-markup` |
+| SEO Optimizer | 650 | `curl -L https://agentskills.codes/api/skills/download/650 -o skill.zip && unzip skill.zip -d ~/.claude/skills/seo-optimizer` |
+
+We downloaded and extracted twelve zips (the ten here plus SEO Content Writer and Paid Ads) and each contained exactly one file, SKILL.md. Read the file before you install it; a skill is instructions your agent will follow, and the catalog does not audit them for you.
+
+### Works-with matrix
+
+Each client documents a skills folder that these `SKILL.md` folders fit. We checked the documentation on December 6, 2026; we did not install and run every skill in every client.
+
+| Client | Documented skill locations | These ten skills |
+| :-- | :-- | :-- |
+| Claude Code | `~/.claude/skills/<name>/SKILL.md`, `.claude/skills/<name>/SKILL.md` | Yes |
+| Codex | `$HOME/.agents/skills`, `$REPO_ROOT/.agents/skills` | Yes |
+| Cursor | `.agents/skills/` and `.cursor/skills/`, `~/.agents/skills/` and `~/.cursor/skills/` | Yes |
+| Gemini CLI | `~/.gemini/skills/` or `~/.agents/skills/`, `.gemini/skills/` or `.agents/skills/` | Yes |
+| OpenCode | `~/.config/opencode/skills`, `.opencode/skills`; also reads `~/.claude/skills` and `.agents/skills` | Yes |
+| Hermes | `~/.hermes/skills/`, `<project>/.agents/skills/`; `skills.external_dirs` in `config.yaml` | Yes |
+
+Two caveats: Product Marketing Context writes its saved file to `.agents/product-marketing.md` in your project (and also checks `.claude/product-marketing.md`), so commit it deliberately; and Ad Creative's validator needs `python3` and the upstream `scripts/` folder, which the catalog zip does not include.
+
+{% youtube id="FaiQD5_q21c" title="Corey Haines Does a Week of Marketing Work in an Afternoon Using Claude Code Skills" /%}
+
+*A TripleDart Digital video on the same marketing skills in use. We confirmed the id and title through YouTube oEmbed on December 6, 2026, and did not watch it in full.*
+
+## Where these skills come from
+
+Five of the ten come from one repository (davila7/claude-code-templates) and two from Corey Haines' marketingskills, which matters when you decide whom to trust for updates.
+
+{% figure src="https://opengraph.githubassets.com/2/davila7/claude-code-templates" alt="GitHub social card for the davila7/claude-code-templates repository" caption="davila7/claude-code-templates: source of SEO Audit, SEO Optimizer, Programmatic SEO, Schema Markup and Social Content, 34,855 stars and MIT license on December 6, 2026. Source: GitHub" /%}
+
+{% figure src="https://opengraph.githubassets.com/2/anthropics/knowledge-work-plugins" alt="GitHub social card for the anthropics/knowledge-work-plugins repository" caption="anthropics/knowledge-work-plugins: source of Content Creation, 37,675 stars and Apache-2.0 license on December 6, 2026. Source: GitHub" /%}
+
+{% figure src="https://opengraph.githubassets.com/2/alirezarezvani/claude-skills" alt="GitHub social card for the alirezarezvani/claude-skills repository" caption="alirezarezvani/claude-skills: source of Ad Creative, 30,978 stars and MIT license on December 6, 2026. Source: GitHub" /%}
+
+{% figure src="https://marketing-skills.com/opengraph-image?6e4253b89031208a" alt="Open graph image from marketing-skills.com, the Marketing Skills for AI Agents library site" caption="The open graph image of marketing-skills.com, the site for Corey Haines' marketing skills library. Source: marketing-skills.com" /%}
+
+Five catalog files (SEO Audit, Programmatic SEO, Schema Markup, Social Content and SEO Optimizer) are 99.2 to 99.7 percent similar, by character comparison run on December 6, 2026, to the davila7 files they point to. The marketingskills repository has skills with the same purpose (seo-audit, programmatic-seo, schema, social), and the catalog copy of SEO Audit is only 57.1 percent similar to marketingskills' current seo-audit file. We did not establish which repository came first or whether one derived from the other; the point is that the same skill name can mean two quite different files.
+
+{% x id="2126368725096124565" /%}
+
+*Corey Haines (@coreyhainesco), November 27, 2026, on a partnerships skill and the `npx skills add coreyhaines31/marketingskills` install command. The repository is active: its latest release when we checked was v2.14.31 on December 5, 2026.*
+
+## Best for X: decision table
+
+| If you want to... | Install | Then |
+| :-- | :-- | :-- |
+| Find out why a site is not ranking | SEO Audit | Product Marketing Context for priorities |
+| Plan a quarter of content | Content Strategy | Content Creation for each draft |
+| Stop re-explaining your product | Product Marketing Context | Everything else |
+| Settle an argument with Google's documentation | Google Official SEO Guide | Install from upstream for the references |
+| Build 200 location or integration pages | Programmatic SEO | Hand-check a sample before indexing |
+| Write ads that pass platform limits | Ad Creative | Run the upstream validator |
+| Get a first draft of a post or email | Content Creation | Content Humanizer if it reads flat |
+| Turn a post into a week of social posts | Social Content | A scheduler of your own |
+| Add JSON-LD to templates | Schema Markup | Do not generate FAQ or HowTo markup for rich results |
+| Get paste-ready title, meta and sitemap HTML | SEO Optimizer | Delete the FID and density lines |
+
+## Common mistakes
+
+1. **Installing all ten at once.** Each one is a few thousand tokens when triggered and some overlap (SEO Audit and SEO Optimizer both cover technical and on-page SEO). Start with two.
+2. **Trusting the catalog zip to be the whole skill.** Four of the ten point at files the zip does not contain (Content Strategy, Product Marketing Context, Google Official SEO Guide, Ad Creative). Clone upstream if you need them.
+3. **Treating a skill as a data source.** None of these crawls or measures. Give the agent real crawl, Search Console or ad-platform exports.
+4. **Generating pages in bulk without a quality gate.** Google's spam policy names scaled content abuse, including generative AI used to produce many pages without adding value. Sample and edit before you index.
+5. **Copying numbers out of skills.** Posting times, density targets, character limits and share-of-voice statistics are all unsourced or dated. Check anything you will publish or spend money on.
+6. **Letting an agent change ad budgets.** Put the approval boundary in Product Marketing Context, as its paid-ads section suggests.
+
+## Setup checklist
+
+- Pick the client you already use and confirm its skills folder from the works-with table.
+- Install Product Marketing Context first and fill it from a real repository or from customer quotes.
+- Install one diagnostic skill (SEO Audit) and one planning skill (Content Strategy).
+- Read each `SKILL.md` before installing; delete rules you know are out of date.
+- Keep a short note of which rules you changed. A skill update will overwrite them.
+- Re-run the audit after fixes, and compare against Search Console, not against the skill's opinion.
+
+## How we evaluated
+
+**What we did, December 6, 2026.** We searched the agentskills.codes API for seo, marketing, content, copywriting, social media, ads and keyword, read the catalog pages and upstream GitHub files for 17 candidates, and kept ten. We ranked on concrete procedure, source freshness, how much of the skill survives in the catalog zip, and agreement with Google's current documentation. We fetched GitHub metadata (stars, license, last commit per skill folder), compared each catalog SKILL.md with its upstream file by character-level similarity, downloaded and extracted twelve catalog zips, and fetched Google's SEO starter guide, spam policies, generative AI guidance and Search Central updates page to check specific claims. We read the Corey Haines README, and checked each client's skills documentation. The one script we ran is Ad Creative's validator, described in its section.
+
+**What we did not do.** We did not run any skill in all six clients, did not run any of the other nine skills on a real site, did not measure ranking or conversion results, and did not review the bodies of the extra catalog entries listed above. We did not watch either video in full, and the install counts are the catalog's, which are small and can be inflated by a few users. Install counts are not quality signals. There is no neutral benchmark for SEO or marketing skills, so none is claimed.
+
+## FAQ
+
+### What is the best AI agent for SEO?
+
+There is no single agent. Claude Code, Codex, Cursor, Gemini CLI, OpenCode and Hermes all read the same SKILL.md folders, so the choice that matters is which procedure you load. For technical diagnosis, start with SEO Audit. For planning, Content Strategy. For a Google-grounded reference, the Google Official SEO Guide, with its caveats.
+
+### What is the best AI agent for marketing?
+
+Start with Product Marketing Context, then add the skill for the job: Content Strategy for planning, Content Creation for drafts, Ad Creative for paid ads, Social Content for posts. The agent is the same; the context file and the task skill do the work.
+
+### What is the best AI agent for social media marketing?
+
+Social Content is the only dedicated social skill in this set, and it writes and plans but does not publish. Its persona claims access to a scheduling platform, but no scheduler ships with it. Add your own scheduler or each platform's API, and read the terms before using its scrape step.
+
+### Can AI help with SEO, and is AI content safe for Google?
+
+AI can help with audits, briefs, markup and drafts. Google's guidance on generative AI content says the technology can help research and add structure to original content, but using it to generate many pages without adding value may violate its spam policy on scaled content abuse. The test is value to users, not the tool. Programmatic SEO and Content Strategy both push toward that test.
+
+### Do these skills replace Ahrefs, Semrush or Search Console?
+
+No. They are instructions. They do not crawl, rank-track or pull keyword volumes, and our catalog searches for Ahrefs, Semrush and DataForSEO returned nothing. Bring those numbers yourself.
+
+### Why does the catalog version differ from the GitHub version?
+
+The catalog zip contains only SKILL.md. Several skills point to reference files or scripts upstream that the zip omits (Content Strategy, Product Marketing Context, Google Official SEO Guide, Ad Creative). Some catalog copies also trail the upstream repository: SEO Audit is 384 lines in the catalog and 498 lines, with seven reference files, in the marketingskills repository.
+
+### Which skills carry outdated advice?
+
+Two we found. SEO Optimizer lists First Input Delay as a Core Web Vital (web.dev says Interaction to Next Paint has replaced it) and recommends a 1 to 2 percent keyword density. Schema Markup presents FAQPage and HowTo as rich-result opportunities, while Google's changelog says neither rich result is shown any more: the How-to rich result was deprecated in September 2023, and the FAQ rich result was deprecated on May 8, 2026 and its documentation later removed as "no longer shown in Google Search results".
+
+### Are these skills safe to install?
+
+They are Markdown, but your agent will follow them. None of the ten catalog zips ships an installer or script (each is SKILL.md only), and the one script we ran (Ad Creative's validator, from the upstream repository) imports only standard-library modules and we read it first. That is not an audit of every instruction in every file, so read each one, and see our [security skills roundup](https://agentskills.codes/blog/best-security-skills-for-ai-agents-2026) for how to vet third-party skills.
+
+### Do they work in Cursor, Codex, Gemini CLI, OpenCode and Hermes?
+
+Each of those clients documents a skills folder that accepts a SKILL.md directory, listed in the works-with table. We checked the documentation, not every skill in every client.
+
+### Are there skills for AI search (GEO, AEO, llms.txt)?
+
+The catalog has AI SEO (0 installs) and GEO Fundamentals (3 installs), and Corey Haines' repository has an `ai-seo` skill. We have not reviewed any of them in depth, so we do not rank them. Note that our catalog SEO Audit copy has no lines on AI Overviews or llms.txt, while the marketingskills version does.
+
+### How often do these skills change?
+
+Often, upstream. The marketingskills repository shipped v2.14.29, v2.14.30 and v2.14.31 between November 26 and December 5, 2026. Catalog copies do not update themselves, so compare the `source` line in the skill's frontmatter against the repository from time to time.
+
+### Is there a paid alternative?
+
+Yes: SaaS tools such as Surfer, Jasper and Semrush sell data and workflows that skills cannot. We compare those on our sister site in [Best AI SEO and Content Writing Tools 2026](https://agentpedia.codes/blog/best-ai-seo-content-writing-tools-2026). Skills are a free layer on top of whichever agent you use, not a replacement.
+
+## Sources
+
+All fetched December 6, 2026 unless noted.
+
+- agentskills.codes API: https://agentskills.codes/api/v1/skills (queries for seo, marketing, content, copywriting, social media, ads, keyword) and per-skill pages under https://agentskills.codes/skills/
+- GitHub API and files: coreyhaines31/marketingskills (README, skills folders, releases), davila7/claude-code-templates, anthropics/knowledge-work-plugins, alirezarezvani/claude-skills, sickn33/agentic-awesome-skills, littleben/awesomeAgentskills
+- Google Search Central: SEO Starter Guide (https://developers.google.com/search/docs/fundamentals/seo-starter-guide, updated 2026-12-01), Spam policies (https://developers.google.com/search/docs/essentials/spam-policies, updated 2026-11-23), Generative AI content guidance (https://developers.google.com/search/docs/fundamentals/using-gen-ai-content, updated 2026-12-01), Search Central updates (https://developers.google.com/search/updates; How-to entry September 2023, FAQ deprecation May 8, 2026 and later documentation removal; page updated 2026-12-04)
+- web.dev: Interaction to Next Paint becomes a Core Web Vital on March 12 (https://web.dev/blog/inp-cwv-march-12)
+- Client documentation: https://code.claude.com/docs/en/skills, https://developers.openai.com/codex/skills, https://cursor.com/docs/context/skills, https://geminicli.com/docs/cli/skills/, https://opencode.ai/docs/skills/, https://hermes-agent.nousresearch.com/docs/user-guide/features/skills
+- Media: YouTube oEmbed for yjj1RedLMmc and FaiQD5_q21c; X syndication endpoint for tweets 2013272998191812906, 2055011827600572668 and 2126368725096124565; opengraph.githubassets.com and marketing-skills.com images (each returned 200, image/png)
+- Related posts: [Best Security and Audit Skills for AI Agents](https://agentskills.codes/blog/best-security-skills-for-ai-agents-2026), [Best Claude Code Skills for Developers](https://agentskills.codes/blog/best-claude-code-skills-for-developers-2026), [Best AI Code Review Skills](https://agentskills.codes/blog/best-ai-code-review-skills-2026)
