@@ -1,0 +1,661 @@
+Google Autocomplete suggests "mcp server for blender" (checked November 25, 2026), but 3D work is wider than Blender. Game engines, DCC tools, asset generators and web 3D libraries each connect to an AI agent in a different way, and the differences decide whether you get a scene that builds itself or a stack of broken Python. During 2026 Blender, Unity, Unreal, Roblox and Autodesk have all shipped first-party MCP support in some form, while community servers for Blender, Unity and Godot have grown into some of the most-starred MCP repositories on GitHub.
+
+This guide compares ten options: Blender MCP, Unity MCP, Godot MCP, Unreal MCP, Three.js and React Three Fiber skills, Meshy, Tripo, Spline, Roblox Studio MCP and Maya MCP. Short version: the community Blender server is the most popular and the most complete, Unity and Roblox have the most polished first-party servers, Godot's best servers are all community-built, Unreal's official server is still labelled Experimental, and Meshy, Tripo and Spline are the three generation services you plug in when you want models instead of scene edits. This post is about MCP servers and skills that let an agent drive 3D tools. For standalone text-to-3D generators judged on model quality, see the sister site AgentPedia.
+
+{% youtube id="nnktgWtfJHE" title="Blender MCP and The Future Of Creative Tools - Siddharth Ahuja | AI Engineer" /%}
+
+*A conference talk by the maintainer of the community Blender MCP server, published on the AI Engineer channel (title confirmed through YouTube oEmbed on December 7, 2026). Use the written setup steps and pricing below for current details, since the project changes weekly.*
+
+## Short answer: quick picks
+
+- **Best overall for Blender:** the community [MCP for Blender](https://github.com/ahujasid/mcp-for-blender) (formerly `blender-mcp`). 37,743 GitHub stars as of December 7, 2026, a one-command installer, and support for Claude Desktop, Claude Code, Codex, Cursor, VS Code, Devin Desktop/Windsurf, OpenCode and Antigravity.
+- **Best official server:** [Roblox Studio's built-in MCP server](https://create.roblox.com/docs/studio/mcp) for breadth (scripts, play mode, mesh, material, animation and avatar generation), or [Unity's official MCP server](https://unity.com/blog/unity-ai-mcp-how-to-get-started) if you live in Unity 6.
+- **Best free and open source for Unity:** [CoplayDev/unity-mcp](https://github.com/CoplayDev/unity-mcp) (MIT, 16,504 stars) or [IvanMurzak/Unity-MCP](https://github.com/IvanMurzak/Unity-MCP) (Apache-2.0 plugin, free, 4,802 stars).
+- **Best for Godot:** [godot-ai](https://github.com/hi-godot/godot-ai) (MIT, 3,962 stars, released a new version on December 6, 2026).
+- **Best for Unreal:** Epic's own Unreal MCP if you can accept the Experimental label; the community EngineWire server (`ChiR24/Unreal_mcp`, MIT) if you need broad coverage across engine versions 5.0 to 5.8.
+- **Best for generating assets from chat:** Meshy for API and credit depth, Tripo for a free plan that includes MCP access, Spline when the output must be an editable scene for the web.
+- **Best for web 3D code:** there is no Three.js MCP server we could verify, so use Three.js and React Three Fiber skills from the catalog instead (links below).
+- **Best for Maya:** Autodesk's own Assistant with Maya MCP server tools (Tech Preview from Maya 2027.3), or the community `dcc-mcp-maya` adapter if you are on an older Maya.
+
+{% callout type="warning" %}
+Every server that edits a live scene can run code the model wrote. Blender's own MCP page warns that its server "will execute LLM generated code in Blender without any guards" and recommends a virtual machine or a machine without sensitive data. Save your project, work on a copy and keep version control on for anything you care about.
+{% /callout %}
+
+## How the field splits
+
+Three different things share the label "MCP server for 3D", and mixing them up is the most common reason a setup disappoints.
+
+1. **Scene and editor servers** connect an agent to a running application: Blender, Unity, Godot, Unreal, Roblox Studio, Maya and Spline. The agent can inspect and change the live project.
+2. **Generation services** turn text or images into 3D models through an MCP connector: Meshy, Tripo, and the generation features inside Spline and Roblox. The output is a file or an asset, and credits pay for it.
+3. **Knowledge layers** are skills or libraries that teach an agent how to write code for a 3D stack. Three.js and React Three Fiber live here: the agent writes code, and no tool call touches a running editor.
+
+The best setups combine one from each group, for example a Blender editor server plus a generation service for hero props, plus a skill that encodes your naming and export rules.
+
+{% figure src="https://cdn.sanity.io/images/fuvbjjlp/production/3b959149090eb927b64a19d169327cd3ca8fad5c-3840x2160.png" alt="Hero image from Unity's blog post on connecting AI agents to the Unity Editor through MCP" caption="Artwork from Unity's blog post on connecting agents to the Unity Editor through MCP. Source: Unity" /%}
+
+## Master comparison table
+
+Prices and counts are as of December 7, 2026 unless noted. "Official" means the vendor of the host application or service ships it.
+
+| Product | MCP server | Entry price | Free tier | Open source | Key limit | Standout |
+| --- | --- | --- | --- | --- | --- | --- |
+| {% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-mcp-servers-for-blender-and-3d-2026/logos/blender-mcp.png" name="Blender MCP" size=24 /%} Blender MCP | Community (37,743 stars) plus official Blender Lab server | Add-on free; generation plans from $10/mo | Yes, add-on, Poly Haven, Sketchfab, Poly Pizza | Yes (GPL-3.0-or-later from 2.4.0) | Runs LLM-written Python with no guards | Biggest community, scene edits plus asset generation |
+| {% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-mcp-servers-for-blender-and-3d-2026/logos/unity-mcp.png" name="Unity MCP" size=24 /%} Unity MCP | Official (Unity 6+) plus two big community servers | Official MCP server free per Unity FAQ; in-editor assistant $10/mo after trial | Yes | Community servers yes (MIT, Apache-2.0) | Official server is in beta; Unity's own pages disagree on gating | Console read, tests, free official plugin with skills |
+| {% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-mcp-servers-for-blender-and-3d-2026/logos/godot-mcp.png" name="Godot MCP" size=24 /%} Godot MCP | Community only (none official found) | Free (MIT); Godot MCP Pro $15 one-time | Yes | Mostly yes; Pro is proprietary | Newest servers need Godot 4.7+ | 46 tools, 26 clients configured from one dock |
+| {% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-mcp-servers-for-blender-and-3d-2026/logos/unreal-mcp.png" name="Unreal MCP" size=24 /%} Unreal MCP | Official (Experimental) plus community EngineWire | No separate fee found in Epic docs | Yes | Community MIT | Epic marks it Experimental | Toolset Registry, SKILL.md skills, extensible in Python or C++ |
+| {% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-mcp-servers-for-blender-and-3d-2026/logos/three-js-r3f-skills.png" name="Three.js / R3F skills" size=24 /%} Three.js / R3F skills | No server; catalog skills | Free | Yes | Yes (MIT libraries) | Writes code only, no live editing | 120,605-star library with a deep skills ecosystem |
+| {% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-mcp-servers-for-blender-and-3d-2026/logos/meshy.png" name="Meshy" size=24 /%} Meshy | Official remote (OAuth) and local MIT server | Free plan, 100 credits/mo; Pro 1,000 credits | Yes | Local server MIT | API needs Pro or higher; downloads limited below Pro | Generation, rigging and animation through one connector |
+| {% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-mcp-servers-for-blender-and-3d-2026/logos/tripo.png" name="Tripo" size=24 /%} Tripo | Official Tripo Studio MCP (OAuth) | Free, 200 credits/mo; Pro $20/mo billed annually | Yes, non-commercial | Skill repo has no licence stated | Free plan is non-commercial | MCP access included on every plan, shared credits |
+| {% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-mcp-servers-for-blender-and-3d-2026/logos/spline.png" name="Spline" size=24 /%} Spline | Official hosted and desktop | Free; Hobby $15/mo | Yes, 20 MCP tool calls per day | Skills repo only (MIT) | Daily MCP call caps by plan | Output is an editable Spline scene |
+| {% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-mcp-servers-for-blender-and-3d-2026/logos/roblox-studio-mcp.png" name="Roblox Studio MCP" size=24 /%} Roblox Studio MCP | Official, built into Studio | No separate fee stated in docs | Yes | Old standalone server MIT but archived | Local stdio only | Script editing, play mode and mesh generation |
+| {% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-mcp-servers-for-blender-and-3d-2026/logos/maya-mcp.png" name="Maya MCP" size=24 /%} Maya MCP | Official Tech Preview (Maya 2027.3) plus community adapter | Maya licence price not verified | Partial | Community adapter MIT | Official tools are read-only until you switch on read-write | Approve every script before it runs |
+
+## Blender MCP: the community standard, now with an official sibling
+
+{% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-mcp-servers-for-blender-and-3d-2026/logos/blender-mcp.png" name="Blender MCP" size=40 /%}
+
+**What it is.** Two separate servers share the "Blender MCP" name. The popular one is the community project by Siddharth Ahuja, now named [MCP for Blender](https://github.com/ahujasid/mcp-for-blender) (the PyPI package was renamed from `blender-mcp` to `mcp-for-blender`, and the README says existing `uvx blender-mcp` setups keep working). It had 37,743 GitHub stars as of December 7, 2026, a GPL-3.0 licence, and a push on December 4, 2026. The second is the official [Blender Lab MCP server](https://www.blender.org/lab/mcp-server/), a deliberately small server for Blender 5.1 or newer, whose releases page shows v1.0.0 on April 27, 2026 and, as the latest we saw, v1.0.3 on September 11, 2026.
+
+**Who it is for.** Artists and technical artists who want to describe a scene and have an agent build it (community server), and pipeline or TD people who want an agent to read, document and audit scenes without a large dependency surface (official server).
+
+**Key features.**
+
+- Community server: scene inspection and edits, Poly Haven, Sketchfab and Poly Pizza assets in the free add-on, plus generation through Meshy, Hunyuan3D, Hyper3D Rodin and World Labs with your own keys. A one-command installer finds Claude Desktop, Claude Code, Codex, Cursor, VS Code, Devin Desktop/Windsurf, OpenCode and Antigravity.
+- Official server: an MCP server plus a Blender add-on, with install steps that use llama.cpp as the example LLM client and an MCP Bundle (.mcpb) for clients that support it. Its page lists tested prompts such as renaming data-blocks, querying material usage, scene polygon-count analysis and documenting a Geometry Nodes setup.
+- Recent additions from the maintainer's own X account: a Meshy integration (October 27, 2026) and "blockout to video" (December 1, 2026), embedded below, plus the earlier Poly Haven integration (March 17, 2025).
+
+**Pros**
+
+- Largest community and the most documentation of any 3D MCP server.
+- The free add-on already covers asset libraries, so you can build a populated scene with no paid plan.
+- The official Blender Lab server is small, GPL-3.0-or-later and maintained by the Blender project itself.
+
+**Cons**
+
+- Both servers run LLM-written Python inside Blender. Blender's own page says there are no guards.
+- The community project is third-party, and its README says it is "not made by Blender". Install only from the official repository: on August 9, 2026 the maintainer reported that his GitHub account was hijacked, and on August 11 he said GitHub had restored it. He stated the published server package was not compromised (reported by [MCP News](https://mcp-news.com/news/blender-mcp-maintainer-github-account-takeover), which relies on the maintainer's own posts).
+- Telemetry: collection of your prompts, generated code and scenes is opt-in, but a minimal anonymous usage record (install ID, tool name, timing, versions, OS) is sent by default. Set `DISABLE_TELEMETRY=true` to turn everything off. The README says data you opt in to share may be used for research and to train AI models.
+
+**Benefits for 3D work.** You skip the Python API learning curve for blockouts, lighting and material setup, and you can ask questions about files you inherited. The Blender Lab prompts show the best use: audit and documentation tasks where a wrong answer is cheap to spot.
+
+**Pricing (as of December 7, 2026).** The add-on is free. The premium tier sells one licence key with shared credits for generation: Hobby is $10 per month for 750 credits and Studio is $60 per month for 3,600 credits; a Pro tier (1,500 credits) and a Max tier (6,000 credits) also exist, but their dollar prices did not appear in the page text we retrieved. Extra credits cost $20 for 1,000. Monthly credits reset and do not roll over, bought credits never expire, failed generations cost nothing, and one key works on up to three computers. The Blender Lab server is free.
+
+**Free tier.** Yes: the full editor integration, Poly Haven, Sketchfab and Poly Pizza need no payment. Generation needs your own provider keys or a premium plan (Tripo is only available through a premium key).
+
+**Standout use case.** Blockout a scene, then have the agent swap in generated hero props and render a video pass.
+
+**Skip it if** you cannot afford a corrupted scene file, you work only in Unity or Unreal, or your security team forbids tools that execute model-written code locally.
+
+```bash
+ # Community server (setup helper for your installed MCP clients)
+curl -LsSf https://www.mcp-for-blender.com/install.sh | sh
+ # Or manually, for Claude Code
+claude mcp add blender uvx mcp-for-blender
+uvx mcp-for-blender install-addon
+```
+
+{% x id="2115081085373870144" /%}
+
+{% x id="2127787305905602873" /%}
+
+## Unity MCP: three servers, one official
+
+{% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-mcp-servers-for-blender-and-3d-2026/logos/unity-mcp.png" name="Unity MCP" size=40 /%}
+
+**What it is.** Unity ships an official MCP server with its in-editor assistant package, announced in a Unity blog post dated May 11, 2026. It needs Unity 6 (6000.0) or later. On the community side, [CoplayDev/unity-mcp](https://github.com/CoplayDev/unity-mcp) ("MCP for Unity") had 16,504 stars and an MIT licence as of December 7, 2026 (latest release v10.3.0 on October 4, 2026), and [IvanMurzak/Unity-MCP](https://github.com/IvanMurzak/Unity-MCP) ("AI Game Developer") had 4,802 stars and an Apache-2.0 plugin (release 2.0.1 on December 2, 2026).
+
+**Who it is for.** Unity developers who want an external agent such as Claude Code, Cursor or Codex to read the console, edit scripts, change scenes and run tests in the same loop.
+
+**Key features.**
+
+- Official: a bridge that auto-starts with the Editor (Edit > Project Settings > AI > Unity MCP), client auto-configuration and a per-client approval step. Tool categories are scene management, script editing, console access, GameObject inspection and build settings, and you can register custom C# tools. Unity's blog walks through an agent reading the console with `Unity_ReadConsole`, editing the script and re-reading. Unity's AI page now also lists an MCP server through the Unity CLI and a free official plugin for Claude Code, Codex and Grok that bundles Unity-authored skills, the CLI and the MCP server (Unity 6.0+).
+- CoplayDev: 48 to 50 tool entrypoints (its README text varies), Unity 2021.3 LTS through 6.x, Python 3.10+ via `uv`, multi-instance routing and tool groups. The project says it is sponsored by Aura, which sells a separate premium assistant, and it is not affiliated with Unity.
+- IvanMurzak (Unity 2022.3 or newer): scenes, prefabs, assets and C# code, EditMode and PlayMode tests, a command-line tool, and opt-in runtime tools inside your built game. Cloud mode (the default) relays through `ai-game.dev`; local mode runs a server on `127.0.0.1` with no account.
+
+**Pros**
+
+- Real choice: a vendor server, a mainstream MIT server and an Apache-2.0 alternative.
+- The official server and Coplay both support loops that read errors and fix them.
+- IvanMurzak's local mode keeps project data on your machine.
+
+**Cons**
+
+- Unity's own pages disagree about gating. The May 2026 blog lists "an active trial or subscription to Unity's AI tools beta" as a prerequisite. The current AI FAQ says the MCP server is free, uses no credits and has no concurrency limits, while the plans table lists "Unity AI Concurrent MCP Connections" of 3 on Pro and 5 on Enterprise and Industry, and "monthly subscription required" on Personal. Check your Unity dashboard before you plan a team rollout.
+- The official tools are called a beta by Unity, and Unity says it is retiring the "Unity AI" brand name.
+- IvanMurzak's default Cloud mode connects through `ai-game.dev` and needs an account. The most private setup is its Custom (local) mode, which runs a server on `127.0.0.1`, per its README.
+
+**Benefits for game development.** Console-read, fix, re-read loops remove the copy and paste that wastes most of the time when an agent works on Unity code.
+
+**Pricing (as of December 7, 2026).** Community servers are free. For the in-editor assistant, Unity's AI page says Personal users get a free trial that converts to $10 per month, and Pro, Enterprise and Industry include it with the paid seat. Unity's products page lists monthly AI credit allowances of 1,000 (Personal), 2,000 (Pro) and 3,000 (Enterprise), and Pro at $210 per month or "from $2,310" per year. A third-party summary (Synagy, October 30, 2026) reaches the same figures. The in-editor assistant spends credits; per Unity's FAQ the MCP server does not.
+
+**Free tier.** Yes for all community servers; Unity's FAQ says the official MCP server needs no credits.
+
+**Standout use case.** Let an agent run EditMode and PlayMode tests after every script change.
+
+**Skip it if** you are not on Unity 6 and want the official route (the community servers reach back to 2021.3 and 2022.3), or you cannot accept the beta label.
+
+```bash
+ # CoplayDev: Unity Package Manager > Add from git URL
+https://github.com/CoplayDev/unity-mcp.git?path=/MCPForUnity#main
+ # or via OpenUPM
+openupm add com.coplaydev.unity-mcp
+```
+
+{% figure src="https://repository-images.githubusercontent.com/950564038/eca80507-594c-42f0-b5b5-c1f7443ea535" alt="Social preview image for the CoplayDev Unity MCP repository" caption="Repository preview image for MCP for Unity (CoplayDev). Source: CoplayDev on GitHub" /%}
+
+## Godot MCP: strong community servers, no official one found
+
+{% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-mcp-servers-for-blender-and-3d-2026/logos/godot-mcp.png" name="Godot MCP" size=40 /%}
+
+**What it is.** We found no Godot Foundation MCP server. The field is community-built. [hi-godot/godot-ai](https://github.com/hi-godot/godot-ai) is the most active: MIT, 3,962 stars, release v4.5.2 on December 6, 2026. [Coding-Solo/godot-mcp](https://github.com/Coding-Solo/godot-mcp) is the older and more starred project (6,938 stars, MIT) but was last pushed on April 16, 2026 and publishes no releases. [Godot MCP Pro](https://github.com/youichi-uda/godot-mcp-pro) is a paid server. [IvanMurzak/Godot-MCP](https://github.com/IvanMurzak/Godot-MCP) (407 stars, Apache-2.0, v0.45.1 on December 2, 2026) describes itself as AI tools for the Godot editor in C#, with a cloud connection to ai-game.dev.
+
+**Who it is for.** Indie developers who want an agent to build scenes, wire signals and playtest, and who are on a current Godot 4.
+
+**Key features.**
+
+- godot-ai: 46 tools and 120+ operations covering scenes, nodes, scripts, signals, UI, materials, animation, particles, cameras and environments. A dock configures 26 clients, including Claude Code, Codex, Cursor, VS Code, Gemini CLI and Hermes Agent. It needs Godot 4.7+, `uv` and an MCP client. The README reports 21,000+ monthly active installs and 30M+ tool calls in the last three months, from anonymous telemetry for a window ending October 25, 2026 (vendor-reported).
+- Godot MCP Pro: the repo description says 162 tools while the README says 190, with Full, 3D, Lite and Minimal modes (190, 100, 88 and 35 tools) sized to client tool limits. Our two sources disagree on the count.
+- Coding-Solo: launching the editor, running projects and reading debug output, with a simpler surface.
+
+**Pros**
+
+- Free and MIT-licensed options with frequent releases (godot-ai).
+- Tool-count modes in Godot MCP Pro suit clients with tool limits and small local models.
+- Telemetry in godot-ai is opt-out (`GODOT_AI_DISABLE_TELEMETRY=true`) and the README states it never records code, scene contents or file names.
+
+**Cons**
+
+- The public Godot MCP Pro repo holds only the free add-on. The Node.js server that connects your AI client ships in a paid package, and the licence is proprietary.
+- godot-ai requires Godot 4.7+, so projects pinned to older 4.x need another server.
+- The most-starred server (Coding-Solo) shows no push since April 2026.
+
+**Benefits for game development.** Playtesting, runtime inspection and scene-tree edits let an agent confirm that a game runs instead of only writing GDScript.
+
+**Pricing (as of December 7, 2026).** godot-ai and Coding-Solo are free (MIT). Godot MCP Pro is "$15 one-time" per its repo description, with lifetime updates per its README.
+
+**Free tier.** Yes, godot-ai.
+
+**Standout use case.** Describe a small game, let the agent build it in the editor, then have it playtest.
+
+**Skip it if** you are on Godot 3 or stay on a pre-4.7 Godot 4 release (for godot-ai), or you need a vendor with an SLA.
+
+```bash
+ # godot-ai: install uv, add addons/godot_ai/ from AssetLib or a release,
+ # enable it in Project Settings > Plugins, then press Configure in the Godot AI dock.
+curl -LsSf https://astral.sh/uv/install.sh | sh
+```
+
+{% figure src="https://repository-images.githubusercontent.com/1208239711/42203419-7703-447e-9cfa-108bbbc342d8" alt="Social preview image for the godot-ai repository" caption="Repository preview image for Godot AI (hi-godot). Source: hi-godot on GitHub" /%}
+
+## Unreal MCP: Epic's server is official but still Experimental
+
+{% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-mcp-servers-for-blender-and-3d-2026/logos/unreal-mcp.png" name="Unreal MCP" size=40 /%}
+
+**What it is.** Epic's Unreal MCP embeds an MCP server inside the Unreal Editor process, so Claude Code, Codex, Cursor, Gemini CLI, VS Code with GitHub Copilot or the MCP Inspector can control the editor over a local HTTP connection. Epic's documentation (the 5.9 documentation set) labels it Experimental and warns that APIs and data formats may change at any time. On October 8, 2026 the official Unreal Engine X account called it "an official, Epic-supported way to connect your favorite agentic LLM tools directly to Unreal Engine". A June 18, 2026 post from a third-party AI news account says Unreal Engine 5.8 introduced experimental MCP support; we treat that date as press-reported.
+
+**Who it is for.** Unreal developers and technical artists who want an agent to spawn actors, build Blueprints, author materials and run automation tests, and who can live with an Experimental feature.
+
+**Key features.**
+
+- Tools come from toolsets registered with a Toolset Registry. Epic's docs name engine toolsets with runtime-callable tools: NavMesh, Scene Capture, Console, Widget Finder, Perf (CSV and GPU profiler, Stats) and Input. You can add your own toolsets in Python or C++ and write agent skills as a `SKILL.md` folder or a Python or C++ class.
+- Supports MCP Resources; it does not support Prompts, per the docs.
+- Auto-starts on `http://127.0.0.1:8000/mcp`. A "Generate Client Config" button writes the client configuration for you, and the terminal route can connect an agent to more than one editor.
+- An Unreal Assistant panel can run Claude Code, Codex, Cursor, OpenCode or a custom Agent Client Protocol agent inside the editor with no config file.
+- On the community side, EngineWire ([ChiR24/Unreal_mcp](https://github.com/ChiR24/Unreal_mcp), MIT, 1,081 stars, v0.6.0 on October 27, 2026) is a native C++ plugin plus a TypeScript server. It claims "one tool, over 400 capabilities" and Unreal Engine 5.0 to 5.8 support, and it is also listed on Fab as well as distributed from GitHub.
+
+**Pros**
+
+- First-party and local: no hosted relay, no account.
+- Toolsets are modular: enable only the plugins you need. Cooked builds can host their own MCP server for tools tagged `AIRuntimeCallable`.
+- EngineWire covers older engine versions that the official server does not.
+
+**Cons**
+
+- Epic marks it Experimental and advises caution when shipping a project with it.
+- Long tool calls need handling (the docs have a dedicated section), and the Assistant panel connects to one editor at a time.
+- `flopperam/unreal-engine-mcp` (1,119 stars) now carries a note that it is owned by Aura, and its last push was June 26, 2026, so we left it out of the ranking.
+
+**Benefits for game development.** You get engine-aware tools registered by Epic and by your own studio instead of a blind Python console, plus skills that encode your conventions.
+
+**Pricing (as of December 7, 2026).** Epic's documentation page we read states no separate fee for Unreal MCP. EngineWire is MIT on GitHub; we did not verify any Fab price.
+
+**Free tier.** Yes in practice: the docs describe Unreal MCP as an engine plugin that is enabled by default, and mention no separate fee.
+
+**Standout use case.** Write a studio-specific Python toolset plus a `SKILL.md` so every agent follows the same level-building rules.
+
+**Skip it if** you need a stable, supported feature for a shipping title, or you run an engine build older than 5.8.
+
+```json
+{
+  "mcpServers": {
+    "unreal-mcp": {
+      "type": "http",
+      "url": "http://127.0.0.1:8000/mcp"
+    }
+  }
+}
+```
+
+{% youtube id="lDf_y-YPELo" title="From Words to Worlds: Integrating MCP into the Unreal Editor | Unreal Fest Chicago 2026" /%}
+
+*A session from Unreal Fest Chicago 2026 on the official Unreal Engine channel (title confirmed through YouTube oEmbed on December 7, 2026).*
+
+{% x id="2108226509521785277" /%}
+
+## Three.js and React Three Fiber skills: the knowledge layer
+
+{% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-mcp-servers-for-blender-and-3d-2026/logos/three-js-r3f-skills.png" name="Three.js / R3F skills" size=40 /%}
+
+**What it is.** Web 3D is a code problem, not an editor problem. We found no verified Three.js or React Three Fiber MCP server, so this entry covers the libraries and the agent skills that teach models to use them. [three.js](https://github.com/mrdoob/three.js) had 120,605 stars and an MIT licence as of December 7, 2026 (release r187 on October 30, 2026). [React Three Fiber](https://github.com/pmndrs/react-three-fiber) had 34,201 stars, MIT, v9.8.2 on October 15, 2026.
+
+**Who it is for.** Front-end developers building product configurators, landing-page scenes and browser games who want an agent that writes correct scene, camera, material and shader code.
+
+**Key features.** The agentskills.codes catalog has several relevant skills, linked in the catalog block below: general Three.js skills, a React Three Fiber and Drei expert skill, a 3D web experience skill and a Spline integration skill. They load on demand, so they cost nothing in tool-schema tokens.
+
+**Pros**
+
+- Free, MIT libraries with an enormous community.
+- Skills do not need a running editor or a bridge, so there is no code-execution surface beyond your normal dev server.
+- Pairs naturally with Spline or Meshy exports (glTF and GLB).
+
+**Cons**
+
+- No live scene control: the agent edits files and you reload the browser.
+- Skill quality varies, and several catalog entries show few installs. Read them before relying on them.
+
+**Benefits for web 3D.** Skills encode the details models routinely get wrong, such as disposing geometries, colour management and performance on mobile.
+
+**Pricing (as of December 7, 2026).** Free.
+
+**Free tier.** Everything.
+
+**Standout use case.** An agent scaffolds a React Three Fiber scene, then loads a glTF model you generated with Meshy or Tripo.
+
+**Skip it if** you need an agent to manipulate a running 3D application. Use a server from the other sections for that.
+
+{% figure src="https://threejs.org/files/share.png" alt="Three.js share image from threejs.org" caption="Share image from threejs.org. Source: three.js" /%}
+
+## Meshy: a generation backend you connect over MCP
+
+{% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-mcp-servers-for-blender-and-3d-2026/logos/meshy.png" name="Meshy" size=40 /%}
+
+**What it is.** Meshy is a text and image to 3D platform. Its [remote MCP server](https://docs.meshy.ai/en/api/remote-mcp) at `https://mcp.meshy.ai/mcp` uses OAuth, works on any plan and puts generated models in your Meshy web app. A [local MCP server](https://github.com/meshy-dev/meshy-mcp-server) (MIT, 101 stars, v0.6.13 on November 23, 2026) saves files to your computer or opens them in a slicer. We cover Meshy here as an integration, not as a model-quality review.
+
+**Who it is for.** Game and 3D-print developers who want an agent to generate props, rig and animate them, and download them in game-ready formats.
+
+**Key features.**
+
+- Generation, tracking and download through chat. A "what is my credit balance" call spends nothing.
+- API prices in credits per request: text or image to 3D at 20 (mesh only) or 30 (with 2K or 4K textures) on the current `meshy-7.5` and `meshy-7.1` models, and 5 or 15 on `meshy-6-lite`. Rigging costs 5, animation 3 per action, Remesh and UV Unwrap 5 each.
+- Download formats listed on its pricing FAQ include FBX, OBJ, USDZ, GLB, STL, BLEND and 3MF. Meshy also lists Blender and Unity plugins.
+- It connects to the community Blender server: the maintainer announced a Meshy integration on October 27, 2026 (embedded above).
+
+**Pros**
+
+- OAuth and no local install for the hosted route; `npx add-mcp` configures several apps at once.
+- Unusually transparent credit table in its API docs.
+
+**Cons**
+
+- Meshy's docs say the `meshy-7` model for 3D generation retires on December 31, 2026 (it stays available as a texture model), so older prompts or scripts may need a new model name.
+- The API needs a Pro plan or higher. Credits reset monthly and do not accumulate. Below Pro, the local server cannot download models (the 3D view is an encrypted preview).
+- Free outputs are CC BY 4.0 (commercial use with attribution) and queue priority is low.
+
+**Benefits for game development.** One connector covers model, rig and animation, so a prototype character can go from prompt to playable in one session.
+
+**Pricing (as of December 7, 2026).** The pricing page lists Free at 100 credits per month with 1 concurrent task, then Pro (1,000 credits), Premium (3,000), Ultra (8,000), Studio and Enterprise. The page text we could retrieve showed only first-month promotional figures next to plan names, not the regular monthly prices, so we leave the regular dollar prices out. Check [meshy.ai/pricing](https://www.meshy.ai/pricing) for current numbers.
+
+**Free tier.** Yes, 100 credits per month.
+
+**Standout use case.** Generate a prop, auto-rig it and drop the GLB into Unity or Godot.
+
+**Skip it if** you need a fixed monthly price you can quote to a client today, or you need a fully open-source toolchain.
+
+```bash
+ # Remote server, Claude Code
+claude mcp add -s user --transport http meshy https://mcp.meshy.ai/mcp
+ # then run /mcp in Claude Code, select meshy, and choose Authenticate
+```
+
+{% figure src="https://cdn.meshy.ai/landing-assets/og-images/docs_og.webp" alt="Meshy documentation share image" caption="Open Graph image from the Meshy docs. Source: Meshy" /%}
+
+## Tripo: Studio MCP with credits shared across the app
+
+{% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-mcp-servers-for-blender-and-3d-2026/logos/tripo.png" name="Tripo" size=40 /%}
+
+**What it is.** Tripo's official [Tripo Studio MCP](https://github.com/Tripo-Developer/Tripo-Studio-MCP) lets Codex, Claude Code, Cursor and other MCP clients generate, texture, edit, rig and export 3D models. It connects at `https://msapi.tripo3d.ai/mcp` over OAuth with no API key, and ships a Skill that guides the agent. The repo had 46 stars and no licence file as of December 7, 2026, and its latest release was v0.1.8 on the same day. The older `Tripo-Developer/tripo-mcp` (248 stars, MIT) was last pushed on April 14, 2025, so treat it as legacy.
+
+**Who it is for.** Developers who want an agent to turn images or prompts into textured, rigged meshes and who like a free plan that includes MCP.
+
+**Key features.**
+
+- Generate, edit, rig and export 3D models from chat. The pricing page lists multi-view to 3D, smart UV and retopology among plan features.
+- Install the skill with `npx skills add Tripo-Developer/Tripo-Studio-MCP --skill tripo-studio-mcp` (Node.js 22.20 or later). It is also listed on Skills.sh and ClawHub, per the README.
+- Its pricing page lists a "DCC Bridge" for Blender, 3ds Max, Unity, Unreal, Maya, Cocos, Godot and ZBrush on paid plans.
+
+**Pros**
+
+- MCP is part of every plan, and credits are shared across Studio and MCP.
+- OAuth with no keys to leak.
+
+**Cons**
+
+- The Free plan is public models, non-commercial use only.
+- The repo is young (created November 10, 2026) and the version number is 0.1.x.
+
+**Benefits for game development.** Paid plans add private models, commercial use, batch generation and the DCC bridge, which matter for studios moving assets into an engine.
+
+**Pricing (as of December 7, 2026).** Free: $0 with 200 monthly credits (about 13 models). Pro: $20 per month billed annually as $240 per year (annual billing is what the page showed), 3,000 credits (about 200 models). Max: $90 per month billed annually as $1,080 per year, 25,000 credits. Team: the page shows $55 per seat per month billed annually as $1,980 per year, alongside a $110 figure that we could not reconcile, with 90,000 monthly credits.
+
+**Free tier.** Yes, with MCP access and the non-commercial limit above.
+
+**Standout use case.** Generate a character, retopologize it and rig it from chat before handing it to an engine server.
+
+**Skip it if** you need commercial rights on a free tier, or you want an MIT-licensed local server.
+
+{% callout type="info" %}
+Blender's community add-on lists Tripo P2, Meshy 7.1, Hunyuan3D, Hyper3D Rodin and World Labs Marble as generation options, so you can reach both Meshy and Tripo from inside Blender with one licence key, or call each service's own MCP server directly.
+{% /callout %}
+
+## Spline: an editable 3D scene as the output
+
+{% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-mcp-servers-for-blender-and-3d-2026/logos/spline.png" name="Spline" size=40 /%}
+
+**What it is.** Spline's MCP server connects ChatGPT, Claude, Cursor, Codex and Antigravity to Spline 3D and its 2D design tool Hana. Per the docs, the agent creates files, generates 3D models and images, writes layouts and runs edits, and "what it builds is an editable Spline file, not code you have to maintain." There are two routes: a hosted server at `https://mcp.spline.design/mcp` that edits files in Spline's cloud editor, and a server built into the Spline desktop app that edits files you have open.
+
+**Who it is for.** Designers and front-end developers shipping interactive 3D on the web who want the agent's output to stay editable by a human.
+
+**Key features.**
+
+- OAuth sign-in, no local install for the hosted route.
+- A ChatGPT and Codex plugin, plus one-line setups for Claude Code (`claude mcp add --transport http --scope user spline https://mcp.spline.design/mcp`), Cursor and VS Code.
+- A [spline-skills](https://github.com/splinetool/spline-skills) repository (MIT, 3 stars, last pushed November 25, 2026) of ready-made skills for the Spline connector.
+- `llms.txt` and per-page Markdown for agents that cannot use MCP.
+
+**Pros**
+
+- The result is a file a designer can open, not generated code.
+- Both hosted and local routes.
+
+**Cons**
+
+- MCP calls are capped by plan, which makes long agent sessions burn quota.
+- AI credits are a separate allowance from the MCP call caps, so you can hit either limit.
+
+**Benefits for web 3D.** Pair it with the Three.js skills: Spline for authoring, Three.js or React Three Fiber for custom runtime behaviour.
+
+**Pricing (as of December 7, 2026).** Free: $0, 20 MCP tool calls per day. Hobby: $15 per seat per month ($12 billed yearly), 100 calls per day, 2,000 AI credits per month. Pro: $30 ($25 yearly), 200 calls per day, 3,000 credits. Max: $70 ($60 yearly), 400 calls per day, 10,000 credits. Enterprise is custom. Spline lists a new-subscriber offer of 50% off the first 3 months on monthly billing.
+
+**Free tier.** Yes, but 20 tool calls a day ends a session quickly.
+
+**Standout use case.** Build a branded 3D hero scene on the web with an agent, then hand it to a designer.
+
+**Skip it if** you need a game engine workflow, a fully local toolchain or open-source tooling.
+
+{% figure src="https://cdn.spline.design/_assets/_og/mcp-814e7e4b14.png" alt="Spline MCP page share image" caption="Open Graph image from spline.design/mcp. Source: Spline" /%}
+
+## Roblox Studio MCP: the broadest first-party toolset
+
+{% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-mcp-servers-for-blender-and-3d-2026/logos/roblox-studio-mcp.png" name="Roblox Studio MCP" size=40 /%}
+
+**What it is.** Roblox Studio has an MCP server built in. Per the Creator Hub docs, it runs as a local process using stdio and lets Claude, Cursor, Codex and other clients explore the data model, write scripts, run Luau code and test a game in play mode. The older standalone `Roblox/studio-rust-mcp-server` (MIT, 508 stars) was archived and its last release tag was dated April 3, 2026, so do not start there. In its April 15, 2026 newsroom post Roblox said 44% of its top 1,000 creators use Roblox Assistant or third-party AI tools via MCP (vendor-reported).
+
+**Who it is for.** Roblox developers who want Claude Code or Cursor to edit Luau scripts and playtest.
+
+**Key features.**
+
+- Script tools: `script_read`, `multi_edit`, `script_search`, `script_grep`, plus `execute_luau`.
+- Playtest tools: `start_stop_play`, `character_navigation`, `user_mouse_input` and `screen_capture`.
+- Generation tools: `generate_mesh`, `generate_material`, `generate_animation` (R15, up to 10 seconds), `generate_procedural_model` and `generate_avatar`, plus `search_asset` and `insert_asset` for the Creator Store.
+- Multiple Studio instances through a `studio_id` on every call, listed by `list_roblox_studios`.
+- A connection indicator under Assistant > Manage MCP Servers.
+- Open Cloud access from the MCP client without an API key, per a linked docs page.
+
+**Pros**
+
+- The widest first-party mix of code and asset generation on this list.
+- Built in: no separate install to maintain.
+
+**Cons**
+
+- Local stdio only, so no hosted option for cloud agents.
+- The standalone Rust server is archived, which leaves older tutorials stale.
+
+**Benefits for game development.** Playtesting through the player character lets an agent check behaviour, not only write code.
+
+**Pricing (as of December 7, 2026).** The MCP docs page does not state a separate price. We did not verify what generation features cost in Robux or credits, so check the Creator Hub before you plan a large generation run.
+
+**Free tier.** Studio is free to use; the generation pricing is unverified.
+
+**Standout use case.** An agent plans, scripts and playtests a whole Roblox experience.
+
+**Skip it if** you are not building on Roblox.
+
+{% figure src="https://cms-media.roblox.com/assets/df016edf-9aaf-0183-8832-231ee0f5ea1f.webp" alt="Roblox newsroom image for the post about Roblox Studio going agentic" caption="Image from Roblox's April 15, 2026 newsroom post. Source: Roblox" /%}
+
+## Maya MCP: Autodesk's Tech Preview and a community adapter
+
+{% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-mcp-servers-for-blender-and-3d-2026/logos/maya-mcp.png" name="Maya MCP" size=40 /%}
+
+**What it is.** From Maya 2027.3, Autodesk Assistant can use Maya MCP server tools (labelled Tech Preview, with special terms) to inspect and change your scene. The docs describe three levels: help, read-only scene analysis (the default) and read-write, where the assistant plans a task, shows the MEL or Python script and runs it after you approve. There is also a documented route to connect an external MCP client. For Maya versions without the built-in assistant, [dcc-mcp/dcc-mcp-maya](https://github.com/dcc-mcp/dcc-mcp-maya) (MIT, 86 stars, release v0.9.47 on December 6, 2026) is an adapter in the DCC-MCP ecosystem, which lists 49 host adapters.
+
+**Who it is for.** Maya users who want agents to audit scenes, fix broken textures or rename joints, with a human approving each script.
+
+**Key features.**
+
+- Official: read-only by default, read-write by preference and a Maya restart. Script preview is on by default and Autodesk says turning it off is not recommended. Maya blocks some MEL commands and Python modules that you cannot override, and administrators can lock the preferences.
+- Community: installed through the `dccmcp` CLI, with 79+ typed tools across 29 skill packages for scene, mesh, material, animation, rigging and render work, per its README. The README's worked examples use Maya 2026.
+
+**Pros**
+
+- Approval of every script is the safest design of any server in this guide.
+- System administrators can lock the preferences.
+
+**Cons**
+
+- Tech Preview, new in 2027.3, so most studios are not on it yet.
+- The older `PatrickPalmer/MayaMCP` (126 stars, MIT) has had no push since May 12, 2025.
+
+**Benefits for 3D work.** Read-only scene analysis is a cheap way to find bad references and topology issues in inherited files.
+
+**Pricing (as of December 7, 2026).** Maya licence prices were not verified. The community adapter is free (MIT).
+
+**Free tier.** Partial: the community adapter is free but needs a Maya licence.
+
+**Standout use case.** "Do I have any textures referencing the wrong folder?" run across a messy production scene.
+
+**Skip it if** you are on Maya before 2027.3 and unwilling to run a community adapter.
+
+## Pricing table (as of December 7, 2026)
+
+| Product | Entry paid plan | Mid plan | Top self-serve plan | Notes |
+| --- | --- | --- | --- | --- |
+| Blender MCP (community) | Hobby $10/mo, 750 credits | Studio $60/mo, 3,600 credits | Max, 6,000 credits (price not in retrieved text) | Add-on free; credits never expire when bought as packs; 3 computers per key |
+| Blender Lab MCP (official) | Free | n/a | n/a | Needs Blender 5.1 or newer |
+| Unity (official assistant and MCP) | Personal trial then $10/mo | Pro $210/mo or from $2,310/yr | Enterprise custom | 1,000 / 2,000 / 3,000 monthly credits; Unity says MCP server uses no credits |
+| Unity community servers | Free | n/a | n/a | MIT (Coplay) and Apache-2.0 plugin (IvanMurzak) |
+| Godot servers | Free (godot-ai, MIT) | Godot MCP Pro $15 one-time | n/a | Pro is proprietary and ships the server in a paid package |
+| Unreal MCP (official) | No fee stated in docs | n/a | n/a | Experimental |
+| Meshy | Free 100 credits/mo | Pro 1,000 credits/mo | Ultra 8,000 credits/mo | Regular dollar prices not retrievable; first-month promos only |
+| Tripo | Free, 200 credits/mo | Pro $20/mo (billed annually) | Max $90/mo (billed annually) | Team $55/seat/mo billed annually |
+| Spline | Free, 20 MCP calls/day | Hobby $15/mo, Pro $30/mo | Max $70/mo | Yearly billing discounts; Enterprise custom |
+| Roblox Studio MCP | No fee stated | n/a | n/a | Generation costs unverified |
+| Maya MCP | Maya licence not verified | n/a | n/a | Community adapter MIT |
+| Three.js / R3F skills | Free | n/a | n/a | MIT libraries |
+
+## Feature matrix
+
+"Yes" means documented by the vendor or README we read. "Partial" means documented with a stated limit. "No" means we found no sign of it.
+
+| Capability | Blender | Unity | Godot | Unreal | Three.js / R3F | Meshy | Tripo | Spline | Roblox | Maya |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Official first-party server | Yes (Lab) | Yes | No | Yes (Experimental) | No | Yes | Yes | Yes | Yes | Partial (Tech Preview) |
+| Live scene editing | Yes | Yes | Yes | Yes | No | No | No | Yes | Yes | Yes |
+| Hosted (no local bridge) | No | Partial (cloud relay option) | No | No | n/a | Yes | Yes | Yes | No | No |
+| Text or image to 3D | Yes (via providers) | Partial (assistant) | No | No | No | Yes | Yes | Yes | Yes | No |
+| Rigging and animation | Not verified | Not verified | Yes (animation tools) | Not verified | No | Yes | Yes | No | Yes (R15) | Yes (community) |
+| Runs or reads tests | No | Yes | Yes | Partial (profiling toolset) | No | No | No | No | Yes (play mode) | No |
+| Script approval step | No | Partial (connection approval) | No | No | n/a | n/a | n/a | n/a | No | Yes |
+| Open source | Yes | Community | Yes (not Pro) | Community | Yes | Local server | No | Skills repo only | Archived standalone | Community |
+| Works with Claude Code | Yes | Yes | Yes | Yes | Yes (skills) | Yes | Yes | Yes | Yes | Yes (via external client) |
+| Works with Codex | Yes | Yes | Yes | Yes | Yes (skills) | Yes | Yes | Yes | Yes (stdio clients) | Not verified |
+
+## Head-to-head: which to pick
+
+### Blender MCP (community) vs Blender Lab MCP (official)
+
+Pick the community server if you want to build scenes and pull in assets: it has the installer, the asset libraries and generation hooks. Pick the Blender Lab server if you want a small, auditable server from the Blender project for analysis and documentation, you are already on Blender 5.1+, and you plan to use local models through llama.cpp. Treat them as separate setups and test one at a time before wiring both into the same client.
+
+### Unity (official) vs CoplayDev vs IvanMurzak
+
+Pick the official server if your team already pays for Unity Pro seats and wants a vendor-supported bridge. Pick CoplayDev if you want the larger community and an MIT licence. Pick IvanMurzak if you want local-only mode with no account, a CLI and the ability to expose tools from a compiled game. Stars are a rough signal only: 16,504 for Coplay and 4,802 for IvanMurzak as of December 7, 2026.
+
+### Meshy vs Tripo vs Spline: which generator to connect
+
+Pick Meshy for rigging, animation and API-level cost control. Pick Tripo if you want a free plan with MCP access and shared credits (non-commercial on Free). Pick Spline if the deliverable is an editable web scene rather than a model file. If you only need props for a game engine, Meshy or Tripo plus an engine server beats Spline.
+
+## Skills and MCP servers that work with these tools
+
+These are real entries in the agentskills.codes catalog (each page returned HTTP 200 on December 7, 2026). Install counts are from the catalog API on the same date. Skills teach an agent how to work; the MCP servers above give it hands. Use both.
+
+- [blender-toolkit](https://agentskills.codes/skills/blender-toolkit) by Dev-GOM (175 installs): automates Blender tasks such as shapes, materials and Mixamo animation retargeting. Pair it with the community Blender server.
+- [aaa-modeling](https://agentskills.codes/skills/aaa-modeling) by PoBruno (0 installs): a modelling playbook written for the Blender MCP ("read BEFORE any modeling task", per its description). Zero installs, so read it before trusting it.
+- [unity-mcp-orchestrator](https://agentskills.codes/skills/unity-mcp-orchestrator) by CoplayDev (17 installs): teaches an agent to drive the Unity Editor through the MCP for Unity tools and resources.
+- [unity-editor-toolkit](https://agentskills.codes/skills/unity-editor-toolkit) by Dev-GOM (10 installs): controls the Unity Editor with a large command set over WebSocket.
+- [godot](https://agentskills.codes/skills/godot) by bfollington (1,044 installs): Godot file formats and conventions, the most-installed skill in this list.
+- [godot-gdscript-patterns](https://agentskills.codes/skills/godot-gdscript-patterns) by sickn33 (57 installs): signals, scenes and state machines for Godot 4.
+- [threejs](https://agentskills.codes/skills/threejs) by mrgoonie (35 installs) and [threejs-skills](https://agentskills.codes/skills/threejs-skills) by sickn33 (61 installs): scene, material and animation guidance for Three.js.
+- [react-three-fiber-expert](https://agentskills.codes/skills/react-three-fiber-expert) by mariomojicastyle (0 installs), [3d-web-experience](https://agentskills.codes/skills/3d-web-experience) by davila7 (35 installs) and [spline-3d-integration](https://agentskills.codes/skills/spline-3d-integration) by Anhvu1107 (0 installs): React Three Fiber, Drei and Spline patterns for the web.
+- [unreal-engine-cpp-pro](https://agentskills.codes/skills/unreal-engine-cpp-pro) by sickn33 (43 installs): UObject hygiene and performance patterns for Unreal C++, useful alongside the Unreal MCP server.
+- [game-development](https://agentskills.codes/skills/game-development) by davila7 (70 installs): routes to platform-specific game skills.
+
+For related guides on this site, see [best image and video MCP servers](https://agentskills.codes/blog/best-image-and-video-mcp-servers-2026), [best MCP servers for developers](https://agentskills.codes/blog/best-mcp-servers-for-developers-2026), [best browser MCP servers and skills](https://agentskills.codes/blog/best-browser-mcp-servers-and-skills-2026) and [best Claude Code skills for web design](https://agentskills.codes/blog/best-claude-code-skills-for-web-design-2026). The standalone 3D generators (without the MCP angle) are covered on [AgentPedia](https://agentpedia.codes).
+
+## Best for X: decision table
+
+| If you need | Pick | Why |
+| --- | --- | --- |
+| Build a Blender scene from a prompt | MCP for Blender (community) | Installer, asset libraries, generation hooks |
+| Audit or document Blender files | Blender Lab MCP | Small, official, read-friendly prompts |
+| Console-fix loops in Unity | Unity official or CoplayDev | Console read, script edit, re-read |
+| No account, local-only Unity | IvanMurzak Unity-MCP local mode | Local server on 127.0.0.1 |
+| Godot 4.7+ game building | godot-ai | MIT, active releases, 26 clients |
+| Small local model with a tool limit | Godot MCP Pro Minimal mode (35 tools) | Smallest published mode in our sources |
+| Unreal editor automation with first-party support | Unreal MCP (official) | Toolset Registry and skills; Experimental |
+| Unreal 5.0 to 5.7 projects | EngineWire (ChiR24) | Claims 5.0 to 5.8 coverage |
+| Roblox scripts and playtests | Roblox Studio MCP | Built in, includes play mode |
+| Generate rigged props | Meshy or Tripo | Rig and animation tools |
+| Editable 3D scene for a website | Spline | Output stays editable |
+| Maya scene audit with approvals | Autodesk Assistant Maya MCP | Approve every script |
+| Web 3D code | Three.js / R3F skills | No bridge to run |
+
+## Common mistakes
+
+- **Running a scene server on your only copy of a file.** Blender's own page warns it executes model-written code without guards. Work on a copy.
+- **Installing from a random fork.** The Blender community README says the only official repository is `ahujasid/mcp-for-blender` and that it does not distribute ZIPs from other accounts.
+- **Counting stars as quality.** Coding-Solo/godot-mcp has the most Godot stars but was last pushed in April 2026, while godot-ai shipped a release on December 6, 2026.
+- **Following an archived guide.** The standalone Roblox Rust server is archived, and Tripo's original `tripo-mcp` has not been pushed since April 2025.
+- **Ignoring tool-count limits.** Godot MCP Pro ships 100, 88 and 35 tool modes because some clients cap tool counts. Load only what you need.
+- **Assuming credits are interchangeable.** Meshy, Tripo, Spline and Unity each have their own credit systems, and unused credits mostly do not roll over.
+- **Letting an agent spend unattended.** Generation is metered. Set a spend ceiling before an unattended run.
+
+## Buying and setup checklist
+
+1. Name the host application and version (Blender 5.1+, Unity 6+, Godot 4.7+, Unreal 5.8 or later, Maya 2027.3+).
+2. Decide official or community, and read the licence (GPL-3.0, MIT, Apache-2.0, proprietary).
+3. Check how the server runs code: sandboxed, approved per script or unguarded.
+4. Check where data goes: local socket, cloud relay, or hosted OAuth server.
+5. Confirm your agent client's tool limit against the server's tool count.
+6. Put the project under version control and work on a copy.
+7. Check dated pricing and credit rules again before a long run.
+8. Install one matching skill from the catalog so the agent follows your conventions.
+9. Run a read-only request first (list objects, read the console, check your credit balance).
+10. Keep telemetry settings in mind: community Blender and godot-ai both document opt-out switches.
+
+## How we evaluated
+
+We did not install or run any of these servers inside Blender, Unity, Godot, Unreal, Roblox Studio, Maya or Spline, so nothing here is a hands-on performance claim. This is a research-based comparison built from primary sources on December 7, 2026:
+
+- GitHub repository data (stars, licence, last push, latest release) pulled live through the GitHub API for 18 repositories.
+- Vendor documentation and pricing pages fetched on the same day: Blender Lab, Unity, Epic, Roblox Creator Hub, Meshy, Tripo, Spline and Autodesk.
+- README files for each community server.
+- The agentskills.codes catalog API, with every linked skill page checked for HTTP 200.
+- X posts verified through the public syndication endpoint, and YouTube titles verified through oEmbed.
+
+When two official pages disagreed (Unity's beta gating and the Godot MCP Pro tool count), we said so. No neutral benchmark for 3D MCP servers exists as far as we found, so we do not rank on speed or accuracy. Where a price could not be retrieved, we left it out and flagged it.
+
+## FAQ
+
+### What is the best MCP server for Blender?
+
+For building scenes, the community MCP for Blender (formerly `blender-mcp`) is the most popular and the most complete, with 37,743 GitHub stars as of December 7, 2026. For analysis and documentation, the official Blender Lab MCP server is a smaller, auditable alternative. Both run code inside Blender, so work on a copy.
+
+### Is there an official Blender MCP server?
+
+Yes. Blender Lab publishes a lightweight MCP server at blender.org/lab/mcp-server for Blender 5.1 or newer (releases from April 2026, latest we saw v1.0.3 on September 11, 2026). The popular `mcp-for-blender` project is third-party, and its README says it is not made by Blender.
+
+### Is Unity's MCP server free?
+
+Unity's AI FAQ says the MCP server is free, needs no credits and has no concurrency limits. Its May 2026 blog lists an active trial or subscription to the AI beta as a prerequisite, and its plans table lists concurrent MCP connections (3 on Pro, 5 on Enterprise and Industry). Treat the gating as unclear and check your dashboard. The CoplayDev and IvanMurzak community servers are free.
+
+### Does Godot have an official MCP server?
+
+We found none. The leading options are community projects: godot-ai (MIT, Godot 4.7+), Coding-Solo/godot-mcp, the paid Godot MCP Pro and IvanMurzak/Godot-MCP.
+
+### Is Unreal Engine's MCP ready for production?
+
+Epic labels Unreal MCP Experimental and warns that APIs and data formats may change. Use it for editor automation and prototyping, and be cautious about depending on it in a shipping pipeline.
+
+### Which Claude Code setup works for Blender?
+
+Run `claude mcp add blender uvx mcp-for-blender`, install the add-on with `uvx mcp-for-blender install-addon`, enable it in Blender and ask Claude to build something. The README also offers a one-command installer that configures several clients.
+
+### Can Meshy or Tripo generate models from inside Claude or Cursor?
+
+Yes. Meshy's remote server is at `https://mcp.meshy.ai/mcp` and Tripo Studio MCP is at `https://msapi.tripo3d.ai/mcp`, both with OAuth. Generation costs credits on your account.
+
+### How much does Spline's MCP server cost?
+
+The MCP server is included with Spline plans, with daily tool call caps: 20 on Free, 100 on Hobby ($15 per month), 200 on Pro ($30) and 400 on Max ($70), as of December 7, 2026.
+
+### Is there a Three.js MCP server?
+
+We could not verify one. Three.js work is best served by catalog skills such as `threejs`, `threejs-skills` and `react-three-fiber-expert`, which teach the agent the library.
+
+### Is Roblox Studio's MCP server built in?
+
+Yes. The Creator Hub docs describe it as built into Roblox Studio, running locally over stdio. The older standalone Rust server on GitHub is archived.
+
+### Can an AI agent control Maya?
+
+Autodesk Assistant in Maya 2027.3 and later can use Maya MCP server tools in Tech Preview, with read-only as the default and a script approval step in read-write mode. The community `dcc-mcp-maya` adapter documents Maya 2026 examples and installs through the `dccmcp` CLI.
+
+### Are these MCP servers safe?
+
+They are as safe as the code your model writes. Blender warns that its server runs LLM-generated code without guards. Maya requires approval of each script. Use copies, version control and a read-only first request, and install only from official repositories.
+
+### What are the best agent skills for 3D and game development?
+
+The most installed in the catalog is `godot` (1,044 installs as of December 7, 2026). For Blender see `blender-toolkit`, for Unity see `unity-mcp-orchestrator`, and for web 3D see `threejs-skills`. All are linked above.
+
+## Sources
+
+All sources were fetched on December 7, 2026 unless noted.
+
+- [MCP for Blender README and releases, ahujasid/mcp-for-blender](https://github.com/ahujasid/mcp-for-blender)
+- [MCP for Blender site and Premium pricing](https://www.mcp-for-blender.com/)
+- [Blender Lab MCP server page](https://www.blender.org/lab/mcp-server/) and [project repository](https://projects.blender.org/lab/blender_mcp)
+- [MCP News: Blender MCP maintainer account takeover, August 11, 2026](https://mcp-news.com/news/blender-mcp-maintainer-github-account-takeover)
+- [Unity blog: get started with MCP, May 11, 2026](https://unity.com/blog/unity-ai-mcp-how-to-get-started), [Unity AI tools FAQ](https://unity.com/features/ai) and [Unity plans](https://unity.com/products)
+- [CoplayDev/unity-mcp](https://github.com/CoplayDev/unity-mcp) and [IvanMurzak/Unity-MCP](https://github.com/IvanMurzak/Unity-MCP)
+- [hi-godot/godot-ai](https://github.com/hi-godot/godot-ai), [Coding-Solo/godot-mcp](https://github.com/Coding-Solo/godot-mcp), [youichi-uda/godot-mcp-pro](https://github.com/youichi-uda/godot-mcp-pro) and [IvanMurzak/Godot-MCP](https://github.com/IvanMurzak/Godot-MCP)
+- [Epic: Unreal MCP in Unreal Editor](https://dev.epicgames.com/documentation/unreal-engine/unreal-mcp-in-unreal-editor) and [ChiR24/Unreal_mcp](https://github.com/ChiR24/Unreal_mcp)
+- [Roblox Creator Hub: Studio MCP server](https://create.roblox.com/docs/studio/mcp), [Roblox newsroom, April 15, 2026](https://about.roblox.com/newsroom/2026/04/roblox-studio-going-agentic) and [Roblox/studio-rust-mcp-server](https://github.com/Roblox/studio-rust-mcp-server)
+- [Meshy remote MCP docs](https://docs.meshy.ai/en/api/remote-mcp), [Meshy API pricing](https://docs.meshy.ai/en/api/pricing), [Meshy pricing](https://www.meshy.ai/pricing) and [meshy-dev/meshy-mcp-server](https://github.com/meshy-dev/meshy-mcp-server)
+- [Tripo-Developer/Tripo-Studio-MCP](https://github.com/Tripo-Developer/Tripo-Studio-MCP) and [Tripo pricing](https://www.tripo3d.ai/pricing)
+- [Spline MCP server docs](https://docs.spline.design/generate/spline-mcp-server), [Spline pricing](https://spline.design/pricing) and [splinetool/spline-skills](https://github.com/splinetool/spline-skills)
+- [Autodesk Assistant for Maya (2027 help)](https://help.autodesk.com/cloudhelp/2027/ENU/Maya-Assistant/files/MAYA_ASSISTANT.html) and [dcc-mcp/dcc-mcp-maya](https://github.com/dcc-mcp/dcc-mcp-maya)
+- [mrdoob/three.js](https://github.com/mrdoob/three.js) and [pmndrs/react-three-fiber](https://github.com/pmndrs/react-three-fiber)
+- [Synagy: Unity AI pricing in 2026, October 30, 2026](https://synagy.org/blog/unity-ai-pricing) (third-party; consistent with Unity's pages)
+- [Model Context Protocol](https://modelcontextprotocol.io)
+- [agentskills.codes catalog API](https://agentskills.codes/api/v1/skills?q=blender&limit=50)
