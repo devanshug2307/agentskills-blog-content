@@ -1,0 +1,644 @@
+"Best AI video editing agent" is a slightly misleading question, because the agent is whichever one you already run (Claude Code, Codex, Cursor, Gemini CLI, OpenCode, Hermes). What decides the result is the procedure and the tools you hand it: a skill that teaches it a video framework, or an MCP server that lets it search, cut and caption footage somewhere else. The agentskills.codes catalog holds 11,524 skills as of December 7, 2026, and a search returns 145 for "video", 45 for "youtube", 14 for "remotion", 14 for "whisper", 10 for "ffmpeg", 6 for "subtitles" and only 4 for "hyperframes". Installs are tiny almost everywhere (the most-installed video skill we found has 101, and most have fewer than 30), so install counts cannot choose for you and the upstream source has to.
+
+We read the catalog page and the upstream GitHub source for about twenty candidates, kept ten, and ranked them on four things: how much real editing work the skill or server does, how recently its source changed, how much of it survives the catalog's hosted zip, and what it costs once you leave the free tier. **HyperFrames** wins as an all-round open source stack for editing footage, captions and motion graphics. **Remotion** wins when you want video as React code. **VideoDB** is the pick when the agent should search inside video through a hosted MCP server, and **ButterCut** is the pick when the output has to land in Premiere, Final Cut or DaVinci Resolve. Several catalog entries are older copies of a project that has moved on, and we say which ones below.
+
+{% youtube id="4iMWm0aOx8E" title="How to Connect HeyGen Hyperframes to Any AI Agent (Beginner Tutorial)" /%}
+
+*A tutorial from HeyGen's own channel on connecting HyperFrames to an AI agent. We confirmed the id and title through YouTube oEmbed on December 7, 2026 and did not watch it end to end.*
+
+## Short answer: which video skill to install first
+
+- **Best overall:** [HyperFrames](https://hyperframes.heygen.com) (catalog entries [General Video](https://agentskills.codes/skills/general-video) and [Website to HyperFrames](https://agentskills.codes/skills/website-to-hyperframes)). Apache-2.0, 97,026 GitHub stars on December 7, 2026, a CLI that renders HTML to MP4, a free Studio app and a hosted MCP connector in beta.
+- **Best for code-driven video:** [Remotion](https://agentskills.codes/skills/remotion). The official upstream set (13 `remotion-*` skill folders) was updated the day we checked. The catalog copy is from January 22, 2026, so install the official set.
+- **Best for searching inside video, and the best MCP server here:** [VideoDB](https://agentskills.codes/skills/videodb-skills). A hosted server at `https://mcp.videodb.io/mcp` that its README says exposes 89 tools, plus an SDK skill pack.
+- **Best for handing a cut to a professional editor:** [ButterCut](https://agentskills.codes/skills/setup). Exports to Premiere, Final Cut and DaVinci Resolve, $49 a year on top of your Claude subscription.
+- **Best free subtitle pipeline:** [VideoCaptioner](https://agentskills.codes/skills/videocaptioner). One CLI command from speech to a subtitled MP4, GPL-3.0.
+- **Best free, general-purpose building block:** [Media Processing](https://agentskills.codes/skills/media-processing) for FFmpeg recipes. We ran the equivalent FFmpeg commands and they worked.
+- **Best for turning YouTube videos into clips:** [YouTube Clipper](https://agentskills.codes/skills/youtube-clipper), with chapter analysis and bilingual subtitles.
+- **Best for CapCut and Jianying drafts:** [VectCutAPI](https://agentskills.codes/skills/vectcut-api), the only entry here with a local MCP server for a consumer editor.
+- **Best for transcripts:** [YouTube Transcript](https://agentskills.codes/skills/youtube-transcript), 68 installs, the second most installed in this set.
+- **Best workflow thinking, not a tool:** [Video Editing](https://agentskills.codes/skills/video-editing), a pipeline guide from the ECC project.
+- **Best open source:** HyperFrames (Apache-2.0), VectCutAPI (Apache-2.0), YouTube Clipper, YouTube Transcript and Video Editing (MIT), VideoCaptioner (GPL-3.0). Licenses are the repository license from the GitHub API or the license text we read on December 7, 2026.
+- **Best free option:** Media Processing, VideoCaptioner, YouTube Clipper, YouTube Transcript and Video Editing cost nothing to install. HyperFrames and Remotion are free for most individuals, with paid tiers described below.
+- **Biggest trap:** the catalog zip for every skill here holds only `SKILL.md`. Where the upstream folder ships scripts or reference files, the zip leaves them out.
+
+## What a video editing agent actually does
+
+Four jobs hide inside the phrase, and the skills here split along them.
+
+1. **Understand footage.** Transcribe it, find scenes, search by what was said or shown. VideoDB, ButterCut and YouTube Transcript live here.
+2. **Cut and assemble.** Trim, join, reframe to vertical, build a rough cut. ButterCut, VideoDB, YouTube Clipper, VectCutAPI and plain FFmpeg do this.
+3. **Add text and graphics.** Captions, titles, charts, maps, kinetic type. HyperFrames and Remotion treat video as code, and VideoCaptioner burns subtitles.
+4. **Hand off or render.** Write an MP4, or write a project file that a human opens in Premiere, Final Cut, Resolve, CapCut or Jianying.
+
+No single skill covers all four. The Video Editing entry below makes that point directly: its own pipeline chains capture, an agent, FFmpeg, Remotion, voice and music generators, and a finishing editor, and says not to make one tool do everything. If you are looking for generation instead (prompt in, clip out), our sister post on [image and video MCP servers](https://agentskills.codes/blog/best-image-and-video-mcp-servers-2026) covers Runway, Luma, Kling, fal and others. This post is about editing, captioning and rendering.
+
+## Master comparison table
+
+Catalog installs and views come from the agentskills.codes API on December 7, 2026. Stars, licenses and commit dates come from the GitHub API the same day. Prices come from vendor pages we fetched on December 7, 2026.
+
+| Skill | Upstream source | Catalog installs | Pricing | Open source | Key limit | Standout |
+| :-- | :-- | :-- | :-- | :-- | :-- | :-- |
+| {% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-video-skills-and-mcp-servers-for-ai-agents-2026/logos/hyperframes.png" name="HyperFrames" size=24 /%} HyperFrames | heygen-com/hyperframes (catalog: General Video, Website to HyperFrames) | 0 and 0 | Framework and CLI $0; Studio Free $0, Pro $25/month | Yes (Apache-2.0) | Official skills are not in the catalog; the two catalog entries are third-party | Footage editing, captions, motion graphics, hosted MCP (beta) |
+| {% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-video-skills-and-mcp-servers-for-ai-agents-2026/logos/remotion.png" name="Remotion" size=24 /%} Remotion | remotion-dev/skills (catalog copy from davila7) | 29 | Free for individuals and up to 3 employees; Creators $25/seat/month; Automators $0.01/render, $100/month minimum | Source-available, custom license | Catalog copy last changed January 22, 2026 | Official skill set with 13 sub-skills, React compositions, OpenTimelineIO export |
+| {% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-video-skills-and-mcp-servers-for-ai-agents-2026/logos/videodb.png" name="VideoDB" size=24 /%} VideoDB | video-db/skills (catalog copy from FISCFED9/CLI) | 0 | Usage rates; $10 free credits, no card | Skills MIT; the service is hosted | MCP server takes public URLs, not local files; catalog copy says $20 credits | Search inside video, 89-tool MCP server |
+| {% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-video-skills-and-mcp-servers-for-ai-agents-2026/logos/buttercut.png" name="ButterCut" size=24 /%} ButterCut | barefootford/buttercut | 12 (setup skill) | $49/year plus your Claude subscription | Source-available (PolyForm Noncommercial with a commercial-output permission) | Catalog has only the setup skill; Mac on Apple silicon, Windows in beta | Rough cuts exported to Premiere, Final Cut, Resolve |
+| VideoCaptioner | WEIFENG2333/VideoCaptioner | 0 | Free engines; LLM key optional | Yes (GPL-3.0) | Free engines are third-party services; we did not run it | One command from speech to a subtitled MP4 |
+| {% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-video-skills-and-mcp-servers-for-ai-agents-2026/logos/media-processing.png" name="Media Processing" size=24 /%} Media Processing | mrgoonie/claudekit-skills | 12 | Free | Repo has no detected license; FFmpeg is LGPL or GPL depending on build | Zip keeps 1 of 16 upstream files; no subtitle coverage | FFmpeg and ImageMagick recipes |
+| {% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-video-skills-and-mcp-servers-for-ai-agents-2026/logos/youtube-clipper.png" name="YouTube Clipper" size=24 /%} YouTube Clipper | op7418/Youtube-clipper-skill | 11 | Free | Yes (MIT) | Chinese SKILL.md; needs FFmpeg with libass | Download, chapter, clip, bilingual subtitles |
+| {% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-video-skills-and-mcp-servers-for-ai-agents-2026/logos/vectcutapi.png" name="VectCutAPI" size=24 /%} VectCutAPI | sun-guannan/VectCutAPI | 11 | Repo free; hosted vectcut.com pricing not verified | Yes (Apache-2.0) | Needs CapCut or Jianying; Chinese SKILL.md | CapCut drafts through a local MCP server |
+| {% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-video-skills-and-mcp-servers-for-ai-agents-2026/logos/youtube-transcript.png" name="YouTube Transcript" size=24 /%} YouTube Transcript | michalparkola/tapestry-skills-for-claude-code | 68 | Free | Yes (MIT) | Relies on yt-dlp working against YouTube | Subtitles first, Whisper only with confirmation |
+| Video Editing | affaan-m/ECC (catalog copy from DrinkBoooz/PyTrade) | 0 | Free; ElevenLabs and fal.ai are optional paid layers | Yes (MIT) | A workflow guide, not a tool; catalog copy is a mirror | Raw footage to short-form pipeline |
+
+
+## 1. HyperFrames
+
+{% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-video-skills-and-mcp-servers-for-ai-agents-2026/logos/hyperframes.png" name="HyperFrames" size=40 /%}
+
+HyperFrames is HeyGen's open source video framework: you (or your agent) write a composition in HTML, preview it in a browser, and render it to MP4 or WebM. The repository `heygen-com/hyperframes` describes itself as an open source AI video editor, carries the Apache-2.0 license and had 97,026 stars on December 7, 2026, with a push the same day. It is the most active project in this roundup, and it is the only one that ships all three layers an agent needs: skills, a CLI and a hosted connector.
+
+One caveat before the details. The two catalog entries that mention HyperFrames, [General Video](https://agentskills.codes/skills/general-video) (from Sma1lboy/kobe) and [Website to HyperFrames](https://agentskills.codes/skills/website-to-hyperframes) (from anton-abyzov/vskill), are third-party skills, both with 0 installs, and neither is HeyGen's official set. HeyGen's own repository has a `skills/` folder with nine entries as of December 7, 2026: `hyperframes`, `hyperframes-cli`, `hyperframes-registry`, `media-use`, `remotion-to-hyperframes`, `reverse-any-video`, `slideshow`, `style-sampling` and `figma`. Install the official ones for real work and treat the catalog pages as a way to read how others wrote HyperFrames workflows.
+
+{% figure src="https://hyperframes.studio/og-2026-08.png" alt="HyperFrames Studio social card" caption="HyperFrames Studio, the free browser editor built on the open source framework. Source: HyperFrames (hyperframes.studio)" /%}
+
+**Who it is for:** people who want an agent to produce finished videos with captions, titles, brand styling and motion, and who are comfortable with either a CLI or a chat connector.
+
+**Key features**
+
+- A CLI with `init`, `preview`, `render`, `capture` (capture a website for video production), `lint`, `check`, `snapshot`, `beats`, `audio` and `normalize-audio`. We ran `npx -y hyperframes --version` on December 7, 2026 and it printed 0.10.21, and `--help` listed those commands. We did not render a video.
+- A skill pack installed with `npx skills add heygen-com/hyperframes` (pick "Core Skills" in the picker), as a Claude Code plugin (`claude plugin install hyperframes@hyperframes`), or updated with `npx hyperframes skills update`.
+- HyperFrames Studio, a free browser editor, with features the vendor announced on X in October 2026: "Reference Any Video", brand kits, 75+ caption styles and script-based editing with automatic removal of pauses and filler words.
+- A hosted MCP connector at `https://mcp.heygen.com/mcp/hyperframes/` for Claude, ChatGPT and Grok. HeyGen's guide labels the path beta, requires a HeyGen account and says ChatGPT access is limited to Business, Enterprise and Edu workspaces.
+
+{% x id="2110784695634178256" /%}
+
+{% x id="2112960682526490691" /%}
+
+{% x id="2113670541274144802" /%}
+
+**Pros**
+
+- Open source under Apache-2.0, with an active release cadence (the CLI was at 0.10.21 on the day we checked).
+- Skills, CLI and MCP connector come from the same vendor, so the pieces fit each other.
+- Free Studio plan and a free CLI; unlimited local exports on the free Studio plan.
+- Covers footage editing (captions, script-based cuts) and generated motion graphics in one place.
+
+**Cons**
+
+- The catalog entries are third-party and unused (0 installs each); the official skills live on GitHub.
+- The hosted connector is beta, and HeyGen warns that availability, features, credits and plan requirements can change.
+- Cloud exports, background removal and Reverse any video are not on the free Studio plan.
+- Credits rather than flat limits govern the AI features, so heavy use needs a paid plan.
+
+**Benefits for an agent workflow:** an agent can scaffold, lint, preview and render from a terminal, which gives it checkable output at each step (`check` is described as lint, runtime validation and layout inspection as one gate). Non-coders can use the Studio or the connector instead.
+
+**Pricing (as of December 7, 2026):** framework and CLI $0. HyperFrames Studio Free: $0 with 20,000 credits to start, 3 AI video clips a month and unlimited local exports. HyperFrames Studio Pro: $25 a month with 25,000 credits a month, the built-in HyperFrames agent that runs on Pro credits (no Claude or other AI plan needed), Reverse any video and team review. The pricing page says Pro is separate from HeyGen plans.
+
+**Free tier:** yes, as above.
+
+**Standout use case:** turning a website into a launch video. The Website to HyperFrames entry runs a seven-step capture and build workflow, and the official CLI has a `capture` command for the same job.
+
+**Skip it if** your footage needs frame-accurate handoff to Premiere or Resolve (it renders MP4 or WebM), or you need a stable, non-beta hosted connector today.
+
+```bash
+ # Official skills (pick "Core Skills" in the picker)
+npx skills add heygen-com/hyperframes
+ # Scaffold, preview and render a project
+npx hyperframes init my-video
+npx hyperframes preview
+npx hyperframes render
+```
+
+## 2. Remotion
+
+{% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-video-skills-and-mcp-servers-for-ai-agents-2026/logos/remotion.png" name="Remotion" size=40 /%}
+
+Remotion makes video out of React components: every frame is a function of the frame number, so an agent can write a composition, render it and iterate. The [catalog entry](https://agentskills.codes/skills/remotion) (id 1435, 29 installs, 52 views) is the most-installed video framework skill in the set, but it is a January 22, 2026 copy from davila7/claude-code-templates (34,885 stars, MIT). Remotion itself now maintains an official set in `remotion-dev/skills` (about 8,900 stars, last commit December 7, 2026). That set is one `remotion-best-practices` skill with 13 sub-skill folders: captions, create, docs, elements, interactivity, license, maps, markup, multimedia, render, saas, studio and upgrade.
+
+The catalog copy covers the basics well: compositions, frame-based animation with `useCurrentFrame()`, audio, video and image assets, charts, captions, 3D with Three.js, transitions, Tailwind and Lottie. The upstream folder behind that entry has 32 files (reference guides and code assets); the hosted zip has one. The official set adds things the catalog copy predates: maps, a render skill, a SaaS skill and a license skill.
+
+{% figure src="https://www.remotion.dev/img/social-preview.png" alt="Remotion social preview image" caption="Remotion's own social preview. Source: Remotion (remotion.dev)" /%}
+
+{% x id="2013626968386765291" /%}
+
+**Who it is for:** developers who want programmatic, repeatable video: data-driven explainers, templated social clips, product demos rendered from code, and apps that render video for their users.
+
+**Pros**
+
+- Mature framework (about 78,200 stars on `remotion-dev/remotion`, pushed December 7, 2026) with an official agent skill set the vendor announced on X on January 20, 2026.
+- Code is the source of truth, so changes are diffable and reviewable.
+- Official install paths for several agents: Remotion's README lists Claude Code, Codex, Cursor, Kimi Code and OpenCode.
+- Its docs describe rendering a video or still, or exporting an editable OpenTimelineIO timeline.
+
+**Cons**
+
+- Not open source in the usual sense. The GitHub license shows as "NOASSERTION" because Remotion uses its own license: free for individuals, for-profit organizations with up to 3 employees, non-profits and evaluation; larger companies need a Company License.
+- It makes video from code; it does not edit raw footage with the speed that a footage tool does.
+- The catalog copy is older than the official skills, so newer features are missing from it.
+
+**Benefits for an agent workflow:** a well-specified, checkable target (it either renders or it does not), and skills that tell the agent which Remotion APIs to use instead of guessing.
+
+**Pricing (as of December 7, 2026, from remotion.dev/docs/license/pricing):** Free License for individuals and for-profit organizations of up to 3 people, with all features and unlimited commercial use. Company License: Remotion for Creators at $25 a month per seat (manual, local video creation, including using AI agents and Remotion Studio); Remotion for Automators at $0.01 per render with a $100 a month minimum (batch rendering and products that render video for users). Enterprise License starts at $500 a month. Eligibility rules are on the license page, so check them before you ship commercially.
+
+**Free tier:** yes, for the groups listed above.
+
+**Standout use case:** a branded, data-driven video series where an agent edits a React file and re-renders.
+
+**Skip it if** you are a for-profit company with more than three people and want zero license paperwork, or you mostly cut existing footage.
+
+```bash
+ # In an existing Remotion project (official)
+npx remotion skills add
+ # Or anywhere, with the skills CLI
+npx skills add remotion-dev/skills
+ # New project, install all skills without a prompt
+npx create-video@latest --skills
+```
+
+{% youtube id="4N_TfYVNM7k" title="Claude Code is Taking Video Editor Jobs Now (Remotion Skills)" /%}
+
+*A Chase AI walkthrough of Remotion skills with Claude Code. We confirmed the id, title and channel through YouTube oEmbed on December 7, 2026 and did not watch it in full.*
+
+## 3. VideoDB
+
+{% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-video-skills-and-mcp-servers-for-ai-agents-2026/logos/videodb.png" name="VideoDB" size=40 /%}
+
+VideoDB is the one entry here that gives an agent a real MCP server for video. The service stores and indexes your video in the cloud, and the agent can search inside it by what was said or shown, transcribe, subtitle, clip, reframe and compose. The upstream repository `video-db/skills` (161 stars, MIT, last commit December 3, 2026) documents two ways in: connect the hosted MCP server at `https://mcp.videodb.io/mcp` (Streamable HTTP, with a one-time login to your VideoDB account), or install the skills with `npx skills add video-db/skills` so a coding agent can drive the Python SDK.
+
+The README says the MCP server exposes 89 tools over your VideoDB account for upload, transcribe, subtitle, search, ask, clip, reframe, compose and live streams. We could not authenticate, so we did not count them: an unauthenticated request to the endpoint returned HTTP 401, which is what a login-gated server should do.
+
+The [catalog entry](https://agentskills.codes/skills/videodb-skills) is a different copy: id 14763, 0 installs, taken from FISCFED9/CLI (1 star, last commit May 19, 2026) rather than from VideoDB's own repository. It is a good summary of the SDK (upload, search, transcripts, edit, subtitles, AI generate, capture, transcode, stream), but it is not the maintained source.
+
+{% figure src="https://videodb.io/og/home.png" alt="VideoDB home page social card" caption="VideoDB's social card. Source: VideoDB (videodb.io)" /%}
+
+**Who it is for:** teams who have a lot of footage (meetings, lectures, streams, libraries) and want an agent to find moments and cut them, rather than build a polished timeline by hand.
+
+**Pros**
+
+- A real, documented hosted MCP server, with copy-paste setup for Claude Code and Cursor.
+- Search by speech or visual scene, which none of the other nine skills offer natively.
+- The SDK skill covers local files, which the MCP server does not.
+- Skills are MIT and maintained by the vendor.
+
+**Cons**
+
+- The MCP server takes public URLs and YouTube links, not local files; the README also says it does not generate media or dub and cannot capture a desktop.
+- Usage-based billing: the pricing page has a rate card and a cost estimator, and the estimator showed "unavailable right now" when we fetched it.
+- Vendor claims contradict each other on free credits. The upstream README and pricing page say $10 of credits with no card (the latest commit message reads "free credits are now $10"). The catalog copy of the skill still says $20.
+- The catalog copy has 0 installs and does not come from the vendor's repository.
+
+**Benefits for an agent workflow:** the agent asks questions of video ("find every place the speaker mentions pricing") instead of scrubbing it, and gets back clips or streaming links.
+
+**Pricing (as of December 7, 2026):** pay-as-you-go from a rate card covering scene processing, transcription, storage, transcoding, search, streaming, live video and editing or generation. Free to start with $10 of credits and no credit card. We did not verify any per-unit rate; read the live rate card.
+
+**Free tier:** $10 of credits, per the vendor's current README and pricing page.
+
+**Standout use case:** "find the three best 30-second moments in this hour-long recording and reframe them vertically."
+
+**Skip it if** your footage must stay on your machine, or you want a fixed monthly price.
+
+```bash
+ # Hosted MCP server for Claude Code (from the VideoDB README)
+claude mcp add --transport http videodb https://mcp.videodb.io/mcp
+ # Skills only (teaches the agent the Python SDK)
+npx skills add video-db/skills
+```
+
+
+## 4. ButterCut
+
+{% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-video-skills-and-mcp-servers-for-ai-agents-2026/logos/buttercut.png" name="ButterCut" size=40 /%}
+
+ButterCut is the only entry here built around a professional editor's handoff. Its homepage describes it as a set of skills that teaches Claude to assemble rough cuts, scenes and script cuts, then export them to Premiere, Final Cut or DaVinci Resolve. The pitch is deliberately narrow: "Edits video. Generates none." The product page says it indexes footage with transcripts, per-frame visual analysis and audio-visual clip summaries, then builds selects and scenes and exports an FCPXML, Premiere XML or Resolve-compatible file for you to finish by hand.
+
+The catalog page we found is the [Setup skill](https://agentskills.codes/skills/setup) (id 222, 12 installs, 89 views), which installs the dependencies (Homebrew, Ruby, Python, FFmpeg, WhisperX) and checks the platform. That is only the installer. The editing skills live in the upstream repository `barefootford/buttercut` (635 stars; its most recent release we found was v0.9.0 on September 14, 2026; the repo was pushed December 5, 2026), and the maintainer has since moved the shipped skills to a top-level `skills/` folder. The catalog copy still points at the old `.claude/skills/setup` path and mentions a `windows-setup.md` that the one-file zip does not contain.
+
+{% figure src="https://buttercut.io/assets/social-card.png" alt="ButterCut social card" caption="ButterCut's social card. Source: ButterCut (buttercut.io)" /%}
+
+{% youtube id="FBkfr1yWf_s" title="I Taught Claude Code to Edit Movies" /%}
+
+*A walkthrough by Andrew Ford, who also published ButterCut install and rough-cut videos. We confirmed the id and title through YouTube oEmbed on December 7, 2026. We did not check whether the channel is affiliated with the product.*
+
+**Who it is for:** working editors, YouTubers and documentary makers who already cut in Premiere, Final Cut or Resolve and want an assistant to do the log-and-select pass.
+
+**Key features:** footage indexing; rough cuts, scene assembly and script cuts; filler-free selects; export to the three main editors; runs on your existing Claude subscription; macOS on Apple silicon, with Windows in beta.
+
+**Pros**
+
+- The output is a project file, not a flattened video, so nothing is locked in.
+- A flat $49 a year, with a 30-day money-back guarantee stated on the homepage.
+- Built for long footage: it transcribes and visually indexes everything before editing.
+
+**Cons**
+
+- Paid, and not open source in the OSI sense. The license is PolyForm Noncommercial 1.0.0 with an Additional Permission that lets you use the software to produce outputs for any purpose, including commercial. It does not let you resell, host or embed the software in a product.
+- You need a Claude subscription on top ($49 does not include model usage).
+- macOS on Apple silicon is the primary platform; the Windows build is beta.
+- The catalog entry is only the setup skill.
+
+**Benefits for an agent workflow:** the agent does the slow part (watching and logging hours of footage) and leaves taste and finishing to the human, which is where an editor wants control.
+
+**Pricing (as of December 7, 2026):** $49 a year (ButterCut Pro). The homepage mentions a half-off first-year code for the Windows beta. A separate `/pricing` URL returned 404 when we checked, so the homepage is the source.
+
+**Free tier:** none we could find. The source repository is public, but the license limits what you can do with it.
+
+**Standout use case:** "pull every interview clip from the Embarcadero shoot and give me a rough select in Final Cut."
+
+**Skip it if** you want an open source license, a fully free stack, or something that runs without a Claude subscription.
+
+```bash
+ # Catalog setup skill (id 222) for Claude Code
+curl -L https://agentskills.codes/api/skills/download/222 -o skill.zip && unzip skill.zip -d ~/.claude/skills/setup
+ # Then, in Claude Code, say: "install buttercut"
+```
+
+## 5. VideoCaptioner
+
+
+[VideoCaptioner](https://agentskills.codes/skills/videocaptioner) is the cleanest answer to one specific job: transcribe speech, clean up and translate the subtitles, and burn them into the video. The upstream project `WEIFENG2333/VideoCaptioner` is GPL-3.0 with 16,725 stars as of December 7, 2026; the skill folder was last changed on March 29, 2026 and the repository was pushed on September 12, 2026. The catalog copy (id 18029) has 0 installs.
+
+The skill is a CLI wrapper. You `pip install videocaptioner`, and the skill tells the agent to run `videocaptioner <command> --help` before using any command, because the help output is the source of truth. The commands in the skill are `process` (the full pipeline), `transcribe`, `subtitle` (optimize or translate an existing file) and `synthesize` (burn subtitles in). Subtitle styles include an anime preset and a rounded-background mode, and there is a `--style-override` JSON option for colors.
+
+**Who it is for:** anyone who needs captions or translated subtitles on many videos, especially for Chinese and English content.
+
+**Pros**
+
+- One command from video to subtitled video: `videocaptioner process video.mp4 --asr bijian --translator bing --target-language en --subtitle-mode hard --quality high -o output.mp4`.
+- Free path with no API key: the skill lists `bijian` and `jianying` transcription and Bing or Google translation as free. An LLM key is only needed for subtitle optimization, re-segmentation and LLM translation.
+- Bilingual layouts (translation above or below the original) and ASS output without burning.
+- Large, active community by star count.
+
+**Cons**
+
+- The free engines are third-party services (we did not test their reliability or terms).
+- GPL-3.0 matters if you embed it in something you distribute.
+- We did not run VideoCaptioner and did not test subtitle quality on any language pair. We read its skill and README only.
+
+**Benefits for an agent workflow:** a deterministic command with documented flags is easy for an agent to call and to verify (the file either has subtitles or does not).
+
+**Pricing (as of December 7, 2026):** free software. LLM translation and optimization cost whatever your API provider charges; we did not price that.
+
+**Free tier:** the whole tool is free; see the engine caveat above.
+
+**Standout use case:** a batch of English lectures that need Japanese and Korean subtitles burned in.
+
+**Skip it if** you need captions animated word by word in the style of short-form social video (HyperFrames Studio and Remotion are better fits), or you cannot accept GPL-3.0.
+
+```bash
+pip install videocaptioner
+videocaptioner transcribe video.mp4 --asr bijian -o video.srt
+videocaptioner subtitle video.srt --translator bing --target-language en -o video_en.srt
+videocaptioner synthesize video.mp4 -s video_en.srt --subtitle-mode hard -o video_with_subs.mp4
+```
+
+## 6. Media Processing
+
+{% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-video-skills-and-mcp-servers-for-ai-agents-2026/logos/media-processing.png" name="Media Processing" size=40 /%}
+
+[Media Processing](https://agentskills.codes/skills/media-processing) (id 173, 12 installs, 120 views) is FFmpeg and ImageMagick knowledge for an agent. It comes from `mrgoonie/claudekit-skills` (2,249 stars; GitHub detects no license; the folder's last commit was November 6, 2025). It has a tool-selection table (FFmpeg for video and audio, ImageMagick for stills), install lines for macOS, Debian and Windows, and sections on encoding (H.264, H.265, VP9, AV1), streaming manifests (HLS, DASH), filters, hardware acceleration, thumbnails and batch work.
+
+It is the right kind of boring: FFmpeg is the engine under almost every other tool in this post, and an agent that knows the right flags makes fewer mistakes. The upstream folder has 16 files, including reference guides (`ffmpeg-encoding.md`, `ffmpeg-filters.md`, `ffmpeg-streaming.md`, `format-compatibility.md`) and Python scripts (`media_convert.py`, `video_optimize.py`, `batch_resize.py`). The hosted zip contains only `SKILL.md`, so the reference guides and scripts are missing. The `SKILL.md` has no mention of subtitles, SRT or libass, so do not expect it to burn captions.
+
+We did not run the skill, but we did run the kind of commands it teaches, on FFmpeg 7.1.1 on December 7, 2026: generating a 6 second test clip, cutting 3 seconds with re-encoding (exactly 3.0 seconds), cutting with `-c copy` (3.2 seconds, because stream copy snaps to the nearest keyframe), burning an SRT with the `subtitles` filter (6.0 seconds, exit code 0), extracting a frame to PNG, and a center-crop to 360 by 640 vertical. The takeaway for agents: prefer re-encoding when you need cuts that land on the exact frame.
+
+**Who it is for:** anyone whose video work is conversion, trimming, resizing, streaming prep and thumbnails.
+
+**Pros:** free; covers the commands you actually need; useful as the base layer for everything else.
+
+**Cons:** no detected license on the source repository; the zip is one file out of 16; last updated November 2025, so check codec advice against your FFmpeg version; no subtitle coverage.
+
+**Benefits for an agent workflow:** fewer hallucinated flags and a decision table for when to use FFmpeg versus ImageMagick.
+
+**Pricing:** $0. FFmpeg's own license depends on how it is built (LGPL or GPL, per ffmpeg.org/legal.html). **Free tier:** all of it.
+
+**Standout use case:** "make a web-ready H.264 version of this file and a poster frame."
+
+**Skip it if** you need captions, templated graphics or a timeline handoff.
+
+```bash
+ # Exact-frame trim (re-encodes), then a vertical center crop
+ffmpeg -ss 00:00:01 -to 00:00:04 -i src.mp4 -c:v libx264 -c:a aac cut.mp4
+ffmpeg -i src.mp4 -vf "crop=ih*9/16:ih,scale=360:640" -c:a copy vertical.mp4
+```
+
+## 7. YouTube Clipper
+
+{% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-video-skills-and-mcp-servers-for-ai-agents-2026/logos/youtube-clipper.png" name="YouTube Clipper" size=40 /%}
+
+[YouTube Clipper](https://agentskills.codes/skills/youtube-clipper) (id 1183, 11 installs, 55 views) turns a long YouTube video into short clips with bilingual subtitles. The upstream repo `op7418/Youtube-clipper-skill` has 2,423 stars, an MIT license and one commit date we could see, January 22, 2026 (a documentation change). The `SKILL.md` is in Chinese and describes six stages: environment check, download (video up to 1080p MP4 plus English VTT subtitles), chapter analysis (AI chapters at the 2 to 5 minute level, which the skill calls its core differentiator), user selection, clip and burn (translate to Chinese and English bilingual subtitles, burn them in), and output.
+
+The practical catch is in stage one. The skill checks that FFmpeg has libass, because standard Homebrew FFmpeg does not include it and cannot burn subtitles, and it tells you to install `ffmpeg-full`. On our test machine (Ubuntu, FFmpeg 7.1.1) the `subtitles` filter worked, so Linux packages may be fine, but check `ffmpeg -filters | grep subtitles` on yours.
+
+**Who it is for:** creators who repurpose long interviews, talks or podcasts into clips, especially for bilingual audiences.
+
+**Pros:** a complete, staged workflow that stops for your choice before cutting; MIT license; the skill calls six scripts (download, analyze, translate, clip, burn, summarize) for the mechanical steps.
+
+**Cons:** the skill text is in Chinese; it downloads from YouTube, so you are responsible for the rights to that content and for YouTube's terms; the catalog zip omits the `scripts/` folder the skill calls (`download_video.py`, `analyze_subtitles.py` and others), so install from GitHub if you want it to run; the source was last changed in January 2026.
+
+**Benefits for an agent workflow:** the human keeps the editorial decision (which chapters to keep) while the agent does download, subtitle parsing, translation and rendering.
+
+**Pricing:** free; model usage for chapter analysis and translation depends on your agent. **Free tier:** all of it.
+
+**Standout use case:** "give me the three best five-minute chapters from this conference talk with English and Chinese subtitles."
+
+**Skip it if** you do not want to maintain `yt-dlp` and FFmpeg, or the footage is not yours to download.
+
+## 8. VectCutAPI
+
+{% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-video-skills-and-mcp-servers-for-ai-agents-2026/logos/vectcutapi.png" name="VectCutAPI" size=40 /%}
+
+[VectCutAPI](https://agentskills.codes/skills/vectcut-api) (id 3354, 11 installs, 73 views) is for people who edit in CapCut or Jianying (剪映). The upstream project `sun-guannan/VectCutAPI` (2,417 stars, Apache-2.0, pushed December 1, 2026; the skill module was added January 25, 2026) exposes CapCut project drafts through an HTTP API and an MCP server. The agent calls endpoints such as `create_draft`, `add_video`, `add_audio`, `add_image`, `add_text`, `add_subtitle` (import SRT), `add_sticker`, `add_effect` and `add_video_keyframe`, then `save_draft` produces a draft you open in CapCut or Jianying to finish. There is also a batch script, `auto_video_editor.py`, for spreadsheet-driven production.
+
+The quick start says Python 3.10 or later, CapCut or Jianying installed, optional FFmpeg, then `python capcut_server.py` (HTTP, port 9001) and `python mcp_server.py` (MCP). The skill text calls the project cloud-based, but the steps we read run both servers yourself, so treat the "cloud" wording as marketing until you see otherwise. It is the only entry in this roundup that gives a local MCP server for a consumer editor.
+
+**Who it is for:** short-form producers in the CapCut ecosystem who want to automate assembly of text, subtitles, stickers and effects.
+
+**Pros:** drafts stay editable in a familiar editor; MCP plus REST; Apache-2.0; supports vertical, horizontal and square canvases (1080 by 1920, 1920 by 1080, 1080 by 1080 in the skill's docs).
+
+**Cons:** needs CapCut or Jianying installed; the skill text is in Chinese; the zip is the one `SKILL.md` out of four files in the upstream skill folder; we did not run the servers; we did not verify any pricing for the hosted vectcut.com site mentioned in the project materials.
+
+**Benefits for an agent workflow:** an agent can generate script, voiceover and clips elsewhere and have this assemble them into a draft instead of a flat file.
+
+**Pricing:** the repository is free. Hosted service pricing: not verified. **Free tier:** the open source server.
+
+**Standout use case:** a spreadsheet of products becomes 50 CapCut drafts for a human to polish.
+
+**Skip it if** you do not use CapCut or Jianying, or want a hosted service with a published price list.
+
+## 9. YouTube Transcript
+
+{% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-video-skills-and-mcp-servers-for-ai-agents-2026/logos/youtube-transcript.png" name="YouTube Transcript" size=40 /%}
+
+[YouTube Transcript](https://agentskills.codes/skills/youtube-transcript) (id 214, 68 installs, 277 views) is the most installed of the ten, and its job is small and useful: get the text of a YouTube video. It comes from `michalparkola/tapestry-skills-for-claude-code` (587 stars, MIT, folder last changed October 24, 2025). It follows an explicit priority order: check that `yt-dlp` is installed, list the available subtitles, try manual subtitles, fall back to auto-generated ones, and only as a last resort download audio and run Whisper, after showing you the file size and asking for confirmation.
+
+That order is the right instinct, because a captions file costs nothing and a Whisper run costs time. An agent that edits video usually starts with a transcript, which is why this sits at number nine and not lower.
+
+On December 7, 2026 we ran `yt-dlp --list-subs` against a public video with yt-dlp 2026.07.04. It warned that the version was more than 90 days old and that no title was found in the player responses. Our output was cut off before the subtitle table, so we did not confirm a clean subtitle listing, and that matches the skill's own premise: this approach depends on `yt-dlp` staying current with YouTube.
+
+**Pros:** free; MIT; cheap-first logic; the confirmation step before Whisper protects you from a surprise multi-gigabyte download.
+
+**Cons:** only YouTube; depends on `yt-dlp` working against YouTube at the time you run it; last updated October 2025; it produces a VTT file, so cleanup to plain text is a separate step the skill offers.
+
+**Benefits for an agent workflow:** the transcript is the input to almost every other task here (finding clips, writing captions, summarizing).
+
+**Pricing:** $0. **Free tier:** all of it.
+
+**Standout use case:** pull the transcript of a competitor's video, then ask the agent for a clip list.
+
+**Skip it if** your video is not on YouTube, or you already use VideoDB, which transcribes for you.
+
+## 10. Video Editing
+
+
+[Video Editing](https://agentskills.codes/skills/video-editing) (id 14829, 0 installs) is a workflow guide, not a tool, and it is the most opinionated text in this roundup. The catalog copy is a mirror from `DrinkBoooz/PyTrade`, and the maintained upstream is the ECC project, `affaan-m/ECC` (formerly everything-claude-code; 318,333 stars, MIT, pushed December 7, 2026; the `skills/video-editing` folder was last changed September 10, 2026). The catalog copy has 307 lines; the current upstream file has 337, so the mirror is behind.
+
+Its thesis is stated plainly: "AI video editing is useful when you stop asking it to create the whole video and start using it to compress, structure, and augment real footage." The pipeline has six layers: capture (Screen Studio or raw footage), organization with an agent, deterministic cuts in FFmpeg, programmable composition in Remotion, generated assets (ElevenLabs, fal.ai), and final polish in Descript or CapCut. It includes FFmpeg recipes (cut by timestamp, batch cuts from an edit decision list, concatenate, make proxies, extract audio, normalize loudness) and reframing from 16:9 to 9:16 or 1:1.
+
+**Who it is for:** anyone designing a repeatable footage-to-short-form pipeline who wants a checklist of which tool does which job.
+
+**Pros:** free; MIT; names the failure mode (asking one tool to do everything); includes concrete FFmpeg commands; pairs naturally with Remotion and VideoDB.
+
+**Cons:** it is guidance, so the agent still needs the tools; it recommends paid services (ElevenLabs, fal.ai, Descript) for some layers; the catalog copy is a mirror with 0 installs and is older than upstream.
+
+**Benefits for an agent workflow:** a planning scaffold. It tells the agent what to ask you, and which layer to reach for.
+
+**Pricing:** $0; the optional layers are paid by their own vendors and we did not price them. **Free tier:** the skill itself.
+
+**Standout use case:** turning a long screen recording into a tutorial with cuts, overlays and voiceover.
+
+**Skip it if** you want a tool that runs on its own.
+
+
+## Pricing table (as of December 7, 2026)
+
+Prices are from the vendor pages we fetched on December 7, 2026. Where a page did not render or a rate depends on usage, we say so instead of guessing.
+
+| Product | Free tier | Paid | Source and caveat |
+| :-- | :-- | :-- | :-- |
+| HyperFrames framework and CLI | Yes, Apache-2.0 | None | GitHub license and README |
+| HyperFrames Studio | Free: 20,000 credits to start, 3 AI video clips a month, unlimited local exports | Pro: $25 a month, 25,000 credits a month | hyperframes.studio/pricing; Pro is separate from HeyGen plans |
+| HyperFrames MCP connector | Needs a HeyGen account; plan requirements can change (beta) | Not stated on the guide page | hyperframes.heygen.com/guides/mcp |
+| Remotion | Free for individuals, for-profit organizations of up to 3 employees, non-profits and evaluation | Creators $25 per seat per month; Automators $0.01 per render with a $100 monthly minimum; Enterprise from $500 per month | remotion.dev/docs/license/pricing, last updated Dec 7, 2026 on the page |
+| VideoDB | $10 of credits, no credit card (README and pricing page); catalog copy says $20 | Pay-as-you-go from a rate card | videodb.io/pricing; the cost estimator was unavailable when we loaded it |
+| ButterCut | None found | $49 a year, plus your Claude subscription | buttercut.io homepage; `/pricing` returned 404 |
+| VideoCaptioner | Free software; free transcription and translation engines | LLM API costs if you use LLM features | Skill text; engine terms not checked |
+| Media Processing | Free | None | FFmpeg license varies by build |
+| YouTube Clipper | Free | None (model usage is yours) | GitHub README and skill |
+| VectCutAPI | Free, open source server | Hosted service pricing: not verified | GitHub README |
+| YouTube Transcript | Free | None | Skill text |
+| Video Editing | Free | Optional layers (ElevenLabs, fal.ai, Descript) priced by their vendors, not checked | Skill text |
+
+## Feature matrix
+
+"Yes" means documented in the skill, README or vendor page we read. "Partial" means documented but limited, or only in part of the product. "No" means we did not find it documented, not that it is impossible.
+
+| Capability | HyperFrames | Remotion | VideoDB | ButterCut | VideoCaptioner | Media Processing | YouTube Clipper | VectCutAPI | YouTube Transcript | Video Editing |
+| :-- | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: |
+| Edits existing footage | Yes | Partial | Yes | Yes | Partial | Yes | Yes | Yes | No | Yes |
+| Captions or subtitles | Yes | Yes | Yes | No | Yes | No | Yes | Yes | Partial | Partial |
+| Programmatic motion graphics | Yes | Yes | No | No | No | No | No | Partial | No | Partial |
+| Search inside video | No | No | Yes | Yes | No | No | No | No | Partial | No |
+| Exports a project for a human editor | No | Partial | No | Yes | No | No | No | Yes | No | Partial |
+| Offers an MCP server | Yes | No | Yes | No | No | No | No | Yes | No | No |
+| Runs fully on your machine | Yes | Yes | Partial | Partial | Partial | Yes | Partial | Partial | Yes | Yes |
+| Open source license | Yes | Partial | Partial | Partial | Yes | No | Yes | Yes | Yes | Yes |
+| Free to start | Yes | Yes | Yes | No | Yes | Yes | Yes | Yes | Yes | Yes |
+| Official upstream skills in the catalog | No | No | No | Partial | Yes | Yes | Yes | Yes | Yes | No |
+
+Notes on the "Partial" cells: Remotion's Studio and Player run locally, but its license is custom; VideoDB's skills are MIT but the service is hosted; ButterCut keeps footage on your machine but uses your Claude subscription for the model; VectCutAPI needs CapCut or Jianying installed; Video Editing lists Descript and CapCut as its final polish layer. "Official upstream skills in the catalog" means the catalog entry comes from the project's own repository.
+
+## Head-to-head: which to pick
+
+### HyperFrames vs Remotion
+
+Both make video from code. HyperFrames uses HTML and ships a free browser Studio, a CLI and a hosted connector; Remotion uses React and ships a mature player, renderer and cloud render options. If your team already writes React and wants component reuse, Remotion fits better, and its official skills (13 `remotion-*` folders upstream) are the best documented. If you want something an agent can use from a chat window or a CLI with no React project, and you want a free Studio for non-coders, HyperFrames is easier to start with. On license, HyperFrames is Apache-2.0; Remotion is free for small teams but needs a paid Company License above 3 employees. Pick Remotion for product engineering and templated series, HyperFrames for creators and marketers.
+
+### VideoDB vs ButterCut
+
+Both treat footage as something to understand before cutting. VideoDB is a hosted service with a real MCP server, usage-based pricing and the ability to search by speech or scene, but its MCP server cannot take local files. ButterCut runs on your Mac (Windows in beta), uses your Claude subscription, costs a flat $49 a year, and exports to the editors professionals already use. Choose VideoDB for large libraries and agent-driven search and clipping; choose ButterCut when a human editor will finish the cut and you want a project file.
+
+### VideoCaptioner vs YouTube Clipper
+
+Both burn subtitles into video. VideoCaptioner is a general captioning pipeline (any video file, free transcription engines, many styles). YouTube Clipper is a YouTube workflow: download, chapter analysis, a human choice of segments, clip, translate, burn. If you already have the file and want captions, use VideoCaptioner. If you start from a YouTube URL and want short clips, use YouTube Clipper. For both, check that your FFmpeg build supports the `subtitles` filter first.
+
+## Skills and MCP servers that work with these tools
+
+All ten products above are catalog skills or are reachable through one, and they link back to their pages: [General Video](https://agentskills.codes/skills/general-video) and [Website to HyperFrames](https://agentskills.codes/skills/website-to-hyperframes) (for HyperFrames), [Remotion](https://agentskills.codes/skills/remotion), [VideoDB](https://agentskills.codes/skills/videodb-skills), [ButterCut Setup](https://agentskills.codes/skills/setup), [VideoCaptioner](https://agentskills.codes/skills/videocaptioner), [Media Processing](https://agentskills.codes/skills/media-processing), [YouTube Clipper](https://agentskills.codes/skills/youtube-clipper), [VectCutAPI](https://agentskills.codes/skills/vectcut-api), [YouTube Transcript](https://agentskills.codes/skills/youtube-transcript) and [Video Editing](https://agentskills.codes/skills/video-editing).
+
+Other catalog entries that pair well with them. We confirmed each page returns 200 and read its catalog description on December 7, 2026. We downloaded the zips for most of them but did not run them, so treat these as leads:
+
+- [Video Report](https://agentskills.codes/skills/video-report) (id 2209, 7 installs, from remotion-dev): described as "Generate a report about a video". It comes from Remotion's own organization, which makes it a good companion to the Remotion skills.
+- [Video Frames](https://agentskills.codes/skills/video-frames) (id 688, 20 installs, from openclaw): extract frames or short clips with FFmpeg. The upstream repository commit for this skill is a removal of a bundled copy (September 8, 2026), so check whether it still exists upstream before depending on it.
+- [OpenAI Whisper](https://agentskills.codes/skills/openai-whisper) (id 690, from openclaw): local speech-to-text, the transcription step that sits before captioning and clip-finding. The upstream skill was last changed December 3, 2026.
+- [Video Downloader](https://agentskills.codes/skills/video-downloader) (id 25, 101 installs, from ComposioHQ): downloads YouTube videos with `yt-dlp` and is the most installed video-related skill we found. Its source folder was last changed December 29, 2025. Mind the rights to the content you download.
+- [yt-dlp](https://agentskills.codes/skills/yt-dlp) (id 366, 16 installs, from SecKatie): a skill wrapper for the `yt-dlp` downloader.
+- [Video Processor](https://agentskills.codes/skills/video-processor) (id 266, 17 installs, from basher83): audio extraction, format conversion and Whisper transcription.
+- [HeyGen Best Practices](https://agentskills.codes/skills/heygen-best-practices) (id 948, 3 installs, from davila7): guidance for HeyGen's avatar video API, a generation tool rather than an editor.
+- [Video Creation](https://agentskills.codes/skills/video-creation) (id 12297, 0 installs, from Sheldon-92): storytelling, motion design and audio judgment for coding agents. Zero installs, so read it before you trust it.
+
+On MCP servers: the catalog is skills, not servers, so the only MCP servers in this roundup are the ones its entries point to (VideoDB's hosted server, VectCutAPI's local `mcp_server.py` and HeyGen's HyperFrames connector). For generation-side servers (Runway, Luma, Kling, fal and more), see [Best Image and Video MCP Servers](https://agentskills.codes/blog/best-image-and-video-mcp-servers-2026). For browser automation that can record or drive web pages, see [Best Browser MCP Servers and Skills](https://agentskills.codes/blog/best-browser-mcp-servers-and-skills-2026). For picking and vetting skills in general, see [Best Claude Code Skills for Developers](https://agentskills.codes/blog/best-claude-code-skills-for-developers-2026) and [Best SEO and Marketing Skills for AI Agents](https://agentskills.codes/blog/best-seo-and-marketing-skills-for-ai-agents-2026), the closest sibling if the videos are for marketing.
+
+### Install commands
+
+The hosted zip pattern from the catalog, using each skill's id from the API on December 7, 2026. For Claude Code, unzip into `~/.claude/skills/<slug>`; for other clients use the folder in the works-with table below.
+
+| Skill | Id | Install (Claude Code) |
+| :-- | --: | :-- |
+| Remotion | 1435 | `curl -L https://agentskills.codes/api/skills/download/1435 -o skill.zip && unzip skill.zip -d ~/.claude/skills/remotion` |
+| VideoDB | 14763 | `curl -L https://agentskills.codes/api/skills/download/14763 -o skill.zip && unzip skill.zip -d ~/.claude/skills/videodb-skills` |
+| ButterCut Setup | 222 | `curl -L https://agentskills.codes/api/skills/download/222 -o skill.zip && unzip skill.zip -d ~/.claude/skills/setup` |
+| VideoCaptioner | 18029 | `curl -L https://agentskills.codes/api/skills/download/18029 -o skill.zip && unzip skill.zip -d ~/.claude/skills/videocaptioner` |
+| Media Processing | 173 | `curl -L https://agentskills.codes/api/skills/download/173 -o skill.zip && unzip skill.zip -d ~/.claude/skills/media-processing` |
+| YouTube Clipper | 1183 | `curl -L https://agentskills.codes/api/skills/download/1183 -o skill.zip && unzip skill.zip -d ~/.claude/skills/youtube-clipper` |
+| VectCutAPI | 3354 | `curl -L https://agentskills.codes/api/skills/download/3354 -o skill.zip && unzip skill.zip -d ~/.claude/skills/vectcut-api` |
+| YouTube Transcript | 214 | `curl -L https://agentskills.codes/api/skills/download/214 -o skill.zip && unzip skill.zip -d ~/.claude/skills/youtube-transcript` |
+| Video Editing | 14829 | `curl -L https://agentskills.codes/api/skills/download/14829 -o skill.zip && unzip skill.zip -d ~/.claude/skills/video-editing` |
+| General Video (HyperFrames) | 17443 | `curl -L https://agentskills.codes/api/skills/download/17443 -o skill.zip && unzip skill.zip -d ~/.claude/skills/general-video` |
+| Website to HyperFrames | 14607 | `curl -L https://agentskills.codes/api/skills/download/14607 -o skill.zip && unzip skill.zip -d ~/.claude/skills/website-to-hyperframes` |
+
+We downloaded and extracted eighteen catalog zips on December 7, 2026 (the eleven above plus seven of the leads) and each contained exactly one file, `SKILL.md`. That matters here more than in most categories, because the upstream folders for Remotion (32 files), Media Processing (16), VectCutAPI (4) and Video Editing (13 in the current ECC folder) ship references or scripts that the zip leaves out, and YouTube Clipper's skill calls six Python scripts that are not in its zip. For those, clone or install from the upstream repository, and use the catalog page to read and compare. Read the file before you install it; a skill is instructions your agent will follow, and the catalog does not audit them for you.
+
+### Works-with matrix
+
+Each client documents a skills folder that these `SKILL.md` folders fit. We checked the documentation pages on December 7, 2026 (all six returned 200); we did not install and run every skill in every client.
+
+| Client | Documented skill locations | These skills |
+| :-- | :-- | :-- |
+| Claude Code | `~/.claude/skills/<name>/SKILL.md`, `.claude/skills/<name>/SKILL.md` | Yes |
+| Codex | `$HOME/.agents/skills`, `$REPO_ROOT/.agents/skills` | Yes |
+| Cursor | `.agents/skills/` and `.cursor/skills/`, `~/.agents/skills/` and `~/.cursor/skills/` | Yes |
+| Gemini CLI | `~/.gemini/skills/` or `~/.agents/skills/`, `.gemini/skills/` or `.agents/skills/` | Yes |
+| OpenCode | `~/.config/opencode/skills`, `.opencode/skills`; also reads `~/.claude/skills` and `.agents/skills` | Yes |
+| Hermes | `~/.hermes/skills/`, `~/.agents/skills/`; `skills.external_dirs` in `config.yaml` | Yes |
+
+Two cautions. First, the skill file loading in a client is not the same as the tool underneath working: VideoCaptioner needs `pip install videocaptioner`, YouTube Clipper and YouTube Transcript need `yt-dlp`, and almost everything needs FFmpeg. Second, ButterCut itself is built for Claude and uses your Claude subscription; its setup skill will load in other clients, but we did not test whether the editing workflow runs outside Claude Code.
+
+## Where these skills come from
+
+| Skill | Source repository | Stars (Dec 7, 2026) | License (GitHub) | Last change to the skill folder |
+| :-- | :-- | --: | :-- | :-- |
+| HyperFrames | heygen-com/hyperframes | 97,026 | Apache-2.0 | Dec 7, 2026 (repo) |
+| General Video | Sma1lboy/kobe | 195 | MIT | Nov 9, 2026 |
+| Website to HyperFrames | anton-abyzov/vskill | 48 | MIT | Jun 16, 2026 |
+| Remotion (catalog copy) | davila7/claude-code-templates | 34,885 | MIT | Jan 22, 2026 |
+| Remotion (official) | remotion-dev/skills | about 8,900 | none detected | Dec 7, 2026 |
+| VideoDB (vendor) | video-db/skills | 161 | MIT | Dec 3, 2026 |
+| VideoDB (catalog copy) | FISCFED9/CLI | 1 | none detected | May 19, 2026 |
+| ButterCut | barefootford/buttercut | 635 | PolyForm Noncommercial plus an additional permission | May 7, 2026 (setup skill path) |
+| VideoCaptioner | WEIFENG2333/VideoCaptioner | 16,725 | GPL-3.0 | Mar 29, 2026 |
+| Media Processing | mrgoonie/claudekit-skills | 2,249 | none detected | Nov 6, 2025 |
+| YouTube Clipper | op7418/Youtube-clipper-skill | 2,423 | MIT | Jan 22, 2026 |
+| VectCutAPI | sun-guannan/VectCutAPI | 2,417 | Apache-2.0 | Jan 25, 2026 |
+| YouTube Transcript | michalparkola/tapestry-skills-for-claude-code | 587 | MIT | Oct 24, 2025 |
+| Video Editing (upstream) | affaan-m/ECC | 318,333 | MIT | Sep 10, 2026 |
+
+Star counts for large monorepos (ECC, claude-code-templates, claudekit-skills) say little about one folder's quality. We list them because readers ask, and we ranked on the folder's content, its recency and what the zip omits instead.
+
+## Best for X: decision table
+
+| If you want to... | Use | Why |
+| :-- | :-- | :-- |
+| Make branded videos from code with an agent | Remotion | Official skills, a mature renderer, editable timeline export |
+| Make videos from a chat window or a CLI, free to start | HyperFrames | Free Studio and CLI, hosted connector in beta |
+| Search a large video library and cut clips | VideoDB | Hosted MCP server with search by speech and scene |
+| Hand a rough cut to Premiere, Final Cut or Resolve | ButterCut | Exports project files; $49 a year |
+| Add translated subtitles to many files | VideoCaptioner | One command; free engines available |
+| Convert, trim, resize or prepare for streaming | Media Processing | FFmpeg recipes, no cost |
+| Turn a YouTube talk into short clips | YouTube Clipper | Chapter analysis and a human selection step |
+| Automate CapCut or Jianying drafts | VectCutAPI | Local MCP server and REST API |
+| Get text out of a YouTube video | YouTube Transcript | Subtitles first, Whisper only after confirmation |
+| Plan a footage-to-short-form pipeline | Video Editing | Layered workflow and FFmpeg commands |
+
+## Common mistakes
+
+- **Treating the zip as the product.** The hosted zip for every entry here is one file. If the upstream folder has scripts or references, install from the repository.
+- **Trusting install counts.** The largest number in this category is 101, and 5 of the 10 here have 12 or fewer. Check recency and the source instead.
+- **Cutting with `-c copy` and expecting frame accuracy.** In our test a 3 second cut came out at 3.2 seconds because stream copy lands on keyframes. Re-encode when exactness matters.
+- **Burning subtitles with an FFmpeg build that lacks libass.** YouTube Clipper warns that standard Homebrew FFmpeg cannot do it. Run `ffmpeg -filters | grep subtitles` first.
+- **Assuming a hosted MCP server can see your files.** VideoDB's takes public URLs and YouTube links, not local files.
+- **Forgetting the license.** Remotion needs a paid license for companies above 3 employees; ButterCut's license forbids reselling or hosting the software; VideoCaptioner is GPL-3.0.
+- **Downloading video you do not have rights to.** Several skills here wrap `yt-dlp`. Download your own content or content you are licensed to use.
+- **Expecting generation.** ButterCut says "Edits video. Generates none." and the Video Editing skill says the value is compression, not generation. If you want clips generated from prompts, use the tools in our [image and video MCP roundup](https://agentskills.codes/blog/best-image-and-video-mcp-servers-2026).
+
+## Buying and setup checklist
+
+1. Decide the job first: understand footage, cut it, add graphics or captions, or hand it off.
+2. Check the license against how you will use it (Remotion Company License above 3 employees, ButterCut and VideoCaptioner terms).
+3. Install FFmpeg and confirm `ffmpeg -version` and `ffmpeg -filters | grep subtitles`.
+4. Prefer the upstream repository where the catalog zip omits files.
+5. Start with a 10 to 30 second test clip before pointing an agent at hours of footage.
+6. For hosted services (VideoDB, the HyperFrames connector), read the current rate card, set a spending limit if offered, and note that the connector is beta.
+7. Keep a human review step before publishing. Captions, translations and clip choices are exactly where models make quiet mistakes.
+8. Read each `SKILL.md` before installing it.
+
+## How we evaluated
+
+**Sources.** For about twenty candidates we read the catalog API record and page, downloaded the catalog zip into a clean directory, read `SKILL.md`, compared it with the upstream GitHub folder, and pulled the repository's stars, license and last-commit date from the GitHub API on December 7, 2026. We read vendor pages for pricing and licenses (remotion.dev, hyperframes.studio, hyperframes.heygen.com, videodb.io and docs.videodb.io, buttercut.io) and the client documentation pages for skill locations.
+
+**What we ran.** On December 7, 2026 we ran FFmpeg 7.1.1 commands of the kind these skills teach: generated a test clip, cut it with and without re-encoding, burned an SRT with the `subtitles` filter, extracted a frame and made a vertical crop, all with exit code 0. We ran `npx -y hyperframes --version` (0.10.21) and `--help`. We ran `yt-dlp --list-subs` against one public video; it printed version and metadata warnings and our output was cut before a subtitle table. We sent one unauthenticated request to the VideoDB MCP endpoint and got HTTP 401. We checked every X post through the syndication endpoint, every YouTube id through oEmbed and every image with a header request.
+
+**What we did not do.** We did not authenticate to any MCP server, render a HyperFrames or Remotion video, run ButterCut, VideoCaptioner, VectCutAPI or YouTube Clipper end to end, or install any skill in every client. Pricing comes from vendor pages on the stated date and can change. Where a vendor's pages disagree, we say so (the VideoDB free-credit amount).
+
+**How we ranked.** Real editing work done, upstream freshness, how much of the skill survives the catalog zip, cost, and license clarity. We did not use affiliate links, and no vendor paid for placement.
+
+## FAQ
+
+### What is the best AI video editing agent?
+
+There is no single best agent. The agent is the client you already use, and the result depends on the skill or server you give it. For an all-round open source stack, HyperFrames. For code-driven video, Remotion. For searching inside video through MCP, VideoDB. For handoff to a professional editor, ButterCut.
+
+### What is the best AI agent for YouTube automation?
+
+Use a chain, not one tool: YouTube Transcript to get text, YouTube Clipper to cut and subtitle clips, then HyperFrames or Remotion for titles and graphics. Automating downloads of other people's videos raises rights and terms-of-service issues that these skills do not solve for you.
+
+### Which video skills have an MCP server?
+
+VideoDB has a hosted server at `https://mcp.videodb.io/mcp` (89 tools per its README). VectCutAPI runs a local MCP server (`mcp_server.py`). HyperFrames has a hosted connector at `https://mcp.heygen.com/mcp/hyperframes/` that its guide labels beta. Remotion, ButterCut, VideoCaptioner and the FFmpeg skills do not offer one in what we read.
+
+### Are these skills free?
+
+Several are free outright: Media Processing, YouTube Clipper, YouTube Transcript, Video Editing and VideoCaptioner (the last with free third-party engines). HyperFrames and Remotion are free for most individuals and small teams with paid tiers above that. VideoDB has $10 of starting credits and then usage pricing. ButterCut is $49 a year plus a Claude subscription.
+
+### Can an AI agent edit video without a GUI?
+
+Yes, for defined tasks. FFmpeg handles cuts, crops and conversions from the command line, Remotion and HyperFrames render from code, and VideoDB works through an API. A human editor is still better for taste and pacing, which is why ButterCut exports a project file.
+
+### What are the key AI video generator features to look for?
+
+For editing agents, look for: transcription and captions, scene or speech search, programmatic graphics, export to an editor or a rendered file, an MCP server or CLI the agent can call, and a clear license and price. For prompt-to-clip generation features (text-to-video, image-to-video, voice), see our [image and video MCP roundup](https://agentskills.codes/blog/best-image-and-video-mcp-servers-2026).
+
+### Why does the catalog version differ from the GitHub version?
+
+Catalog entries are copies of a skill folder from a particular repository at a particular time, and they are reduced to one `SKILL.md`. Remotion's catalog copy is from January 2026 while the official set changed on the day we checked, and VideoDB's catalog copy comes from a different repository than the vendor's. Always compare the source link on the catalog page.
+
+### Do these skills work in Cursor, Codex, Gemini CLI, OpenCode and Hermes?
+
+The `SKILL.md` format is documented by all six clients (see the works-with matrix), so the files load. Whether a given skill's underlying tool works depends on what is installed (FFmpeg, yt-dlp, Python, a CapCut install) and, for ButterCut, on Claude. We did not run every skill in every client.
+
+### Is Remotion really free?
+
+For individuals, for-profit organizations of up to 3 employees, non-profits and evaluation, yes, including commercial use. Larger for-profit organizations need a Company License: Creators at $25 per seat per month or Automators at $0.01 per render with a $100 monthly minimum, as of December 7, 2026. Check the eligibility questions on the license page.
+
+### How much does HyperFrames cost?
+
+The framework and CLI are free under Apache-2.0. HyperFrames Studio has a free plan (20,000 credits to start, 3 AI video clips a month, unlimited local exports) and Pro at $25 a month with 25,000 credits a month, as of December 7, 2026.
+
+### Are these skills safe to install?
+
+A skill is instructions plus optional scripts that your agent will follow, so read it first. Several here run shell commands, download media or send content to hosted services (VideoDB uploads your video). We did not audit them for malicious content, and the catalog does not either.
+
+## Sources
+
+All sources were fetched on December 7, 2026 unless noted.
+
+- agentskills.codes catalog API (`/api/v1/skills`) and skill pages for the entries above; hosted zips from `/api/skills/download/<id>`.
+- GitHub API repository metadata and path-level commit dates for heygen-com/hyperframes, remotion-dev/skills, remotion-dev/remotion, davila7/claude-code-templates, video-db/skills, FISCFED9/CLI, barefootford/buttercut, WEIFENG2333/VideoCaptioner, mrgoonie/claudekit-skills, op7418/Youtube-clipper-skill, sun-guannan/VectCutAPI, michalparkola/tapestry-skills-for-claude-code, affaan-m/ECC, Sma1lboy/kobe, anton-abyzov/vskill.
+- HyperFrames: [hyperframes.heygen.com](https://hyperframes.heygen.com), [MCP guide](https://hyperframes.heygen.com/guides/mcp), [hyperframes.studio](https://hyperframes.studio), [pricing](https://hyperframes.studio/pricing), README at github.com/heygen-com/hyperframes.
+- Remotion: [license and pricing](https://www.remotion.dev/docs/license/pricing), [LICENSE.md](https://github.com/remotion-dev/remotion/blob/main/LICENSE.md), README at github.com/remotion-dev/skills.
+- VideoDB: [videodb.io/pricing](https://www.videodb.io/pricing), [docs.videodb.io](https://docs.videodb.io), README at github.com/video-db/skills.
+- ButterCut: [buttercut.io](https://buttercut.io/), repository license text at github.com/barefootford/buttercut.
+- Client documentation: [Claude Code skills](https://code.claude.com/docs/en/skills), [Codex skills](https://developers.openai.com/codex/skills), [Cursor skills](https://cursor.com/docs/context/skills), [Gemini CLI skills](https://geminicli.com/docs/cli/skills/), [OpenCode skills](https://opencode.ai/docs/skills/), [Hermes skills](https://hermes-agent.nousresearch.com/docs/user-guide/features/skills).
+- FFmpeg license: [ffmpeg.org/legal.html](https://ffmpeg.org/legal.html).
+- X posts by @HyperFrames_ (October 15, 21 and 23, 2026) and @Remotion (January 20, 2026), verified through the syndication endpoint.
+- YouTube videos by HeyGen, Andrew Ford and Chase AI, verified through oEmbed.
+- Our own local command runs, described under "How we evaluated".
