@@ -1,0 +1,645 @@
+Google Autocomplete suggests "mcp server for home assistant" (checked November 25, 2026), and the question has more than one answer now. Home Assistant ships its own MCP server, a community server called ha-mcp has become one of the most starred projects in the niche, and the big smart home platforms (SmartThings, Homey) run hosted MCP servers that Claude and ChatGPT can connect to. Underneath those sit protocol-level options for Node-RED, MQTT and Zigbee2MQTT. Which one you want depends on whether you need an assistant that controls devices, one that edits your configuration, or both.
+
+This guide compares ten options as of December 8, 2026: the Home Assistant MCP Server integration, the Home Assistant MCP Client integration, ha-mcp, HA Vibecode Agent, Hass-MCP, SmartThings, Homey, OpenHue, Node-RED MCP and MQTT MCP. Short version: use Home Assistant's built-in MCP server first, because it is free, ships with the core and has a read-only switch. Add ha-mcp when you want an agent that builds automations and dashboards. Use the SmartThings and Homey servers if those hubs run your home. The riskiest part of every option is the same: an AI that can act on your house can also act wrongly, so start read-only.
+
+{% youtube id="WduLaBVz208" title="BUILD, MAINTAIN, and TROUBLESHOOT Home Assistant with ha-mcp and your favorite AI." /%}
+
+*A walkthrough of the ha-mcp server from the mostlychris channel (title and channel confirmed through YouTube oEmbed on December 8, 2026; we did not check the upload date). Treat the written setup steps below as current, since ha-mcp ships a release every few days.*
+
+## Short answer: quick picks
+
+- **Best overall:** the [Home Assistant MCP Server integration](https://www.home-assistant.io/integrations/mcp_server/). It is part of Home Assistant itself (core 2026.12.1 as of December 7, 2026), free, supports a read-only mode, and its one-click setup card arrived in release 2026.10.
+- **Best for building and debugging automations:** [ha-mcp](https://github.com/homeassistant-ai/ha-mcp). MIT license, 8,354 GitHub stars as of December 8, 2026, 87 tools, and a v9.4.0 release dated December 3, 2026.
+- **Best free option with the least moving parts:** the built-in server again, or Hass-MCP if you want a small Docker container with a handful of well-documented tools.
+- **Best for coding-agent workflows:** HA Vibecode Agent, which targets Claude Code, Cursor and VS Code and keeps Git-based versioning of changes.
+- **Best if your home runs on SmartThings:** the hosted SmartThings MCP server, with the caveat that Samsung has not published public documentation for it.
+- **Best if your home runs on Homey:** Homey's official MCP server at `mcp.athom.com`, which can also create and update Flows.
+- **Best for Philips Hue without Home Assistant:** OpenHue CLI plus its agent skill. We found no official Signify MCP server.
+- **Best for plumbing:** Node-RED MCP for flows, MQTT MCP for broker traffic, and the Zigbee2MQTT MCP server for mesh administration.
+
+{% callout type="warning" %}
+Home Assistant's own release notes for 2026.12 say the AI tools "change things, without asking first." Its Home Assistant tool set can perform any action and is limited to administrators. Keep a recent backup, give a daily-use assistant only Device control, and turn on the read-only option when you are experimenting.
+{% /callout %}
+
+## What an MCP server does for a smart home
+
+MCP (Model Context Protocol) is an open standard that lets an AI app call tools exposed by another service. A smart home is a good fit because the useful actions are already discrete: read a sensor, turn on a light, run a scene, list automations, read a log. Home Assistant's documentation describes two integrations that work in opposite directions, and mixing them up is the most common source of confusion:
+
+- **Model Context Protocol (the server integration):** Home Assistant is the MCP server. An AI app such as Claude, ChatGPT or Cursor connects to it and controls your home.
+- **Model Context Protocol Client:** Home Assistant is the MCP client. Your Home Assistant conversation agent (Assist) gets extra tools from some other MCP server, for example a search or notes service.
+
+Everything else in this article is a variation on the first direction: something outside the AI app exposes your home as tools. The variations differ in where the server runs (inside Home Assistant, in a container, in a vendor's cloud), what it can reach (entities you exposed to voice, or the entire configuration) and how it authenticates (a long-lived token, OAuth, or a webhook URL).
+
+{% figure src="https://www.home-assistant.io/images/blog/2026-12/social.png" alt="Social card image for the Home Assistant 2026.12 release post" caption="The Home Assistant 2026.12 release post card. That release expanded the AI tools an MCP client can use. Source: Home Assistant" /%}
+
+## Master comparison table
+
+Pricing and star counts are as of December 8, 2026. "Open source" refers to the server itself. AI model costs (a Claude or ChatGPT plan, or API usage) are separate in every row.
+
+| Product | Price | Free tier | Open source | Key limit | Standout |
+| --- | --- | --- | --- | --- | --- |
+| {% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-mcp-servers-for-home-assistant-2026/logos/home-assistant-mcp-server.png" name="Home Assistant MCP Server" size=24 /%} Home Assistant MCP Server | Free, in Home Assistant core | Yes, all of it | Yes (core is Apache-2.0) | Cloud AI apps need a reachable URL | Built in, read-only mode, one-click setup card |
+| {% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-mcp-servers-for-home-assistant-2026/logos/home-assistant-mcp-client.png" name="Home Assistant MCP Client" size=24 /%} Home Assistant MCP Client | Free, in Home Assistant core | Yes | Yes | Needs a conversation agent that uses AI | Gives Assist tools from other MCP servers |
+| ha-mcp | Free (MIT) | Yes | Yes | One server per Home Assistant, shared access | 87 tools, installs from the HA Marketplace |
+| HA Vibecode Agent | Free (MIT) | Yes | Yes | No GitHub releases, add-on or Docker setup | Git-backed changes for coding agents |
+| {% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-mcp-servers-for-home-assistant-2026/logos/hass-mcp.png" name="Hass-MCP" size=24 /%} Hass-MCP | Free (MIT) | Yes | Yes | Token-based, runs outside HA | Lean JSON responses, live dashboard editing |
+| {% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-mcp-servers-for-home-assistant-2026/logos/smartthings.png" name="SmartThings" size=24 /%} SmartThings | No MCP price published | Not stated | No | No public docs, Labs release | Powers SmartThings in ChatGPT |
+| {% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-mcp-servers-for-home-assistant-2026/logos/homey.png" name="Homey" size=24 /%} Homey | No separate MCP price found | Not stated | No | Needs a Homey account and an AI plan with connectors | Creates and updates Flows from chat |
+| OpenHue | Free (Apache-2.0) | Yes | Yes | CLI and skill, not an MCP server | Hue scenes by plain-English prompt |
+| {% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-mcp-servers-for-home-assistant-2026/logos/node-red-mcp.png" name="Node-RED MCP" size=24 /%} Node-RED MCP | Free (MIT) | Yes | Yes | 31 stars, small project | Reads, edits and deploys flows |
+| {% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-mcp-servers-for-home-assistant-2026/logos/mqtt-mcp.png" name="MQTT MCP" size=24 /%} MQTT MCP | Free (MIT) | Yes | Yes | 26 stars, thin documentation | Direct broker access for agents |
+
+## 1. Home Assistant MCP Server integration (built in)
+
+{% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-mcp-servers-for-home-assistant-2026/logos/home-assistant-mcp-server.png" name="Home Assistant MCP Server" size=40 /%}
+
+**What it is.** The Model Context Protocol integration turns Home Assistant itself into an MCP server. An AI app such as ChatGPT, Claude or Cursor connects to a URL on your instance and can then read your home and act on it. Home Assistant's documentation says its AI tools come in sets. The **Device control** set reads and controls the entities you have exposed to voice assistants. The **Home Assistant** set manages Home Assistant itself: it reads all entities, logs and history plus your automations, scripts and scenes, performs any action, adds and changes integrations, organizes areas, floors, labels, devices and entities, changes energy settings and fixes repair issues. Only administrators can use that second set. Integrations can add sets of their own, and the docs give KNX as the example.
+
+**Who it is for.** Anyone already running Home Assistant who wants an AI app to answer questions about the house or run it, without installing anything extra. It is the default recommendation because it is part of the core product and the project documents it.
+
+**Key features (from the Home Assistant docs and release notes):**
+
+- A main URL at `/api/mcp`, plus individual URLs per tool set (for example `/api/mcp/assist` exposes Device control only).
+- Configuration options: expose all AI tools, pick individual sets, require an administrator account, and a **Read-only** switch that leaves out tools that change state (the docs name Call action and Reload config entry as examples).
+- A read-only MCP resource, `homeassistant://assist/context-snapshot`, that returns a plain-text snapshot of your exposed entities.
+- A one-click setup card under Settings > System > AI that lists the URLs to copy. Release 2026.10 introduced that card and made new setups expose everything and require administrator accounts.
+- Release 2026.12 widened the Home Assistant set: adding integrations and helpers, creating areas and floors and labels, renaming devices and entities, reading automation traces, and editing Energy dashboard settings.
+
+**Pros**
+
+- Free, maintained by the Home Assistant project, and updated in lockstep with the core.
+- A real read-only mode and a split between everyday control and administration.
+- OAuth sign-in against your Home Assistant account when you connect through Home Assistant Link, so no long-lived token has to be pasted into a chat app.
+
+**Cons**
+
+- Read-only and tool-set choices only apply to the main URL. The docs say the individual URLs ignore them, are never read-only and, except Device control, require an administrator.
+- Cloud AI apps such as Claude on the web or ChatGPT need your instance reachable from the internet, which means Home Assistant Link or your own remote access setup.
+- The Home Assistant set acts without asking for approval on each action, which is the project's own stated caveat.
+
+**Benefits for this use case.** You get a supported path for a daily-use assistant (Device control, read-only) and a separate path for an administration assistant, using one integration.
+
+**Pricing (as of December 8, 2026).** The integration is free. Remote access for cloud AI apps is the cost: Nabu Casa's Home Assistant Link is listed at $6.50 USD per month or $65.00 USD per year, with a 31-day free trial and no card required (taxes not included), on [nabucasa.com/pricing](https://www.nabucasa.com/pricing/). The Nabu Casa support page for connecting an AI agent says you need an active Link subscription, Home Assistant 2026.10 or newer and an administrator account, and the URL form is `https://<your-id>.ui.nabu.casa/api/mcp`. You can use any other remote access method instead of Link.
+
+**Free tier / limits.** No limits from Home Assistant. Model costs depend on your AI app.
+
+**Standout use case.** Ask Claude, "Why didn't the hallway light turn on last night?" The release notes describe the assistant reading the automation and what it did the previous night.
+
+**Skip it if** you need to bulk edit YAML files or dashboards from a coding agent. The built-in tools are an administration set, not a file editor, and the next two sections cover that.
+
+{% x id="2128182236751036906" /%}
+
+The post above is Nabu Casa's note that Home Assistant Cloud is now called Home Assistant Link, the service that most cloud AI connections to Home Assistant go through. The post below is the Home Assistant project's own announcement of release 2026.12, which carries the expanded AI tool sets.
+
+{% x id="2128248104142983295" /%}
+
+{% figure src="https://assets.openhomefoundation.org/opengraph?url=https%3A%2F%2Fwww.home-assistant.io%2Fintegrations%2Fmcp_server%2F" alt="Open Graph card for the Home Assistant Model Context Protocol integration page" caption="The share card generated for the Model Context Protocol integration page. Source: Home Assistant / Open Home Foundation" /%}
+
+{% callout type="tip" %}
+Start with Settings > System > AI, enable the Model Context Protocol card, turn on **Read-only** in the integration's Configure dialog, and paste the main URL into your AI app. Home Assistant's docs have client-specific examples for Claude, ChatGPT, Claude Code, Codex and OpenCode. A Claude Code style command looks like `claude mcp add --transport http home-assistant https://<your-ha-host>/api/mcp` (untested here; check the Home Assistant docs for the current steps for your client).
+{% /callout %}
+
+## 2. Home Assistant MCP Client integration
+
+{% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-mcp-servers-for-home-assistant-2026/logos/home-assistant-mcp-client.png" name="Home Assistant MCP Client" size=40 /%}
+
+**What it is.** The reverse direction. The Model Context Protocol Client integration connects Home Assistant to an MCP server of your choice and passes that server's tools to your conversation agent as AI tools. Assist can then use things Home Assistant does not do on its own, such as a project tracker, a notes app, web search or a memory service. Home Assistant's documentation says that if you want to talk to Claude or ChatGPT and have it turn on your lights, you want the server integration from section 1, not this one.
+
+**Who it is for.** People who use Assist (voice or text) and want it to reach outside services. It is not a smart home control server.
+
+**Key features**
+
+- Prerequisites per the docs: a conversation agent that uses AI and can call tools (Anthropic, Google Gemini, Ollama and OpenAI are the examples given), and an MCP server URL Home Assistant can reach over the network.
+- stdio-only servers need a network proxy such as `mcp-proxy`.
+- Servers that require sign-in need an OAuth client ID and client secret from the provider.
+- Release 2026.10 added automatic discovery: apps that run their own MCP server are discovered by the integration, so connecting only takes a confirmation.
+
+**Pros**
+
+- Free and built in.
+- Works with local models if your conversation agent runs on Ollama, which keeps voice control off third-party clouds.
+- Brings any compatible MCP server into Assist without custom code.
+
+**Cons**
+
+- Does nothing for an external AI app that wants to control your home.
+- Needs a conversation agent that supports tools, so it will not help if you only use Assist's built-in intent matching.
+- Quality depends on the model driving Assist. Home Assistant's own docs do not promise accuracy and list privacy, cost and accuracy as things to weigh.
+
+**Benefits for this use case.** It closes the loop. You can run the server integration for outside AI apps and the client integration for Assist at the same time, because they do not conflict.
+
+**Pricing (as of December 8, 2026).** Free. Third-party MCP servers you connect may have their own plans.
+
+**Skip it if** your only goal is controlling devices from Claude or ChatGPT.
+
+## 3. ha-mcp
+
+
+**What it is.** A community MCP server, now under the `homeassistant-ai` GitHub organization, whose tagline is "Configure and automate Home Assistant with Claude, ChatGPT, and other AI assistants." As of December 8, 2026 it has 8,354 GitHub stars, an MIT license, a v9.4.0 release dated December 3, 2026 and a repository push the same day we checked. The README advertises 87 tools in categories such as dashboards, system, files and backups.
+
+**Who it is for.** Home Assistant owners who want an agent that builds and debugs automations, helpers, dashboards and themes, not just toggles lights.
+
+**Key features**
+
+- The recommended install is an HA-MCP integration from the Home Assistant Marketplace, which runs the server in-process on every installation type (Home Assistant OS, Supervised, Container and Core). The README says it requires Home Assistant Core 2026.12 or newer.
+- Alternatives: a Home Assistant app (add-on) on HA OS and Supervised, a Docker image, or the PyPI package (`uvx --python 3.14 --from ha-mcp@latest ha-mcp-web`).
+- Remote access through a Home Assistant webhook URL, so Nabu Casa or a reverse proxy you already run can front it.
+- Opt-in file and YAML editing tools that are off by default and labelled beta, plus an admin-only settings panel in the sidebar.
+- Backups before risky edits are part of the tool surface (the tool list includes a backup manager and update manager).
+
+**Pros**
+
+- The broadest tool set of the Home Assistant servers we compared, and the most active project by stars and release cadence.
+- A first-party-style install path through the Marketplace.
+- Opt-in dangerous tools. File and YAML edits are feature flags, off by default.
+
+**Cons**
+
+- It is one shared identity. The README says ha-mcp has no accounts of its own, so clients sharing one server share its Home Assistant access. An OAuth mode that lets each user enter their own token exists but is documented as an advanced beta feature that runs only on the standalone Docker or PyPI server.
+- Running two copies against one instance is not supported and is a known cause of connection hangs.
+- It moves fast. A breaking change in v7.3.0 moved `ha_config_set_yaml` to beta, and the project requires a recent Home Assistant. Pin a version if you value stability.
+- Home Automation Weekly (November 5, 2026) says ha-mcp shipped an access switch and locked-down defaults in the same week as Home Assistant's own read-only option. We did not test those switches.
+
+**Benefits for this use case.** It can do things the built-in server does not document, such as dashboard work and backups, while still sitting inside Home Assistant.
+
+**Pricing (as of December 8, 2026).** Free under the MIT license. The maintainer lists GitHub Sponsors.
+
+**Standout use case.** "Build, maintain, and troubleshoot Home Assistant" from a chat, which is the title of the community video embedded above.
+
+**Skip it if** you want a vendor-supported feature with a stable contract, or if you cannot accept an agent that can edit configuration.
+
+{% figure src="https://raw.githubusercontent.com/homeassistant-ai/ha-mcp/master/docs/img/demo.webp" alt="Animated demo of ha-mcp used from Claude Desktop" caption="The demo the ha-mcp README labels 'Demo with Claude Desktop'. Source: homeassistant-ai/ha-mcp" /%}
+
+## 4. HA Vibecode Agent
+
+
+**What it is.** A Home Assistant add-on (or standalone Docker container) that exposes a REST API and toolset so Claude Code, Cursor, VS Code or any MCP-enabled IDE can work against a live Home Assistant. The author's pitch is that it stops the AI from generating YAML "in the dark." The repository (`Coolver/home-assistant-vibecode-agent`) shows 667 stars, an MIT license, a README version of 2.10.51 and a last push on November 22, 2026. The companion MCP client package `@coolver/home-assistant-mcp` is at 3.2.32 on npm as of December 8, 2026. The repository has no GitHub releases, so versions come from the README and npm.
+
+**Who it is for.** People who build automations from an IDE and want changes tracked.
+
+**Key features (per the README)**
+
+- Analyze configuration, entities and devices; create automations, scripts and helpers; design dashboards; create and tweak themes.
+- Git-based versioning of changes, with an `ignore_dirs` option that keeps chosen directories out of the shadow git.
+- Log analysis for troubleshooting, and HACS integration and repository management.
+- Two modes: a Supervisor add-on for Home Assistant OS and Supervised, or a standalone Docker container. Add-on management is unavailable in standalone mode.
+
+**Pros**
+
+- The Git history gives you a way to review and undo what the agent did.
+- Designed for coding agents rather than chat apps.
+- Has its own demo video, "Vibecode Home Assistant from Cursor," confirmed through YouTube oEmbed.
+
+**Cons**
+
+- Two moving parts (the add-on and the npm MCP client) that need to stay paired. The README notes which client version pairs with the add-on release.
+- Smaller community than ha-mcp (667 stars against 8,354).
+- It targets configuration work. We did not find documentation for everyday device control.
+
+**Benefits for this use case.** If you version your Home Assistant configuration anyway, the agent's changes land in a history you can read.
+
+{% youtube id="xocbWonWdoc" title="Vibecode Home Assistant from Cursor: create automations, dashboards, and deploy scripts instantly" /%}
+
+*The author's own demo, linked from the project README (title and channel confirmed through YouTube oEmbed on December 8, 2026).*
+
+**Pricing (as of December 8, 2026).** Free under MIT.
+
+**Skip it if** you mostly want to control lights and scenes from a chat window, or you do not run Supervisor or Docker.
+
+## 5. Hass-MCP
+
+{% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-mcp-servers-for-home-assistant-2026/logos/hass-mcp.png" name="Hass-MCP" size=40 /%}
+
+**What it is.** A small MCP server by `voska` for Home Assistant and Claude or other LLMs. As of December 8, 2026 it has 353 stars, an MIT license and v0.6.3 released December 4, 2026 (also on PyPI as `hass-mcp` 0.6.3).
+
+**Who it is for.** Someone who wants a simple, readable server they can run in Docker next to Claude Desktop, and who is happy using a long-lived access token.
+
+**Key features (per the README)**
+
+- Query the state of devices and sensors, control lights, switches and other entities, search entities, get domain summaries and list and control automations.
+- Guided conversation prompts for common tasks such as creating automations.
+- Live dashboard editing: read and edit Lovelace cards and views over the WebSocket API, with automatic backups and a dry-run preview.
+- Lean JSON responses designed to reduce token use.
+- Requirements: a Home Assistant long-lived access token, plus Docker or Python 3.13+ with `uv`.
+
+```json
+{
+  "mcpServers": {
+    "hass-mcp": {
+      "command": "docker",
+      "args": ["run", "-i", "--rm", "-e", "HA_URL", "-e", "HA_TOKEN", "voska/hass-mcp"],
+      "env": {
+        "HA_URL": "http://homeassistant.local:8123",
+        "HA_TOKEN": "YOUR_LONG_LIVED_TOKEN"
+      }
+    }
+  }
+}
+```
+
+*(This is the Docker configuration from the project README for Claude Desktop's `claude_desktop_config.json`.)*
+
+**Pros**
+
+- Quick to read and quick to run. Good starting point if you want to understand what an MCP server does.
+- Token-efficiency is an explicit design goal.
+- Active: pushed December 4, 2026.
+
+**Cons**
+
+- A long-lived token gives the server the full access of the account that created it. Create a dedicated user.
+- It runs outside Home Assistant, so you manage the container and network path yourself.
+- Far fewer tools than ha-mcp, and no read-only mode we could find in the README.
+
+**Benefits for this use case.** A lightweight alternative when ha-mcp's feature surface is more than you want to expose.
+
+**Pricing (as of December 8, 2026).** Free under MIT.
+
+**Skip it if** you are on Home Assistant 2026.12 and the built-in server already covers what you need.
+
+## 6. SmartThings MCP server
+
+{% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-mcp-servers-for-home-assistant-2026/logos/smartthings.png" name="SmartThings" size=40 /%}
+
+**What it is.** Samsung SmartThings runs a hosted MCP server that powers "SmartThings in ChatGPT." SmartThings' own community post of December 1, 2026 (the Quarterly Innovation Report) says users can connect their home to ChatGPT to check on and control devices in plain language: run scenes, send commands to supported devices, set the location mode (Home, Away, Night) and look up recent device activity. It adds that support starts with a core set of device capabilities, some read and control and others read-only, with locks as the read-only example, and that the feature "runs on the SmartThings Model Context Protocol (MCP) server."
+
+**Who it is for.** Households whose devices live in SmartThings (Samsung TVs and appliances, plus Matter, Zigbee and Z-Wave devices paired to a SmartThings hub) and who want to ask ChatGPT about them. Home Assistant users can ignore it unless SmartThings is one of their device sources.
+
+**What we could verify**
+
+- The hosted endpoint is `https://mcp.smartthings.com/mcp`. On December 8, 2026 an unauthenticated POST to that URL returned HTTP 401 with a `www-authenticate: Bearer resource_metadata=...` header, which matches an OAuth-protected remote MCP server. We did not sign in or call any tool.
+- The third-party directory Agent Ready lists 13 tools for it (10 read, 3 change), taken from the ChatGPT store listing: list devices, rooms, locations, events and routines, plus change location mode, execute device commands and run a manually-run routine. We treat that as a third-party reading of a store listing, not a SmartThings document.
+- Samsung's report invites other agent makers to contact `developer@smartthings.com`. A news summary from inhomes.ai (December 1, 2026) notes the report gives no public documentation, sign-in method or price for the MCP server. We found the same gap.
+
+**Pros**
+
+- First-party and hosted: nothing to install, and OAuth rather than a pasted token.
+- Reaches Samsung TVs and appliances, which most community servers cannot.
+- SmartThings also publishes Developer AI Skills (agent skills for Cursor, Cline and Claude Code) for people building integrations, per its developer documentation.
+
+**Cons**
+
+- No public documentation, no published price and no stated list of supported clients from Samsung. The ChatGPT connection was described as an "early Labs release" in coverage of the November 10, 2026 announcement.
+- Core capabilities only, and some devices are read-only.
+- The generic SmartThings API has its own paid plans (the December 1 report says paid API plans launched for business and individual developers). Whether MCP use requires one is not stated, so do not assume.
+
+**Benefits for this use case.** One sentence to run a scene or check the thermostat from a chat, without opening an app.
+
+**Pricing (as of December 8, 2026).** No MCP price is published. SmartThings API plans exist; we did not fetch their prices.
+
+**Skip it if** you need guaranteed capabilities, documented limits or a client other than ChatGPT. Third-party directories say it also works as a custom connector in Claude and in Cursor and VS Code using the same URL, but Samsung has not confirmed that publicly.
+
+{% x id="2128246615802851826" /%}
+
+## 7. Homey MCP server
+
+{% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-mcp-servers-for-home-assistant-2026/logos/homey.png" name="Homey" size=40 /%}
+
+**What it is.** Athom, the maker of Homey, runs an official MCP server at `https://mcp.athom.com`. Its launch post says the technology is "still very new" and that, for now, the server is "for the brave and adventurous." Its knowledge base says that once connected, Claude can check device status, control devices, start, create and update Flows and Advanced Flows, rename devices or move them to another zone, and set Moods. Homey's guide to AI control says ChatGPT, Claude and Gemini all use this same server, and that the Homey app in ChatGPT works with Homey Cloud, Homey Pro, Homey Pro mini and Homey Self-Hosted Server.
+
+**Who it is for.** Homey owners. Homey is its own hub platform, so this competes with Home Assistant rather than extending it.
+
+**Key features**
+
+- Sign in with your Homey account and approve access. Disconnect any time (Claude: Customize, then Connectors; ChatGPT: Settings, then Apps).
+- One-click Homey app inside ChatGPT (announced June 4, 2026 on Athom's X account). Claude and others use a custom connector with the server URL.
+- Flow creation: describe an automation and let the assistant build the Flow. Flows keep running after the assistant disconnects.
+- A community app, MCP AI Bridge, runs an MCP server on Homey Pro (2023 or newer), Homey Pro mini and Homey Self-Hosted Server for local assistants and local models, with per-connection keys from read-only to full control, according to Homey's guide.
+
+**Pros**
+
+- Documented by the vendor for three AI assistants, with a support article per client.
+- Can author Flows, not just trigger them.
+- Works with Homey Cloud, so no Homey Pro hardware is required for the hosted path.
+
+**Cons**
+
+- Cloud-routed: the connection goes through Athom's server and your AI provider. The local option is a community app.
+- Custom connectors depend on your AI plan. Homey says to check which features your plan includes.
+- Homey's own guide lists limits: a model can pick the wrong device when names are similar, and very large homes can exceed what a model handles in one go.
+- On December 8, 2026 an unauthenticated POST to `mcp.athom.com` returned HTTP 401 with `{"error":"Missing Authorization Header"}`, so you cannot try it without an account.
+
+**Benefits for this use case.** If you are choosing a platform because of AI control, Homey's documentation for Flow authoring is the most explicit among the hub vendors we checked.
+
+**Pricing (as of December 8, 2026).** We found no separate price for the MCP server. Homey's launch post says "You'll need to be on a paid ChatGPT plan to use connectors," and its Claude article says manual setup "may require an eligible Claude plan." Hub hardware and Homey Cloud prices are outside this article and we did not fetch them.
+
+**Standout use case.** "Turn off all lights downstairs" is the example in the launch post; Flow creation is the more interesting capability.
+
+**Skip it if** your home is not on Homey, or you want fully local control without a community app. Community alternatives exist, such as [maerestijnde/mcp-homey](https://github.com/maerestijnde/mcp-homey) (MIT, 12 stars, pushed November 22, 2026), but we did not test them.
+
+{% figure src="https://blog-cdn.athom.com/uploads/2025/11/introducing-the-homey-mcp-server.png" alt="Header image from Athom's Introducing the Homey MCP Server post" caption="Header image of Athom's 'Introducing the Homey MCP Server' announcement. Source: Athom (Homey)" /%}
+
+{% x id="2062541171302240606" /%}
+
+## 8. OpenHue (Philips Hue)
+
+
+**What it is.** OpenHue CLI is an open source command-line interface for Philips Hue lighting. As of December 8, 2026 it has 164 stars, an Apache-2.0 license and release 0.27 dated December 4, 2026. It is the answer to "Hue and AI agents" that we could verify, but it is not an MCP server. The README has a section on using OpenHue with AI agents: the CLI ships an agent skill, published on skills.sh, that teaches coding agents such as Claude Code to drive `openhue`.
+
+**Who it is for.** Hue owners who want lights controlled by an agent without Home Assistant. If you already use Home Assistant's Hue integration, your Hue lights are Home Assistant entities, and the built-in server in section 1 can handle them through Device control once you expose them (our reading of how Device control works, not something the Hue docs state).
+
+**Key features (per the README)**
+
+- Discover and connect to Hue bridges; control lights, rooms and scenes.
+- Scene export and update, including a dry-run that prints the configuration that would be sent to the bridge.
+- An agent skill, plus a documented pattern that combines the skill with Claude Code's non-interactive mode, using a cheap model and `--allowedTools` to restrict Claude to `openhue` commands.
+- Install with Homebrew: `brew tap openhue/cli` then `brew install openhue-cli`.
+
+```bash
+brew tap openhue/cli
+brew install openhue-cli
+```
+
+The install commands above are from the OpenHue README. With the skill installed, you can then ask an agent in plain English, for example "dim the living room to 30%".
+
+**Pros**
+
+- Actively maintained (pushed December 4, 2026) and permissively licensed.
+- The README's pattern limits an agent to a single command, which is a tighter permission boundary than a general MCP server.
+- Skill-based, so it works with any agent that loads skills.
+
+**Cons**
+
+- No MCP server from the OpenHue project, and we found no official Signify (Philips Hue) MCP server. Community Hue MCP servers exist, but they are small or old: `kungfusheep/hue` (3 stars, Apache-2.0, pushed January 18, 2026), `ykhli/mcp-light-control` (22 stars, no license listed, last pushed March 20, 2025) and `lsemenenko/openhue-mcp-server` (10 stars, MIT, last pushed December 24, 2024). We did not test any of them.
+- The agent needs shell access to a machine on the same network as the bridge.
+
+**Benefits for this use case.** The cheapest way to hand an agent a single well-defined capability.
+
+**Pricing (as of December 8, 2026).** Free. You still need Hue hardware and an AI model.
+
+**Skip it if** your agent cannot run shell commands, or you want a remote hosted connector.
+
+## 9. Node-RED MCP
+
+{% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-mcp-servers-for-home-assistant-2026/logos/node-red-mcp.png" name="Node-RED MCP" size=40 /%}
+
+**What it is.** Node-RED is the flow-based automation tool many smart home users run next to Home Assistant, Zigbee2MQTT and MQTT brokers. The `ljmerza/nodered-mcp` server lets an MCP client read, edit and deploy Node-RED flows. As of December 8, 2026 it has 31 stars, an MIT license and v2.0.1 released November 1, 2026 (also on PyPI as `nodered-mcp` 2.0.1).
+
+**Who it is for.** People who already have a flow library and want an agent to build or repair flows rather than click through the editor.
+
+**Key features (per the README)**
+
+- Connects over the Node-RED Admin API, or reads and writes a `flows.json` file directly.
+- Reads tabs, groups, subflows, orphaned nodes and config nodes; searches by name or type; traces a wire between nodes.
+- Creates, updates, renames, duplicates, deletes, wires and unwires nodes; manages groups and tabs; imports and exports node sets.
+- Layout tools, in-memory batching with `diff` and `undo`, a layout gate that blocks writes creating overlaps, and a staleness check that blocks overwriting a deploy made from the browser in the meantime.
+- Requires Python 3.11+ and `fastmcp`; run it without installing using `uvx`.
+
+```bash
+uvx nodered-mcp --nodered-url http://localhost:1880
+nodered-mcp --flows-path /path/to/nodered/data/flows.json
+```
+
+The first command connects to a running instance; the second points at a `flows.json` file instead.
+
+**Pros**
+
+- The staleness check and `undo` address the main risk of an agent editing live flows.
+- Small dependency footprint and no install step with `uvx`.
+- Works on a file, so you can run it against a copy.
+
+**Cons**
+
+- A small project with 31 stars. Treat the tool names as subject to change.
+- It edits flows. It does not itself talk to Home Assistant, so you still need Node-RED's Home Assistant nodes.
+- A second project, `TobiasLante/node-red-contrib-mcp` (Apache-2.0, 16 stars, last pushed February 23, 2026), goes the other way and adds MCP client nodes inside Node-RED so flows can call other MCP servers. It is aimed at manufacturing and IoT, and we did not test it.
+
+**Benefits for this use case.** If your automations live in Node-RED rather than Home Assistant YAML, this is the server that can see them.
+
+**Pricing (as of December 8, 2026).** Free under MIT.
+
+**Skip it if** you do not run Node-RED.
+
+## 10. MQTT MCP (and Zigbee2MQTT)
+
+{% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-mcp-servers-for-home-assistant-2026/logos/mqtt-mcp.png" name="MQTT MCP" size=40 /%}
+
+**What it is.** MQTT is the message bus under a large share of DIY smart homes. `ezhuk/mqtt-mcp` is a small MCP server that connects agents to MQTT, built with FastMCP. As of December 8, 2026 it has 26 stars, an MIT license, v0.4.0 released September 22, 2026 (PyPI `mqtt-mcp` 0.4.0) and a repository push on December 7, 2026.
+
+**Who it is for.** People with a Mosquitto or EMQX broker who want an agent to inspect topics and publish messages for debugging.
+
+**Key features (per the README)**
+
+- Default Streamable HTTP endpoint at `http://127.0.0.1:8000/mcp/`.
+- Broker host and port set with environment variables such as `MQTT_MCP_MQTT__HOST`.
+- Runs from the CLI (`mqtt-mcp`), through `uvx mqtt-mcp`, or embedded in Python.
+
+**Pros**
+
+- Direct view of the raw device traffic, which is where many smart home problems show up first.
+- Easy to run in isolation.
+
+**Cons**
+
+- Thin documentation for a tool that can publish to any topic. Point it at a test broker first.
+- Low star count, and it is a generic MQTT tool, not a Home Assistant one.
+- A second option, `emqx/emqx-mcp-server` (Apache-2.0, 27 stars), has its latest release at v0.1.0 dated March 4, 2025, so we treat it as stale.
+
+**Zigbee2MQTT.** A separate project, `alexpfau/zigbee2mqtt-mcp` (MIT, 39 stars, pushed December 6, 2026), describes itself as an MCP server for administering a Zigbee2MQTT estate: health reporting, mesh diagnostics, OTA updates, pairing, binding and device options over the MQTT bridge API. We read its README summary but did not run it.
+
+**Benefits for this use case.** It covers the layer below Home Assistant, where the built-in MCP server cannot reach.
+
+**Pricing (as of December 8, 2026).** Free under MIT.
+
+**Skip it if** your devices are all cloud-connected and you have no broker.
+
+## Also considered
+
+- **tevonsb/homeassistant-mcp:** 573 stars, last pushed January 25, 2026. The GitHub API reports Apache-2.0 while the README badge says MIT, so check the LICENSE file yourself. Its feature list includes Server-Sent Events subscriptions. We left it out of the ten because it has had no push since January.
+- **openHAB:** several community servers exist, such as `tdeckers/openhab-mcp` (25 stars, pushed November 30, 2026, no license listed). Not covered because openHAB is outside the Home Assistant focus here.
+- **Hubitat:** `kingpanther13/Hubitat-local-MCP-server` (22 stars, MIT, pushed December 8, 2026) runs natively on the Hubitat Elevation hub. No GitHub releases were found.
+- **Platform vendors we did not find an official MCP server for:** Signify (Philips Hue) and Hubitat. We found none, but absence of evidence is not proof, so check their sites.
+
+## Pricing table (as of December 8, 2026)
+
+The servers are mostly free. The costs that matter are remote access, the AI plan you connect from, and the hub hardware. We list only prices we fetched.
+
+| Product | Server cost | Related cost we verified | What we could not verify |
+| --- | --- | --- | --- |
+| Home Assistant MCP Server | Free, part of Home Assistant | Home Assistant Link: $6.50 USD/month or $65.00 USD/year, 31-day free trial, no card required, tax not included (nabucasa.com/pricing) | Prices in other currencies (the page offers USD, CAD, EUR and GBP) |
+| Home Assistant MCP Client | Free, part of Home Assistant | Third-party MCP servers set their own pricing | Any specific third-party plan |
+| ha-mcp | Free, MIT | None for the server | Whether the maintainer offers paid support |
+| HA Vibecode Agent | Free, MIT | None for the server | Any commercial offering |
+| Hass-MCP | Free, MIT | None for the server | Any commercial offering |
+| SmartThings | No MCP price published | SmartThings API plans exist (Samsung's December 1, 2026 report) | Plan prices, and whether MCP use needs a plan |
+| Homey | No separate MCP price found | Homey says ChatGPT connectors need a paid plan and Claude setup may need an eligible plan | Homey Cloud and hub prices |
+| OpenHue | Free, Apache-2.0 | Hue bridge and bulbs are separate hardware | Hardware prices |
+| Node-RED MCP | Free, MIT | None | Not applicable |
+| MQTT MCP | Free, MIT | A broker is needed (Mosquitto, EMQX or similar) | Hosting costs |
+
+## Feature matrix
+
+"Yes" means we found it stated in the vendor's docs or the project README. "Partial" means it works for part of the scope or only through a setting. "No" means the documentation describes something else or we found no evidence of it. "n/a" means the question does not apply to the product type.
+
+| Feature | HA MCP Server | HA MCP Client | ha-mcp | HA Vibecode | Hass-MCP | SmartThings | Homey | OpenHue | Node-RED MCP | MQTT MCP |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Control devices from an AI app | Yes | No | Yes | Partial | Yes | Yes | Yes | Yes (via CLI) | No | Partial (publish to topics) |
+| Edit automations or flows | Partial (read, traces, helpers) | No | Yes | Yes | Partial (list and control) | No | Yes (Flows) | Partial (scenes) | Yes | No |
+| Edit dashboards | No | No | Yes | Yes | Yes | No | No | No | No | No |
+| Read-only option | Yes | n/a | Yes (Read Only Mode setting, per README) | Not found | Not found | Partial (some devices) | Partial (via community app keys) | No | No | No |
+| Runs locally on your network | Yes | Yes | Yes | Yes | Yes | No (vendor cloud) | No (vendor cloud) | Yes | Yes | Yes |
+| OAuth sign-in | Yes | Yes (to the other server) | Partial (beta mode) | No | No | Yes | Yes | n/a | No | No |
+| Open source | Yes | Yes | Yes | Yes | Yes | No | No | Yes | Yes | Yes |
+| First-party vendor support | Yes | Yes | No | No | No | Yes | Yes | No | No | No |
+| Free to run | Yes | Yes | Yes | Yes | Yes | Not stated | Not stated | Yes | Yes | Yes |
+
+## Head-to-head: which to pick
+
+### Home Assistant's built-in server vs ha-mcp
+
+Pick the built-in server when you want vendor support, OAuth sign-in, a documented read-only switch and no extra software. Pick ha-mcp when you want an agent that builds things: it lists 87 tools covering dashboards, backups, updates and (opt-in, beta) file and YAML edits, and it installs from the Marketplace. The two do not conflict, since they are separate integrations, so a common arrangement is the built-in server for a daily-use assistant and ha-mcp for an administration assistant. The trade-off is blast radius: ha-mcp acts with one shared Home Assistant identity, so anything that can reach it acts with that account's access.
+
+### ha-mcp vs Hass-MCP
+
+ha-mcp has 8,354 stars against Hass-MCP's 353, a much larger tool set and a Marketplace install. Hass-MCP is smaller and easier to audit, runs as a plain Docker container and puts token efficiency first. If you want to read an entire MCP server before trusting it, start with Hass-MCP. If you want features, use ha-mcp. Both use Home Assistant credentials that you must create and protect.
+
+### SmartThings vs Homey
+
+Both vendors run hosted OAuth MCP servers, and both answered our unauthenticated probe with HTTP 401, as expected. Homey documents more: capabilities per client, Flow creation, renaming devices and moving them between zones, and a support article for Claude. SmartThings has a larger base (Samsung's report counts 470 million registered users, a figure we did not check) and Samsung appliances, but publishes less about the MCP server and calls the ChatGPT feature an early Labs release in coverage of the November 10, 2026 announcement. If you are choosing a platform because of AI control, Homey is the better documented today. If you already own SmartThings devices, connect it from ChatGPT and keep expectations to scenes, commands and read-only status.
+
+## Skills and MCP servers that work with these tools
+
+The agentskills.codes catalog has thin coverage of smart home work, so we list only entries that exist and match. Each page below returned HTTP 200 on December 8, 2026.
+
+- [ha-mcp-tools](https://agentskills.codes/skills/ha-mcp-tools): a skill for choosing which ha-mcp tool or action to call ("list entities," "create a helper," "turn on a light"). It pairs directly with the ha-mcp server in section 3.
+- [home-assistant-manager](https://agentskills.codes/skills/home-assistant-manager): configuration management for Home Assistant with deployment workflows, useful alongside the HA Vibecode Agent.
+- [home-assistant-integration-knowledge](https://agentskills.codes/skills/home-assistant-integration-knowledge): guidance for building, testing and reviewing Home Assistant integrations. Load it when an agent is writing a custom integration.
+- [openhue](https://agentskills.codes/skills/openhue): a catalog skill for controlling Philips Hue lights and scenes through the OpenHue CLI, which matches section 8.
+- [esphome](https://agentskills.codes/skills/esphome): safe rules for ESPHome YAML, lambdas, sensors, switches and relays. It fits the DIY device layer that feeds Home Assistant.
+- [homey-app-dev](https://agentskills.codes/skills/homey-app-dev): Homey app development with SDK v3 (manifest, drivers, capabilities, flow cards). It is for building Homey apps, not for controlling a Homey from chat.
+- [domain-iot](https://agentskills.codes/skills/domain-iot): a general IoT skill covering MQTT, devices, edge computing and telemetry. It helps when an agent is designing the MQTT side.
+
+Related reading on this site: [best MCP servers for Blender and 3D](https://agentskills.codes/blog/best-mcp-servers-for-blender-and-3d-2026) uses the same read-only-first reasoning for servers that run model-written code, [best MCP gateways](https://agentskills.codes/blog/best-mcp-gateways-2026) covers fronting several servers behind one endpoint, and [best MCP servers for LM Studio and local models](https://agentskills.codes/blog/best-mcp-servers-for-lm-studio-and-local-models-2026) is relevant if you want a local model to drive your home instead of a cloud one.
+
+## Best for X: decision table
+
+| If you want... | Use | Why |
+| --- | --- | --- |
+| Claude or ChatGPT to control a Home Assistant home | Home Assistant MCP Server | Built in, documented, read-only option |
+| An agent that builds automations and dashboards | ha-mcp | 87 tools, Marketplace install |
+| Git history of everything an agent changed | HA Vibecode Agent | Git-based versioning, IDE-focused |
+| A small server you can audit | Hass-MCP | Short README, Docker, token-lean |
+| Assist to use outside tools | Home Assistant MCP Client | Brings other MCP servers into your conversation agent |
+| SmartThings from ChatGPT | SmartThings MCP | First-party, hosted |
+| Flow authoring by chat on Homey | Homey MCP | Documented for Claude, ChatGPT and Gemini |
+| Hue control without Home Assistant | OpenHue CLI and skill | One command to allow |
+| Node-RED flow editing | Node-RED MCP | Staleness check and undo |
+| Broker debugging | MQTT MCP | Raw topic access |
+| Zigbee mesh administration | Zigbee2MQTT MCP | Health, OTA, pairing |
+
+## Common mistakes
+
+1. **Confusing the two Home Assistant MCP integrations.** The server integration lets Claude control your home. The client integration lets Assist use other tools. Installing the wrong one is the most common failure.
+2. **Giving a daily-use assistant the administration tool set.** Home Assistant's own release notes say the Home Assistant set changes things without asking first. Keep Device control for everyday use.
+3. **Assuming read-only applies everywhere.** The documentation says it only applies to the main URL. The individual tool-set URLs ignore it.
+4. **Exposing your instance to the internet to get cloud AI working.** Use Home Assistant Link or another remote-access method you trust, and require an administrator account.
+5. **Pasting a long-lived token from your own account.** ha-mcp's README suggests a dedicated administrator account as the safer option. Do the same for any token-based server.
+6. **Running two copies of ha-mcp against one instance.** The README says this is unsupported and causes connection hangs.
+7. **Treating a community server as a stable API.** Several of these projects change tool names or move features to beta between releases. Pin versions.
+8. **Pointing MQTT or Node-RED tools at production first.** Use a test broker or a copy of `flows.json`.
+
+## Setup checklist
+
+- [ ] Back up Home Assistant (a fresh backup before any agent can write).
+- [ ] Update to Home Assistant 2026.12 or newer if you plan to use the Home Assistant set or the ha-mcp integration.
+- [ ] Enable the Model Context Protocol card under Settings > System > AI.
+- [ ] Turn on **Read-only** in the integration's Configure dialog and test with questions only.
+- [ ] Create a dedicated administrator account for agents instead of using your own.
+- [ ] Decide how a cloud AI app reaches your instance (Home Assistant Link or your own remote access).
+- [ ] Add one write-capable server at a time, and check what it can change before you ask it to.
+- [ ] Keep configuration in version control so every change is reviewable.
+- [ ] Review the integration's logs after the first week.
+
+## How we evaluated
+
+We did not install or run any of these servers against a real smart home, and we did not make a tool call to the hosted SmartThings or Homey servers. This is a documentation and metadata comparison, dated December 8, 2026. What we did run:
+
+- **GitHub API queries** for stars, license, last push date and latest release of every repository named here.
+- **PyPI and npm lookups** to confirm package versions: ha-mcp 9.4.0, hass-mcp 0.6.3, nodered-mcp 2.0.1, mqtt-mcp 0.4.0 and `@coolver/home-assistant-mcp` 3.2.32.
+- **Unauthenticated POST requests** to `https://mcp.smartthings.com/mcp` and `https://mcp.athom.com`. Both returned HTTP 401, which confirms the endpoints exist and require sign-in. Nothing more.
+- **YouTube oEmbed** and the **X syndication endpoint** to confirm video and post identities, and `curl -I` to confirm every image returned 200 and an image content type.
+- **Reading primary documents:** the Home Assistant integration pages, release posts and AI documentation, Nabu Casa's pricing and support pages, Homey's announcement, knowledge base and guide, SmartThings' community report, and each project's README.
+
+There is no neutral benchmark for how well an MCP server drives a smart home, so we do not rank on speed or accuracy. Rankings reflect documented scope, safety controls, maintenance activity and vendor support. Star counts show popularity, not quality. Third-party sources (Home Automation Weekly, inhomes.ai, Agent Ready) are attributed where used.
+
+## FAQ
+
+### What is an MCP server for Home Assistant?
+
+It is a service that exposes your Home Assistant home as tools that an AI app can call, using the Model Context Protocol. Home Assistant ships one as an integration, and community projects such as ha-mcp add more tools. The AI app can then read states, control devices and, depending on the server, edit automations and dashboards.
+
+### Does Home Assistant have an official MCP server?
+
+Yes. The Model Context Protocol integration makes Home Assistant the MCP server. Per its documentation it offers a Device control set and an administrator-only Home Assistant set, and a Read-only option. Release 2026.10 added a one-click setup card under Settings > System > AI.
+
+### What is the difference between the MCP server and MCP client integrations?
+
+The server integration lets an AI app such as Claude or ChatGPT control Home Assistant. The client integration lets your Home Assistant conversation agent use tools from another MCP server. They work in opposite directions, and the documentation says so explicitly.
+
+### Is ha-mcp safe to use?
+
+It is a popular community project (8,354 stars as of December 8, 2026) under an MIT license, and it makes file and YAML editing opt-in and beta. It still gives an agent broad control over your configuration, and the README says clients sharing one server share its Home Assistant access. Use a dedicated account, keep backups and test in read-only conditions first. We did not audit its code.
+
+### Can I use Claude or ChatGPT with Home Assistant for free?
+
+The Home Assistant side is free. The AI side is not always: Homey says ChatGPT connectors need a paid plan and Claude manual setup may need an eligible plan, and cloud AI apps need your Home Assistant reachable from the internet. Nabu Casa's Home Assistant Link costs $6.50 USD per month or $65.00 USD per year (as of December 8, 2026), but any remote access method works.
+
+### Do I need Nabu Casa or Home Assistant Link?
+
+Not strictly. Nabu Casa's support page for connecting an AI agent lists a Link subscription as a prerequisite for its method. Home Assistant's documentation says cloud AI apps need your instance to be accessible from the internet and names Home Assistant Link as one way, "or another method of remote access."
+
+### Can the AI delete or break my configuration?
+
+With write-capable tools, yes. Home Assistant's release notes say its AI tools change things without asking first, and that you choose when to hand them out. Use Read-only mode, separate daily-use and administration assistants, and keep recent backups.
+
+### Which MCP server should I use for Philips Hue?
+
+If your Hue lights are in Home Assistant, the built-in server can reach them as exposed entities. For Hue without Home Assistant, OpenHue CLI has an agent skill and a documented Claude Code pattern, but it is not an MCP server. We found no official Signify MCP server and only small community ones.
+
+### Is there a SmartThings MCP server?
+
+Yes. SmartThings says "SmartThings in ChatGPT runs on the SmartThings Model Context Protocol (MCP) server." The endpoint is `https://mcp.smartthings.com/mcp`, and it requires sign-in. Samsung has not published public documentation or pricing for it, so check with SmartThings before building on it.
+
+### Does Homey have an official MCP server?
+
+Yes, at `https://mcp.athom.com`. Athom documents it for ChatGPT, Claude and Gemini. It can control devices, start and create Flows, rename devices and set Moods. It requires signing in with a Homey account.
+
+### Can I run an MCP server for Home Assistant with a local model?
+
+Home Assistant's client integration works with conversation agents such as Ollama, and Homey's guide says the community MCP AI Bridge works with Ollama and LM Studio. For an external AI app to use the Home Assistant MCP server, your model client must support MCP. See our guide to [MCP servers for LM Studio and local models](https://agentskills.codes/blog/best-mcp-servers-for-lm-studio-and-local-models-2026) for options. We did not test local models against any of these servers.
+
+### How do I connect Claude to my Home Assistant?
+
+Enable the Model Context Protocol card under Settings > System > AI, copy the main URL and add it as a custom connector or MCP server in Claude. Home Assistant's documentation has client-specific examples for Claude, ChatGPT, Claude Code, Codex and OpenCode. A cloud client needs your instance reachable from the internet, and Nabu Casa's support article describes sign-in with OAuth.
+
+## Sources
+
+All pages fetched or queried on December 8, 2026 unless noted.
+
+- Home Assistant, Model Context Protocol integration: https://www.home-assistant.io/integrations/mcp_server/
+- Home Assistant, Model Context Protocol Client integration: https://www.home-assistant.io/integrations/mcp/
+- Home Assistant, AI in Home Assistant: https://www.home-assistant.io/docs/ai/
+- Home Assistant 2026.12 release notes (December 2, 2026): https://www.home-assistant.io/blog/2026/12/02/release-202612/
+- Home Assistant 2026.10 release notes (October 7, 2026): https://www.home-assistant.io/blog/2026/10/07/release-202610/
+- Nabu Casa pricing: https://www.nabucasa.com/pricing/
+- Nabu Casa support, connect an AI agent (last updated November 27, 2026): https://support.nabucasa.com/hc/en-us/articles/40241458926365-Connect-an-AI-agent-to-Home-Assistant-with-Home-Assistant-Link
+- ha-mcp repository, releases and README: https://github.com/homeassistant-ai/ha-mcp
+- Hass-MCP repository: https://github.com/voska/hass-mcp
+- HA Vibecode Agent repository: https://github.com/Coolver/home-assistant-vibecode-agent
+- tevonsb/homeassistant-mcp repository: https://github.com/tevonsb/homeassistant-mcp
+- Home Assistant core repository: https://github.com/home-assistant/core
+- SmartThings Quarterly Innovation Report (December 1, 2026): https://community.smartthings.com/t/the-smartthings-quarterly-innovation-report/314319
+- SmartThings developer docs, Choose Your Tools: https://developer.smartthings.com/docs/getting-started/choose-your-tools
+- Agent Ready listing for the SmartThings MCP server (third party): https://agentready.co/connectors/samsung-smartthings-labs
+- inhomes.ai on the SmartThings MCP server (third party, December 1, 2026): https://inhomes.ai/news/2026-12-01-smartthings-mcp-server
+- Homey, Introducing the Homey MCP Server: https://homey.app/en-us/news/introducing-the-homey-mcp-server/
+- Homey, now available in ChatGPT: https://homey.app/en-us/news/homey-is-now-available-in-chatgpt/
+- Homey knowledge base, connect Homey to Claude (June 5, 2026): https://support.homey.app/hc/en-us/articles/27951048410652-How-to-connect-Homey-to-Claude
+- Homey, Control Your Smart Home With AI: https://homey.app/en-us/wiki/control-your-smart-home-with-ai/
+- OpenHue CLI repository: https://github.com/openhue/openhue-cli
+- ljmerza/nodered-mcp: https://github.com/ljmerza/nodered-mcp
+- ezhuk/mqtt-mcp: https://github.com/ezhuk/mqtt-mcp
+- alexpfau/zigbee2mqtt-mcp: https://github.com/alexpfau/zigbee2mqtt-mcp
+- Home Automation Weekly, issue 22 (November 5, 2026, third party): https://homeautomationweekly.com/issues/22-home-assistant-mcp-read-only-ha-mcp-v9
+- PyPI and npm package pages for ha-mcp, hass-mcp, nodered-mcp, mqtt-mcp and @coolver/home-assistant-mcp
+- agentskills.codes catalog API and skill pages linked above
