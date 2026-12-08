@@ -1,0 +1,729 @@
+If you want an AI agent to read a Jira ticket, file a Linear issue, close a ServiceNow incident or move a card on a board, you need an MCP server for that tool, and the ten covered here are not interchangeable. They differ on who hosts them, how you sign in, whether a read-only mode exists, what an admin can control, and whether the vendor charges for the calls. Those differences decide whether a rollout takes ten minutes or a quarter of security review.
+
+The short version: Atlassian's Rovo MCP Server is the default pick for Jira and Confluence shops, Linear has the cleanest developer experience, GitHub Projects (through the GitHub MCP server) is the cheapest way to start, and ServiceNow's MCP Server Console is the governed choice for IT service management but comes with licensing strings. Prices, limits and star counts below are as of December 8, 2026 and come from vendor pages or the GitHub API on that date. We did not log in to any of these products or run their tools for this post. What we did run is described in the "How we evaluated" section, and anything we could not confirm is flagged in the text.
+
+{% youtube id="xWsAGiqBzqg" title="Connect AI to your team's work with Atlassian MCP | Rovo at Work" /%}
+
+*Caption: Atlassian's own walkthrough of connecting an AI client to Jira and Confluence through the Atlassian MCP server (pick 1 below). It is the most direct look at what "ask your assistant to create a Jira issue" means in practice.*
+
+## Short answer: quick picks
+
+- **Best overall for Jira users:** Atlassian Rovo MCP Server. Official, Atlassian-hosted, generally available since February 4, 2026, with audit logs and a domain allowlist for admins.
+- **Best for engineering teams that are not on Jira:** Linear MCP. A hosted endpoint, three documented ways to get read-only access, and team scoping on the connection.
+- **Best free way to start:** GitHub Projects through the GitHub MCP server. The server is MIT licensed, and GitHub's pricing page lists Projects as included on every plan, including Free at $0.
+- **Best open source:** GitHub MCP server (MIT, 35,081 stars on December 8, 2026), then Microsoft's Azure DevOps MCP (MIT, 2,113 stars) and monday.com's MCP repo (MIT, 440 stars).
+- **Best for IT service management:** ServiceNow MCP Server Console. It exposes incident and case lookup through a preconfigured Quickstart Server and lets admins build their own tools. It needs a Now Assist application activated, and we found no public price.
+- **Best for docs plus tasks in one place:** Notion MCP, which also lets an assistant save and recall "memories" across clients.
+- **Best when you are already a Microsoft shop:** Azure DevOps MCP, with the caveat that the remote server is in preview and Microsoft says Claude Desktop, Claude Code, Cursor and Codex need the local server.
+- **Most restrictive limits:** ClickUp, which caps MCP calls per person per rolling 24 hours by plan (100 on Free Forever).
+- **Youngest server:** Trello. Comments, attachments and custom fields are listed as "coming soon" in the official repo.
+
+If you want broader MCP coverage beyond project tools, our [best MCP servers for developers](https://agentskills.codes/blog/best-mcp-servers-for-developers-2026) roundup covers GitHub, Sentry, Supabase and others, and [best MCP gateways](https://agentskills.codes/blog/best-mcp-gateways-2026) covers the layer you may want in front of several of these.
+
+## Master comparison table
+
+| Product | Hosting | Pricing of the underlying tool (Dec 8, 2026) | Free tier | Open source | Key limit | Standout |
+| --- | --- | --- | --- | --- | --- | --- |
+| {% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-mcp-servers-for-jira-and-project-management-2026/logos/atlassian-rovo-mcp.png" name="Atlassian Rovo MCP" size=24 /%} Atlassian Rovo MCP | Atlassian-hosted, `mcp.atlassian.com/v2/mcp` | Jira Free $0 (10 users), Standard $8.48, Premium $15.56 per user per month | Yes (Jira Free, 10 users) | Partial (Apache-2.0 repo, 1,210 stars; server is hosted) | Some tools use Rovo credits | Jira, Confluence, JSM, Bitbucket, Loom in one server |
+| {% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-mcp-servers-for-jira-and-project-management-2026/logos/linear-mcp.png" name="Linear MCP" size=24 /%} Linear MCP | Linear-hosted, `mcp.linear.app/mcp` | Free $0, Basic $10, Business $16 per user per month (billed yearly) | Yes (250 issues, 2 teams) | No public server repo found | API rate limits scale by plan | Read-only endpoint and team scoping |
+| {% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-mcp-servers-for-jira-and-project-management-2026/logos/github-projects.png" name="GitHub Projects" size=24 /%} GitHub Projects | GitHub-hosted remote, or local binary | GitHub Free $0, Team $4, Enterprise $21 per user per month | Yes | Yes (MIT, 35,081 stars) | `projects` toolset is not in the default set | `projects_get`, `projects_list`, `projects_write` next to issues and PRs |
+| {% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-mcp-servers-for-jira-and-project-management-2026/logos/servicenow-mcp.png" name="ServiceNow MCP" size=24 /%} ServiceNow MCP | Runs on your ServiceNow instance | No public price found | No | No | Needs a Now Assist application activated | Governed tools, monitoring dashboard, playbooks as tools |
+| {% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-mcp-servers-for-jira-and-project-management-2026/logos/notion-mcp.png" name="Notion MCP" size=24 /%} Notion MCP | Notion-hosted, `mcp.notion.com/mcp` | Free $0, Plus $10, Business $20 per seat per month | Yes | Partial (older local repo, 4,742 stars, limited support) | Guests cannot connect (third-party report) | Search, pages, databases and memories |
+| {% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-mcp-servers-for-jira-and-project-management-2026/logos/monday-com-mcp.png" name="monday.com MCP" size=24 /%} monday.com MCP | monday-hosted, `mcp.monday.com/mcp`, or local npm | Free $0 (2 seats), Basic $9, Standard $12, Pro $19 per seat per month | Yes (limited) | Yes (MIT, 440 stars) | Viewers have no MCP access (third-party tracker says calls count toward the daily API limit) | No extra MCP fee, all plans |
+| {% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-mcp-servers-for-jira-and-project-management-2026/logos/asana-mcp.png" name="Asana MCP" size=24 /%} Asana MCP | Asana-hosted, `mcp.asana.com/v2/mcp` | Personal $0 (2 users), Starter $10.99, Advanced $24.99 per user per month | Yes (2 users) | No | Client allow/block needs Enterprise+ | Apps in Claude and ChatGPT |
+| {% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-mcp-servers-for-jira-and-project-management-2026/logos/clickup-mcp.png" name="ClickUp MCP" size=24 /%} ClickUp MCP | ClickUp-hosted, `mcp.clickup.com/mcp` | Free $0, Core $9, Business $17, MAX $100 per user per month (yearly, promo list prices) | Yes | No | 100 to 25,000 MCP calls per rolling 24 hours by plan (docs) | OAuth 2.1 with PKCE, no delete tools |
+| {% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-mcp-servers-for-jira-and-project-management-2026/logos/azure-devops-mcp.png" name="Azure DevOps MCP" size=24 /%} Azure DevOps MCP | Remote (preview) at `mcp.dev.azure.com/{org}`, or local | Basic $6 per user per month, first 5 users free | Yes (5 users) | Yes (MIT, 2,113 stars) | Remote server needs Microsoft Entra; remote is in preview | Work items, PRs, builds, test plans |
+| {% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-mcp-servers-for-jira-and-project-management-2026/logos/trello.png" name="Trello" size=24 /%} Trello | Atlassian-hosted, `mcp.trello.com/v1` | Free $0, Standard $5, Premium $10, Enterprise $17.50 per user per month (billed annually) | Yes (10 collaborators per Workspace) | Partial (Apache-2.0 repo, 79 stars) | One workspace per connection at launch | Boards, cards, checklists, Planner, Inbox |
+
+## How to read the ten sections
+
+The sections run in ranking order. The ranking is ours and rests on four things we could check from public pages: is there an official hosted server, is the sign-in and permission model documented, does the server cover the real work (create and update, not only search), and can a team try it without a sales call. It is not a benchmark of answer quality, and no neutral benchmark of these servers exists. Where we describe what a server can do, we are paraphrasing the vendor's documentation.
+
+Every section follows the same order: what it is, who it is for, features, pros, cons, benefits, pricing, free tier, limits, standout use case, a "skip it if" line and a setup step. Pricing is for the underlying product because most of these vendors do not charge separately for MCP access. The exceptions are called out.
+## The ten servers, ranked
+
+### 1. Atlassian Rovo MCP (Jira and Confluence)
+
+{% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-mcp-servers-for-jira-and-project-management-2026/logos/atlassian-rovo-mcp.png" name="Atlassian Rovo MCP" size=40 /%}
+
+**What it is:** Atlassian's official, cloud-hosted MCP server for Jira, Confluence and the wider Atlassian Cloud platform. Atlassian announced general availability on February 4, 2026. Today's recommended endpoint is `https://mcp.atlassian.com/v2/mcp`, and Atlassian's developer docs say v2 exposes more tools and more products than v1. The related open repo, `atlassian/atlassian-mcp-server`, is Apache-2.0 licensed and had 1,210 stars on December 8, 2026 (GitHub API, last push December 1, 2026). It is the repo for the docs and issue tracking, not something you host yourself.
+
+{% figure src="https://dam-cdn.atl.orangelogic.com/AssetLink/5140xb7orvf7timubceisv3470t0305a.webp" alt="Social image from Atlassian's Remote MCP Server product page" caption="The og:image on Atlassian's Remote MCP Server page. Source: Atlassian" /%}
+
+{% x id="2108654866226651613" /%}
+
+*Atlassian's October 9, 2026 post recapping its Team '26 Europe founder keynote lists the Atlassian MCP among the announcements.*
+
+**Who it is for:** teams whose work already lives in Jira and Confluence, and who want an AI client (Claude, ChatGPT, Cursor, VS Code, Gemini and others) to read and write that work without a custom integration. If you searched for a "jira mcp claude" setup, this is the one Atlassian itself supports.
+
+**Key features (from Atlassian's developer docs):**
+
+- Search, create, edit, transition and comment on Jira work items, and query spaces, boards, sprints, versions and metadata.
+- Read, create and update Confluence pages, live docs, whiteboards and databases, plus CQL search, comments and attachments.
+- Jira Service Management ops alerts, on-call schedules and team information.
+- Bitbucket Cloud repositories, pull requests, pipelines and deployments, and Loom videos, transcripts and meeting action items.
+- Rovo semantic search and a Teamwork Graph for questions such as "which pull requests, deployments and documents connect to this work item".
+- A `discover` tool: instead of sending every tool definition at connect time, the server advertises a small set of primary tools and lets the client find the rest on demand. That saves context window. If your MCP gateway needs a complete paginated list, use `https://mcp.atlassian.com/v2/mcp?tools=all`.
+
+{% youtube id="6IvP72wy4oE" title="Remote MCP Product Demo: Claude + Atlassian" /%}
+
+*Caption: Anthropic's demo of Claude working with Atlassian through a remote MCP server. It is an earlier demo than the v2 endpoint, so treat the exact tool names as dated.*
+
+**Pros:**
+
+- Official and Atlassian-hosted, built on the same foundation as Atlassian Cloud, so it inherits permissions: the docs say the server never grants access beyond what the signed-in user already has.
+- Admin controls at GA: audit logs for tool invocations, a domain allowlist (allow any supported AI domain, use Atlassian's trusted list, or block everything not allowlisted) and respect for existing IP allowlists, per Atlassian's community announcement.
+- Broadest product coverage in this list: one server spans issues, docs, service desk, code and video.
+- OAuth 2.1 sign-in, with API-token authentication available as an optional route for headless use (Atlassian's developer docs).
+
+**Cons:**
+
+- Some tools consume Rovo credits. Atlassian's docs say the vast majority of enriched calls cost 1 to 10 Rovo credits each, and its Jira pricing page lists 25 credits per user per month on Standard, 70 on Premium and 150 on Enterprise. Atlassian's pricing page also carries a banner saying usage-based billing starts December 3, 2026, so check your allowance in Atlassian Administration before you let an agent loose on search.
+- Reliability since launch has not been spotless. In the GA thread on Atlassian's community site, one commenter complains of intermittent connectivity, and a reply in the same thread says a significant traffic increase since GA "surfaced some intermittent issues" and that addressing them is "a top priority". Atlassian's Rovo status page also lists a November 23, 2026 incident where some OAuth token requests failed or timed out, resolved the same day. Those are vendor-published facts, and we cannot tell you how often they recur.
+- We found no documented read-only endpoint or flag in Atlassian's own pages. One third-party tracker (Index Agentica, October 26, 2026) says admins can grant read permission groups, which we could not confirm on an Atlassian page. Plan on least privilege and the admin allowlist.
+- Wide scope means a wide blast radius. Atlassian's own security guidance says to use least privilege and review high-impact changes before confirming.
+
+**Benefits for your use case:** you can ask an assistant to turn a Confluence spec into a Jira epic with linked issues, summarize a sprint, or find the latest incident postmortem, then keep Atlassian as the system of record. It is the lowest-friction path for an "mcp server for jira" because nothing needs hosting.
+
+**Pricing (Atlassian's Jira pricing page, December 8, 2026):** Free $0 for up to 10 users (2 GB storage); Standard $8.48 per user per month; Premium $15.56 per user per month; Enterprise is not priced on the page. The page does not say whether the two published per-user prices are monthly or annual, so use Atlassian's calculator for a real quote. We found no separate charge for the MCP server itself, apart from the Rovo credit usage above.
+
+**Free tier / trial:** Jira Free is $0 for up to 10 users. We did not confirm which MCP tools work on Free, so treat that as something to test.
+
+**Limits:** per-call credit caps on Rovo-backed tools, plus whatever limits your Atlassian plan applies.
+
+**Standout use case:** Confluence spec to Jira backlog in one conversation, with the issues linked back to the page.
+
+**Skip it if:** your team is on Linear, GitHub Issues or Azure Boards, or your security team needs a hard read-only switch rather than permission-based controls.
+
+**Setup (from Atlassian's getting-started page):**
+
+```bash
+claude mcp add --transport http atlassian https://mcp.atlassian.com/v2/mcp
+/mcp   # run inside Claude Code to start the sign-in flow
+```
+
+### 2. Linear MCP
+
+{% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-mcp-servers-for-jira-and-project-management-2026/logos/linear-mcp.png" name="Linear MCP" size=40 /%}
+
+**What it is:** Linear's hosted MCP server at `https://mcp.linear.app/mcp`, built on the authenticated remote MCP spec and centrally managed by Linear. Linear announced it on X on May 1, 2025 ("Now online: Linear MCP Server"), so it is one of the older servers on this list. The server's tools find, create and update issues, projects and comments, with Linear saying more functionality is coming.
+
+{% x id="1917975398828134698" /%}
+
+{% figure src="https://linear.app/api/og/docs?title=MCP+server" alt="Linear docs social card for the MCP server page" caption="Linear's generated social card for its MCP server docs page. Source: Linear" /%}
+
+**Who it is for:** product and engineering teams who track work in Linear and want Claude Code, Codex, Cursor, VS Code, Windsurf or Zed to read tickets and file new ones. Linear has dedicated setup pages for Claude, Cursor, VS Code, Windsurf and Zed.
+
+**Key features (Linear docs):**
+
+- Streamable HTTP transport and an interactive OAuth 2.1 flow with dynamic client registration. You can also pass an OAuth token or API key in an `Authorization: Bearer <token>` header, which Linear says is useful for acting as an `app` user or using a restricted key.
+- Three documented routes to read-only access: pick read-only on the consent screen, connect to `https://mcp.linear.app/mcp/readonly`, or request only the `read` OAuth scope on the normal endpoint.
+- Team scoping: when you authenticate, you can limit the connection to a subset of teams (workspace-level data stays visible).
+- Enterprise-managed authorization through Okta, and a beta "Claude auto-connect" for members on Business or Enterprise whose Claude and Linear emails match.
+- A set of example prompts in the docs for cycle summaries and bulk issue triage, with a recommended habit of previewing changes before applying them.
+
+**Pros:**
+
+- The best read-only story in this list. Three separate documented ways to get it, including a dedicated endpoint that only ever exposes read tools.
+- Simple setup: one command in Claude Code, one in Codex, or a `mcp-remote` fallback for clients without remote MCP support.
+- The Free plan lists the Agent platform, Linear Agent and Automations, per Linear's pricing page.
+
+**Cons:**
+
+- Each workspace needs its own authentication context. Linear's FAQ says reconnecting alone does not switch workspaces inside an existing auth session. Team scoping covers team data only; workspace data stays visible.
+- Linear is an issue tracker for software teams, not a general project suite. Its docs and pricing page describe no resource management or service desk.
+- We did not find a public repo for the MCP server itself, so you cannot self-host or audit the code the way you can with GitHub's or Microsoft's servers.
+
+**Benefits for your use case:** if your engineers live in Linear, an agent can pull the ticket for context, comment with progress and update status, and the read-only endpoint lets you start with zero write risk.
+
+**Pricing (Linear pricing page, December 8, 2026):** Free $0 (unlimited members, 2 teams, 250 issues); Basic $10 per user per month billed yearly (5 teams, unlimited issues); Business $16 per user per month billed yearly (unlimited teams, private teams and guests, Triage Intelligence, Code Intelligence, Insights); Enterprise custom, annual only. The pricing table lists API rate limits as standard on Free and Basic, 2x on Business and 5x on Enterprise.
+
+**Free tier / trial:** yes, the Free plan is permanent with the 250-issue cap.
+
+**Limits:** standard API limits on Free and Basic, higher multiples on Business and Enterprise.
+
+**Standout use case:** a read-only agent that summarizes the last cycle's completed issues for the selected teams, which is one of Linear's own example prompts.
+
+**Skip it if:** you need cross-department planning, service desk workflows or on-prem hosting.
+
+**Setup (from Linear's docs):**
+
+```bash
+claude mcp add --transport http linear-server https://mcp.linear.app/mcp
+claude mcp add --transport http linear-readonly https://mcp.linear.app/mcp/readonly
+```
+
+The first command is from Linear's docs. The second applies the same command to the read-only URL Linear documents (a variant we did not run).
+
+### 3. GitHub Projects (GitHub MCP server)
+
+{% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-mcp-servers-for-jira-and-project-management-2026/logos/github-projects.png" name="GitHub Projects" size=40 /%}
+
+**What it is:** GitHub Projects is the table, board and roadmap layer that sits on top of GitHub issues and pull requests. It is reachable through GitHub's official MCP server, which has a `projects` toolset with `projects_get`, `projects_list` and `projects_write` tools, described as "GitHub Projects related tools" in the README. The server is MIT licensed and had 35,081 stars on December 8, 2026 (GitHub API; last push December 7, 2026).
+
+{% figure src="https://opengraph.githubassets.com/4421c44e2cb7ee1f07108557c891aff12be50025f6b5512daa9e962d79072c4c/github/github-mcp-server" alt="GitHub social preview card for the github/github-mcp-server repository" caption="GitHub's social preview card for the github-mcp-server repo. Source: GitHub" /%}
+
+**Who it is for:** teams that already plan in GitHub Issues and Projects and want their coding agent to move project items without leaving the terminal. It is also the cheapest on-ramp for a small team that has no paid tracker yet.
+
+**Key features:**
+
+- A hosted remote server at `https://api.githubcopilot.com/mcp/` and a local binary or Docker option. GitHub Enterprise Cloud can use the remote server, but the README says GitHub Enterprise Server does not support remote hosting.
+- Toolsets let you load only what you need. The default set is `context`, `repos`, `issues`, `pull_requests` and `users`, so `projects` is opt-in. The README's pattern for adding a toolset is `GITHUB_TOOLSETS="default,<toolset>"`.
+- `--read-only` mode, which the README says offers only read-only tools and prevents modifications to repositories, issues, pull requests and more. Read-only takes priority over explicitly requested write tools.
+- Individual tool selection with `--tools`, for example `issue_read`.
+
+**Pros:**
+
+- Official, MIT licensed and maintained: the repo was last pushed December 7, 2026 (GitHub API).
+- Projects data sits beside issues and PRs, so one server covers "read the ticket, update the project item, open the pull request".
+- No separate MCP fee found. GitHub's pricing page lists Projects as included on all plans.
+
+**Cons:**
+
+- Not a standalone project-management product. You get tables, boards and roadmaps, but not resource planning, portfolios or a service desk.
+- The `projects` toolset is not in the default set, so a copy-pasted config will not expose it until you enable it.
+- Large tool surface. Loading everything costs context, so GitHub's own toolset and single-tool flags are worth using.
+
+**Benefits for your use case:** the lowest cost and lowest friction path for developer-led teams. A small team can plan on GitHub for $0 and still hand an agent real project-board access.
+
+**Pricing (github.com/pricing, December 8, 2026):** Free $0; Team $4 per user per month; Enterprise $21 per user per month. Projects appears as included in the plan comparison.
+
+**Free tier / trial:** GitHub Free at $0. The pricing page also advertises a 30-day trial of GitHub Enterprise with Copilot and Advanced Security.
+
+**Limits:** GitHub Enterprise Server has no remote hosting. Rate limits depend on your token and plan, and we did not check them.
+
+**Standout use case:** an agent reads a failing issue, updates its Project status field and opens the fix PR through one server.
+
+**Skip it if:** your plans live in Jira, Linear or Asana and GitHub is only where the code sits.
+
+**Setup (VS Code `mcp.json`, from the README, remote server):**
+
+```json
+{
+  "servers": {
+    "github": { "type": "http", "url": "https://api.githubcopilot.com/mcp/" }
+  }
+}
+```
+
+For the local server, the README's pattern is `GITHUB_TOOLSETS="default,projects"` (we adapted it from the README's `default,stargazers` example and did not run it).
+
+### 4. ServiceNow MCP
+
+{% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-mcp-servers-for-jira-and-project-management-2026/logos/servicenow-mcp.png" name="ServiceNow MCP" size=40 /%}
+
+**What it is:** ServiceNow's MCP Server Console, an application that lets an administrator create MCP servers on a ServiceNow instance and choose the tools each one exposes to outside AI clients. ServiceNow's release notes describe it as enabling "secure and governed access to functionality on a ServiceNow instance for AI applications". The Community write-up of version 1.8 calls it "the inbound surface of ServiceNow's Action Fabric". It is documented in the Zurich release notes and again in the Brazil release notes, updated September 10, 2026.
+
+**Who it is for:** IT and service teams on ServiceNow that want an external AI client such as Claude to look up incidents, summarize cases and trigger governed workflows. If you searched for an "mcp server for servicenow", this is ServiceNow's own answer, and it is a different animal from the SaaS servers above because it runs inside your instance.
+
+**Key features (ServiceNow release notes and Community post):**
+
+- A preconfigured Quickstart Server for looking up and summarizing incident and case records, so you can pilot it before building tools.
+- Tools can be created from Now Assist skills and, per the Zurich notes, from categories such as Knowledge graphs, Subflows, Actions and REST APIs. Version 1.8 adds AI Search tools (scoped by a search profile) and Playbooks as tools.
+- OAuth 2.0 for client authentication, OAuth client registration inside the console wizard, and support for a third-party identity provider (Zurich and Australia release notes).
+- Safety annotations on tools (read-only and destructive hints) that appear in the `tools/list` response, so clients such as Claude can apply permission policies. The v1.8 write-up places tool-level visibility controls in 1.7.
+- A Monitoring Dashboard in 1.8 showing call volumes, success rates, throttled, denied and other failures over the last 15 minutes, hour or 24 hours, and cloning of ServiceNow-delivered tools with lineage tracking so customizations survive upgrades.
+
+**Pros:**
+
+- Governance is the product. Admins choose exactly which tools are exposed, who sees them and how they are labeled.
+- Monitoring is built in, which is rare among these servers. Most others give you a vendor audit log at best.
+- Works with the workflows you already built: playbooks and subflows can be exposed to an agent without rewriting them.
+
+**Cons:**
+
+- Activation requirement. ServiceNow's release notes say MCP Server Console is available with activation of a Now Assist application and is distributed through the ServiceNow Store. That ties it to your licensing.
+- We found no public price for the MCP Server Console. ServiceNow's Zurich release notes describe three AI licensing tiers (Foundation, Advanced and Prime), but we could not confirm which tier covers it.
+- Playbook tools are restrictive. The 1.8 notes list supported activity types (for example Create Record Form, Questionnaire and Send Email), require primitive field types only and reject delayed starts.
+- Not a self-serve trial. Setup is an administrator task on an instance, not a command you paste into Claude Code.
+
+**Benefits for your use case:** ServiceNow shops get a path to external AI clients that keeps tool-level control, monitoring and OAuth in the platform they already govern.
+
+**Pricing (December 8, 2026):** no public price found. Treat any number you see elsewhere as unverified.
+
+**Free tier / trial:** none found for this application.
+
+**Limits:** per the Community post, the Monitoring Dashboard requires the `sn_mcp_server.viewer` role, and playbook compatibility rules apply as noted above.
+
+**Standout use case:** a Quickstart Server that lets an external assistant look up and summarize recent incidents, then a custom tool built from a playbook for a governed follow-up.
+
+**Skip it if:** you do not run ServiceNow, or you want to wire up an agent in an afternoon without an administrator.
+
+**Setup:** there is no single command. ServiceNow's notes describe an admin flow: activate a Now Assist application, open MCP Server Console, create a server or start from the Quickstart Server, register an OAuth client, then give your MCP client the server's URL. We did not have an instance, so we cannot confirm the exact URL format or steps.
+
+### 5. Notion MCP
+
+{% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-mcp-servers-for-jira-and-project-management-2026/logos/notion-mcp.png" name="Notion MCP" size=40 /%}
+
+**What it is:** Notion's hosted MCP server at `https://mcp.notion.com/mcp`. Notion's developer docs describe it as a way to let an assistant "find answers in your workspace, turn notes into documents, and manage your projects", with clients such as Claude, ChatGPT and Gemini.
+
+{% x id="2112269722075242887" /%}
+
+{% x id="2110763820494828020" /%}
+
+*Two Notion posts: October 19, 2026 (Notion AI upgrades including an improved Notion MCP) and October 15, 2026 (150+ MCP connections for Notion's own agents, the outbound direction, which is separate from the hosted server you connect to).*
+
+**Who it is for:** teams that run docs, wikis, meeting notes and lightweight project trackers in Notion and want one assistant to span all of it. Notion's own examples include a task tracker with milestones, a release tracker and a content calendar.
+
+**Key features:**
+
+- Search the workspace, create and edit pages and manage databases.
+- Personal "memories": the docs describe asking an assistant to save context in Notion and recall it later from another connected client.
+- Notion's release notes say memory sync is live and "skills via MCP" is coming soon. Notion's MCP docs also link to reusable Skills for preparing meetings, planning campaigns and writing project updates.
+- Per a third-party tracker (planner.day, read November 20, 2026), sign-in is OAuth by default, Business and Enterprise workspace owners can mint MCP bearer tokens, and the legacy SSE endpoint retires on February 23, 2027.
+
+**Pros:**
+
+- Works for docs and tasks in one place, which is rare. Most project-tool servers have weak document support.
+- Fast-moving: Notion's own post calls Notion MCP its "fastest-growing product ever" (a vendor claim, from Notion's release notes).
+- No separate MCP fee appears on the Notion docs or pricing page we fetched, though Notion's pricing page lists monthly AI credits on its higher plans and lets admins buy more.
+
+**Cons:**
+
+- Not a purpose-built engineering tracker. No sprints, story points or backlog grooming beyond what you model in databases.
+- The older open-source repo, `makenotion/notion-mcp-server`, is MIT licensed with 4,742 stars but has not been pushed since October 29, 2026 (GitHub API). Third parties report that Notion no longer actively maintains it and recommends the hosted server.
+- Per planner.day, guests cannot connect. We did not confirm that on a Notion page.
+- Restricting which clients members can connect reportedly needs the Enterprise plan (Index Agentica, October 26, 2026). Treat as a single-source claim.
+
+**Benefits for your use case:** if the project plan, the spec and the meeting notes are all in Notion, an agent can create the tracker, link the docs and summarize blockers in one pass.
+
+**Pricing (notion.com/pricing, December 8, 2026):** Free $0 per seat per month; Plus $10; Business $20; Enterprise custom. The page does not say on its headline cards whether those are monthly or annual rates.
+
+**Free tier / trial:** Free plan at $0. planner.day, summarizing Notion's docs, says MCP works on every plan; we did not find that sentence on the Notion page we fetched.
+
+**Limits:** unverified from Notion's own pages. Check Notion's supported-tools page for rate limits.
+
+**Standout use case:** "Create a release tracker in Notion from our specs and tasks" is one of Notion's own example prompts.
+
+**Skip it if:** you need engineering-grade workflow states, or your guests (clients, contractors) need to connect.
+
+**Setup:** add `https://mcp.notion.com/mcp` as a remote MCP server in your client and complete the OAuth sign-in. The URL comes from Notion's docs as relayed by planner.day, and we saw the endpoint answer with an OAuth challenge on December 8, 2026 (see How we evaluated).
+### 6. monday.com MCP
+
+{% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-mcp-servers-for-jira-and-project-management-2026/logos/monday-com-mcp.png" name="monday.com MCP" size=40 /%}
+
+**What it is:** monday.com's hosted MCP server at `https://mcp.monday.com/mcp`. monday's support article says it is "preinstalled on all monday.com accounts" and connects the workspace to assistants such as Claude, Cursor and Copilot Studio. There is also an MIT-licensed repo, `mondaycom/mcp`, with 440 stars on December 8, 2026 (GitHub API, last push the same day), and a local npm package, `@mondaydotcomorg/monday-api-mcp`, which planner.day describes as running as a client subprocess.
+
+{% figure src="https://dapulse-res.cloudinary.com/image/upload/v1750237335/growth-marketing/web-experience/mcp-page/AI_thumbnail_color.png" alt="monday.com MCP page thumbnail image" caption="Thumbnail image from monday.com's MCP landing page. Source: monday.com" /%}
+
+**Who it is for:** operations, marketing, product and PMO teams that run work on monday boards and want an assistant to create items, update statuses and roll up what is blocked across boards.
+
+**Key features (monday support and landing pages):**
+
+- Project reporting such as sprint summaries and deadline tracking, including monday dev sprints.
+- Turn meeting notes into structured items, assign tasks and update statuses in natural language.
+- Cross-team rollups ("what's blocking the launch?"), incident and request triage, CRM updates, docs creation and dashboards or widgets.
+- OAuth sign-in via the monday marketplace app, with the landing page stating you can limit access to specific workspaces and that the assistant can only do what its connected user is already permitted to do.
+- Per planner.day (read November 20, 2026), more than 60 tools and several sign-in routes, including a personal API token. We did not count tools ourselves.
+
+**Pros:**
+
+- MCP is available on all plans at no additional cost, per both monday's support FAQ and its landing page.
+- Open-source repo plus a hosted server, so you can pick managed or self-run.
+- Strong breadth beyond tasks: CRM, docs, dashboards and service operations.
+
+**Cons:**
+
+- Per planner.day, tool calls count toward the account's daily API call limit, so heavy agent use competes with your other integrations. We did not confirm that on a monday page.
+- Viewers do not get MCP access, and on Enterprise, guest access is off by default and must be enabled by an admin.
+- monday's own page warns that because MCP lets AI act on your behalf, you should scope access carefully and monitor activity. Their phrasing is a reminder, not a feature.
+
+**Benefits for your use case:** you get an assistant that can both read and edit the boards your non-engineering teams already use, with no extra fee, and admins who can switch it off under Admin, Permissions, AI Connectors.
+
+**Pricing (monday.com pricing page, December 8, 2026):** Free $0 (up to 2 seats, up to 3 boards, 3 docs); Basic $9 per seat per month; Standard $12; Pro $19 (all shown as billed annually, with a "special monthly discount" line in the price breakdown); Enterprise custom. The price breakdown includes an AI credit line (the Pro example for 10 seats shows 3,000 credits = $30), and the page says AI features are available from Basic. Whether MCP calls consume AI credits is not stated on the pages we read.
+
+**Free tier / trial:** a free plan for up to 2 seats, and the page also mentions a 14-day free trial.
+
+**Limits:** viewers have no MCP access; API-quota impact is third-party reported.
+
+**Standout use case:** monday's own landing page suggests copying a Jira project to a monday board, which is handy if you are migrating off Jira.
+
+**Skip it if:** you need an issue tracker with git-level integration, or you cannot give agents a share of your API quota.
+
+**Setup:** install or confirm the MCP app in your monday account (admins can check Admin, Permissions, AI Connectors), then add `https://mcp.monday.com/mcp` to your client and finish the OAuth consent.
+
+### 7. Asana MCP
+
+{% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-mcp-servers-for-jira-and-project-management-2026/logos/asana-mcp.png" name="Asana MCP" size=40 /%}
+
+**What it is:** Asana's hosted MCP server for the Asana Work Graph, at `https://mcp.asana.com/v2/mcp` over Streamable HTTP. Asana's docs also describe an Asana app in Claude and an Asana app in ChatGPT.
+
+**Who it is for:** teams that coordinate cross-functional projects in Asana and want to ask Claude or ChatGPT for status, create tasks or kick off projects.
+
+**Key features (Asana developer docs):**
+
+- Access to tasks, projects, sections and status, with example prompts such as "find all my incomplete tasks due this week" and "create a new task in the Marketing project assigned to me".
+- OAuth sign-in. Some clients need a client ID and secret generated through Asana's integration guide if the client does not manage that itself.
+- Use `tools/list` to see the current tool set. Asana points to its changelog for updates.
+- Enterprise+ and Legacy Enterprise customers can allow or block each MCP client app through Asana's app management. Other tiers must contact Asana Support for the older beta server.
+
+**Pros:**
+
+- First-party apps for Claude and ChatGPT make it easy for non-developers.
+- A per-client allow and block list on the top tiers gives security teams a real lever.
+- Asana documents the v2 server and the migration clearly.
+
+**Cons:**
+
+- The beta endpoint `https://mcp.asana.com/sse` is deprecated. Asana's page says it will be shut down on "05/11/2026" (the format is ambiguous: May 11 or November 5). Either way that date is behind us, so check any client that never moved to v2.
+- We found no documented read-only mode on the page we read.
+- Client-level controls are limited to Enterprise+ and Legacy Enterprise.
+- Hosted only. Asana documents no self-host option.
+
+**Benefits for your use case:** low setup effort and a familiar tool for business teams, with admin-controlled access on the highest plans.
+
+**Pricing (asana.com/pricing, December 8, 2026):** Personal $0 free forever (2 users, unlimited tasks and projects); Starter $10.99 per user per month billed annually; Advanced $24.99 per user per month; Enterprise custom. The pricing page lists "AI Studio" and, separately, prepaid AI usage at $0.50 per request or $0.60 per request on demand. We did not find a statement on whether MCP calls are billed that way, so do not assume either answer.
+
+**Free tier / trial:** Personal plan at $0.
+
+**Limits:** the app management controls above; no rate limits found on the MCP page.
+
+**Standout use case:** portfolio checks and project kickoffs from inside ChatGPT or Claude, which Asana's own docs call out.
+
+**Skip it if:** you need a read-only endpoint, self-hosting, or deep issue-tracker features.
+
+**Setup:** point a streamable-HTTP, OAuth-capable client at `https://mcp.asana.com/v2/mcp` and sign in with your Asana account. Asana says there are more detailed instructions for Claude Code, Codex, Cursor and VS Code.
+
+### 8. ClickUp MCP
+
+{% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-mcp-servers-for-jira-and-project-management-2026/logos/clickup-mcp.png" name="ClickUp MCP" size=40 /%}
+
+**What it is:** ClickUp's hosted MCP server at `https://mcp.clickup.com/mcp`, available on all plans. ClickUp's developer docs say it lets external AI agents work with tasks, lists, folders and docs.
+
+**Who it is for:** teams that run on ClickUp and want to log time, update tasks, summarize comments and produce status reports from an assistant.
+
+**Key features (ClickUp docs):**
+
+- Task workflows with assignees, priorities and due dates across lists and spaces; time tracking (log entries and manage timers); search across tasks, docs and comments; and chat or comment summaries.
+- OAuth 2.1 with PKCE (S256). Clients identify themselves either through Client ID Metadata Documents (preferred) or Dynamic Client Registration at `https://mcp.clickup.com/oauth/register`.
+- No deletion tools "for the time being, as a safety measure", per ClickUp's FAQ.
+
+**Pros:**
+
+- The only server in this list that publishes a per-plan call quota in plain numbers.
+- No delete tools reduces the worst-case outcome of a runaway agent.
+- Modern auth: CIMD is the newer, registration-free approach.
+
+**Cons:**
+
+- Tight limits without the Everything AI add-on. Per ClickUp's docs, MCP calls per rolling 24 hours: Free Forever 100, Core/Unlimited 300, Business 1,000, Business Plus 2,500, Enterprise 5,000, Enterprise Plus 25,000. The limits are per person, not per client, so Claude Desktop and Claude Code share one allowance.
+- ClickUp's own pages disagree on the caps. The docs table above lists six tiers (Business Plus 2,500, Enterprise 5,000, Enterprise Plus 25,000), while the pricing comparison table shows "MCP calls / day" of 100, 300, 1,000, 25,000 and "No daily cap" across its five columns. Treat the docs as the contract and confirm at checkout.
+- With the Everything AI add-on, MCP limits match the public API limits for your plan. Without the add-on, a team doing heavy agent work will hit the daily cap.
+- ClickUp says limits and restrictions may change as it assesses usage and costs, and usage falls under its fair use policy.
+- OAuth only. ClickUp's FAQ says you cannot authenticate with your own API keys or access tokens. Connected Search over third-party apps is also not available through MCP.
+
+**Benefits for your use case:** predictable, explicit quotas let you plan agent usage per person, and the no-delete rule is a decent default for early rollouts.
+
+**Pricing (clickup.com/pricing, December 8, 2026):** Free Forever $0 (60 MB storage, unlimited tasks and subtasks, 5 Spaces); Core $9 per user per month billed yearly (shown against a "regular price" of $12); Business $17 (regular price $25); MAX $100 (regular price $120); Enterprise is listed without a public price. The "regular price" strikethrough is promotional, so confirm what you would actually pay at checkout.
+
+**Free tier / trial:** Free Forever, with 100 MCP calls per rolling 24 hours per ClickUp's docs.
+
+**Limits:** see the table above. With the Everything AI add-on, MCP limits follow the public API limits for your plan.
+
+**Standout use case:** build a weekly status report from tasks and docs, which ClickUp lists as an executive-reporting use case, staying under a per-person daily cap.
+
+**Skip it if:** you want API-key authentication, delete or admin operations, or unmetered agent usage on a lower tier.
+
+**Setup:** add `https://mcp.clickup.com/mcp` as a remote server in an OAuth 2.1-capable client. Existing assistants handle client identification for you, per ClickUp.
+
+### 9. Azure DevOps MCP
+
+{% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-mcp-servers-for-jira-and-project-management-2026/logos/azure-devops-mcp.png" name="Azure DevOps MCP" size=40 /%}
+
+**What it is:** Microsoft's MCP server for Azure DevOps, with a remote server hosted by Azure DevOps and a local server you run yourself. Microsoft's docs say it provides secure access to work items, pull requests, builds, test plans and documentation. The `microsoft/azure-devops-mcp` repo is MIT licensed with 2,113 stars on December 8, 2026 (GitHub API; pushed the same day).
+
+**Who it is for:** teams on Azure Boards, Repos and Pipelines, especially those using VS Code with GitHub Copilot, Visual Studio, Microsoft Foundry or Copilot Studio.
+
+**Key features (Microsoft Learn and the repo README):**
+
+- Remote endpoint `https://mcp.dev.azure.com/{organization}` using streamable HTTP. Nothing to install, and Azure DevOps manages updates.
+- Microsoft Entra authentication. The docs say the organization must be backed by a Microsoft Entra tenant, and standalone Microsoft account (MSA) organizations are not supported on the remote server.
+- An `X-MCP-Toolsets` header that restricts which toolsets load (Microsoft's troubleshooting notes reference it).
+- A local server (Node.js 20 or later) for clients that cannot do the Entra flow. Microsoft says some clients still need Entra dynamic client registration, which the remote server does not support, and names Claude Desktop, Claude Code, Cursor and Codex as clients to use the local server with.
+
+**Pros:**
+
+- Free to use. Microsoft says standard Azure DevOps pricing applies to your organization, and AI assistant usage may cost extra depending on your platform.
+- Enterprise-grade identity (Entra) rather than a bolt-on token.
+- Open-source local fallback with a stable stdio path.
+- The README says new development will focus on the remote server, which signals investment.
+
+**Cons:**
+
+- The remote server was in preview in the material we read. The README mentions the preview period, and planner.day lists it as preview. Do not plan a hard dependency without checking current status.
+- Claude Desktop, Claude Code, Cursor and Codex users are told to use the local server. That is real friction for non-Microsoft clients.
+- Microsoft-centric. If your agents are mostly in Claude Code, Microsoft points you to the local server, which is more setup than Linear or Atlassian.
+
+**Benefits for your use case:** for Azure DevOps shops, a sprint question such as "which work items in my current sprint are at risk" is answered from live data, which is Microsoft's own example.
+
+**Pricing (Azure DevOps pricing page, December 8, 2026):** Basic plan $6 per user per month (first 5 users free per Microsoft's pricing calculator); Basic + Test Plans $52 per user per month; Stakeholders are free with fewer features. Azure Pipelines includes 1 free Microsoft-hosted parallel job (1,800 minutes a month) and 1 free self-hosted job.
+
+**Free tier / trial:** first 5 users free on Basic, plus free Stakeholder access.
+
+**Limits:** Entra tenant required for remote; client compatibility as above.
+
+**Standout use case:** sprint risk analysis across work items, pull requests and builds in one prompt.
+
+**Skip it if:** your identity is outside Entra, or your main client is Claude Desktop, Claude Code, Cursor or Codex and you do not want to run a local server.
+
+**Setup (`.vscode/mcp.json`, from the README, replace `{organization}`):**
+
+```json
+{
+  "servers": {
+    "ado-remote-mcp": {
+      "url": "https://mcp.dev.azure.com/{organization}",
+      "type": "http"
+    }
+  },
+  "inputs": []
+}
+```
+
+### 10. Trello
+
+{% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-mcp-servers-for-jira-and-project-management-2026/logos/trello.png" name="Trello" size=40 /%}
+
+**What it is:** the official remote MCP server for Trello, published by Atlassian in the `atlassian/trello-mcp-server` repo (Apache-2.0, 79 stars on December 8, 2026, last push October 27, 2026). The server URL is `https://mcp.trello.com/v1`. The README calls it "a cloud-hosted bridge" that gives AI tools access to boards, lists, cards and checklists.
+
+**Who it is for:** small teams and individuals who run on kanban boards and want an assistant to capture to-dos, move cards and manage checklists. The prerequisites list a Trello account on any plan.
+
+**Key features (repo README):**
+
+- Boards (view and create), lists (view and move), cards (view, create, update, move, archive, mark done, attach labels), checklists and checklist items, search for cards and boards by keyword, and Inbox cards.
+- Planner: view calendar events, create focus-time events and link cards to events. Creating focus time needs Trello Premium or enterprise.
+- Connect from the ChatGPT or Claude directories, a Cursor deeplink, or by adding the URL manually. The consent screen lets you pick the workspace and the permissions you grant.
+- A `trello-use` agent skill in the repo, installable with `npx skills install atlassian/trello-mcp-server`, that teaches agents the ARI id format, UTC date handling and Inbox versus board tools.
+
+**Pros:**
+
+- Official and from Atlassian, with directory listings in Claude and ChatGPT.
+- Works with any Trello plan, including Free.
+- Ships its own agent skill, which is a nice touch for tool-call accuracy.
+
+**Cons:**
+
+- Early. At launch, each connection supports one workspace, and multi-workspace support is planned.
+- Comments, attachments, custom fields, member management and action history are all listed under "coming soon". For a real project workflow that is a large gap.
+- No delete or board-edit tools yet (archive is listed, board edit is "coming soon").
+- Trello's value is simplicity, so deep reporting is out of scope.
+
+**Benefits for your use case:** a quick way to put a personal or small-team kanban board under an agent's control with a consent screen and limited permissions.
+
+**Pricing (trello.com/pricing, December 8, 2026):** Free $0 (up to 10 collaborators per Workspace, unlimited cards, up to 10 boards per Workspace, 250 Workspace command runs per month); Standard $5 per user per month billed annually ($6 monthly); Premium $10 annually ($12.50 monthly); Enterprise $17.50 per user per month billed annually. Standard and above add Trello's AI features.
+
+**Free tier / trial:** Free plan.
+
+**Limits:** one workspace per MCP connection at launch.
+
+**Standout use case:** capturing to-dos into the Trello Inbox and moving cards between lists from a chat.
+
+**Skip it if:** you need comments, attachments or custom fields through MCP today.
+
+**Setup:** add `https://mcp.trello.com/v1` to your client, start the connection flow, choose the workspace and approve the permissions. If you later need a permission you did not grant, disconnect and reconnect, per the README.
+
+## Pricing table (as of December 8, 2026)
+
+Every figure came from the vendor's own page on the date above. "No MCP fee found" means we read the MCP docs and pricing page and found no separate charge, which is not a guarantee that none exists.
+
+| Product | Plans and prices of the underlying tool | Free tier | What the MCP server costs on its own |
+| --- | --- | --- | --- |
+| Atlassian Rovo MCP | Jira Free $0 (10 users), Standard $8.48, Premium $15.56 per user per month, Enterprise unlisted | Yes | No separate fee found; some tools use Rovo credits (25, 70 or 150 per user per month on Standard, Premium, Enterprise) |
+| Linear MCP | Free $0, Basic $10, Business $16 per user per month billed yearly, Enterprise custom | Yes (250 issues) | None listed |
+| GitHub Projects | GitHub Free $0, Team $4, Enterprise $21 per user per month | Yes | No separate fee found |
+| ServiceNow MCP | Not published | No | Requires a Now Assist application activation; price not found |
+| Notion MCP | Free $0, Plus $10, Business $20 per seat per month, Enterprise custom | Yes | None listed |
+| monday.com MCP | Free $0 (2 seats), Basic $9, Standard $12, Pro $19 per seat per month, annual | Yes (limited) | None ("no additional cost" per monday) |
+| Asana MCP | Personal $0, Starter $10.99, Advanced $24.99 per user per month, annual, Enterprise custom | Yes (2 users) | None stated; prepaid AI requests exist at $0.50 each |
+| ClickUp MCP | Free Forever $0, Core $9, Business $17, MAX $100 per user per month, yearly | Yes | Metered by daily call caps unless you buy the Everything AI add-on |
+| Azure DevOps MCP | Basic $6 per user per month (first 5 users free), Basic + Test Plans $52 | Yes (5 users) | Free to use per Microsoft |
+| Trello | Free $0, Standard $5, Premium $10, Enterprise $17.50 per user per month, annual | Yes | None found |
+
+## Feature matrix
+
+"No" below means we found nothing in the pages we read, not that the feature is proven absent. Partial notes are explained in the sections above.
+
+| Product | Hosted remote | OAuth sign-in | Read-only option documented | Write tools | Local or self-run option | Admin controls documented | Open-source code |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Atlassian Rovo MCP | Yes | Yes | No | Yes | No | Yes | Partial |
+| Linear MCP | Yes | Yes | Yes | Yes | No | Partial | No |
+| GitHub Projects | Yes | Yes | Yes | Yes | Yes | Partial | Yes |
+| ServiceNow MCP | Partial (your instance) | Yes | Partial (annotations) | Yes | Partial | Yes | No |
+| Notion MCP | Yes | Yes | No | Yes | Partial | Partial | Partial |
+| monday.com MCP | Yes | Yes | Partial | Yes | Yes | Yes | Yes |
+| Asana MCP | Yes | Yes | No | Yes | No | Partial | No |
+| ClickUp MCP | Yes | Yes | No | Partial (no delete) | No | No | No |
+| Azure DevOps MCP | Yes (preview) | Yes (Entra) | No | Yes | Yes | Partial | Yes |
+| Trello | Yes | Yes | No | Partial | No | Partial | Partial |
+
+## Head-to-head: the closest pairs
+
+### Atlassian Rovo MCP vs Linear MCP: which to pick
+
+Pick Atlassian if your tickets, specs and service desk are already in Jira, Confluence and Jira Service Management and you need one server to span all three, plus audit logs and a domain allowlist. Pick Linear if you are a product or engineering team that wants the cleanest developer experience and a real read-only mode (a dedicated endpoint, a consent-screen choice, or a `read` scope). Atlassian wins on breadth and admin governance. Linear wins on setup speed and read-only safety. Atlassian's Rovo credit usage and the reliability notes in its community thread are the main cost and risk; Linear's main risk is that it covers fewer kinds of work.
+
+### GitHub Projects vs Azure DevOps MCP: which to pick
+
+Both are MIT-licensed, both tie planning to pull requests, and both let you narrow the tool set. GitHub Projects is the lighter, cheaper choice: Projects is included on every GitHub plan, and it needs no Entra tenant. Azure DevOps is the stronger choice if you need work-item processes, test plans, and Entra-based identity, but Microsoft says the remote server needs a tenant-backed org and that Claude Desktop, Claude Code, Cursor and Codex should use the local server. If you are starting fresh and small, start with GitHub. If you are already in Azure DevOps, use it.
+
+### ServiceNow MCP vs Atlassian Rovo MCP (service management): which to pick
+
+ServiceNow's server is built for administrators who want to decide tool by tool what an outside agent can touch, and watch it on a dashboard. Atlassian's server covers Jira Service Management only partially (ops alerts, on-call schedules and team information in the docs we read) and puts its controls at the client-domain level. If you run ITSM on ServiceNow, there is no real contest: use its own console. If you are on Jira Service Management, the Atlassian server is the supported route. Neither is a quick pilot: ServiceNow needs an activated Now Assist application, and Atlassian needs a plan on which you can afford the Rovo credit usage.
+
+## Skills and MCP servers that work with these tools
+
+These are real entries in the agentskills.codes catalog (each page returned HTTP 200 on December 8, 2026). They are skills that sit on top of the MCP servers above, giving your agent the workflow knowledge the server does not carry. Install counts are from the catalog API the same day. We did not install or run them for this post.
+
+- [jira](https://agentskills.codes/skills/jira) (11 installs): for questions about issue keys like PROJ-123, ticket lookups, sprint status and issue updates. A natural companion to the Atlassian Rovo MCP.
+- [spec-to-backlog](https://agentskills.codes/skills/spec-to-backlog) (8 installs): converts Confluence specifications into structured Jira backlogs with epics and implementation tickets, which is exactly the flow Atlassian highlights.
+- [confluence-assistant](https://agentskills.codes/skills/confluence-assistant) (1 install): Confluence operations through the Atlassian MCP, detecting your workspace configuration or prompting for site details.
+- [search-company-knowledge](https://agentskills.codes/skills/search-company-knowledge) (2 installs): searches Confluence, Jira and internal docs to explain internal concepts and processes.
+- [linear-claude-skill](https://agentskills.codes/skills/linear-claude-skill) (7 installs): manage Linear issues, projects and teams from Claude, a good pairing with the Linear MCP server.
+- [clickup](https://agentskills.codes/skills/clickup) (37 installs): ClickUp tasks, comments and docs, useful when you hit the MCP daily call cap and want a different path.
+- [trello](https://agentskills.codes/skills/trello) (41 installs): Trello boards, lists and cards through the Trello REST API, as an alternative while the official MCP server gains features.
+- [notion-spec-to-implementation](https://agentskills.codes/skills/notion-spec-to-implementation) (5 installs): turns Notion specs into implementation plans, tasks and progress tracking, matching Notion's own spec-to-tasks pitch.
+- [azure-devops-rest-api](https://agentskills.codes/skills/azure-devops-rest-api) (15 installs): a guide for Azure DevOps REST APIs and OpenAPI specs, helpful when the MCP server does not expose what you need.
+- [github-project-management](https://agentskills.codes/skills/github-project-management) (4 installs): GitHub issue tracking, project board automation and sprint planning.
+
+We did not find a ServiceNow, Asana or monday.com MCP-specific skill in the catalog on that date. A search for "servicenow" returned only unrelated entries (a Splunk add-on setup skill and a table-import scaffold), and the Asana results were a generic Composio-based automation skill. For the protocol side, see [RAG vs MCP vs A2A](https://agentskills.codes/blog/rag-vs-mcp-vs-a2a), and for approval flows on write tools read [human-in-the-loop tools for AI agents](https://agentskills.codes/blog/best-human-in-the-loop-tools-for-ai-agents-2026).
+
+## Best for X: decision table
+
+| If you need | Pick | Why |
+| --- | --- | --- |
+| Jira and Confluence from Claude, ChatGPT or Cursor | Atlassian Rovo MCP | Official, hosted, admin allowlist and audit logs |
+| A safe read-only first rollout | Linear MCP | Dedicated `/mcp/readonly` endpoint |
+| Lowest cost for a small dev team | GitHub Projects | Projects included on GitHub Free; MIT server |
+| ITSM with tool-level governance | ServiceNow MCP | Admin-defined tools and a monitoring dashboard |
+| Docs, notes and tasks together | Notion MCP | Search, pages, databases and memories |
+| Boards used by non-engineers | monday.com MCP | All plans, no extra fee, workspace controls |
+| Cross-functional business projects | Asana MCP | Apps in Claude and ChatGPT; per-client controls on Enterprise+ |
+| Predictable per-person quotas | ClickUp MCP | Published daily call caps and no delete tools |
+| Microsoft and Entra shops | Azure DevOps MCP | Entra auth, work items, PRs, builds, test plans |
+| A personal kanban under an agent | Trello | Free plan, simple consent screen |
+
+## Common mistakes
+
+- **Giving a write-capable agent your whole workspace on day one.** Start read-only where you can (Linear's `/readonly` URL, GitHub's `--read-only`), then add write access for one project.
+- **Ignoring metered usage.** Atlassian Rovo credits and ClickUp's daily caps both turn an enthusiastic agent into a quota problem. Check the numbers before a team-wide rollout.
+- **Using the deprecated endpoint.** Asana's beta SSE server is deprecated, and Atlassian recommends the v2 endpoint. Use v2 URLs for new setups.
+- **Loading every tool.** GitHub's default toolset does not include Projects, and Atlassian's `discover` tool exists so you do not preload everything. Pick toolsets or tools deliberately to protect context.
+- **Assuming one server fits every client.** Azure DevOps remote auth does not work with some clients (Microsoft names Claude Desktop, Claude Code, Cursor and Codex), and monday account admins can restrict MCP access.
+- **Trusting a quick blog list for prices.** Plan names and per-seat numbers change. Atlassian's pricing page, for instance, announced usage-based billing from December 3, 2026.
+
+## Buying and setup checklist
+
+1. List where work is actually tracked and which AI clients your team uses.
+2. Confirm the server is vendor-hosted or vendor-published (all ten here are, though ServiceNow runs on your instance).
+3. Check the sign-in model: OAuth 2.1, Entra, or API token, and whether your client supports it.
+4. Decide on read-only first and find the switch (endpoint, flag, scope or consent screen).
+5. Read the limit: Rovo credits, ClickUp's daily calls, monday's API quota, GitHub's token limits.
+6. Ask your admin about allowlists, audit logs and who may connect which client.
+7. Pilot with one project and review what the agent changed before expanding.
+8. Put an MCP gateway or approval step in front of write tools if your risk profile needs it (see our [MCP gateways roundup](https://agentskills.codes/blog/best-mcp-gateways-2026)).
+
+## How we evaluated
+
+**Sources.** We read each vendor's own MCP documentation and pricing page, GitHub repository READMEs, the GitHub API for stars, license and last-push dates, ServiceNow's release notes and Community post, Atlassian's GA blog and community thread, and two third-party trackers (planner.day, Index Agentica) for details the vendor pages did not state. Third-party claims are labeled as such in the text.
+
+**What we ran on December 8, 2026.**
+
+- We sent one unauthenticated JSON-RPC `initialize` request to each hosted endpoint (Atlassian `mcp.atlassian.com/v2/mcp`, Linear `mcp.linear.app/mcp` and `/mcp/readonly`, Asana `mcp.asana.com/v2/mcp`, monday `mcp.monday.com/mcp`, Notion `mcp.notion.com/mcp`, ClickUp `mcp.clickup.com/mcp`, GitHub `api.githubcopilot.com/mcp/`, Trello `mcp.trello.com/v1`, and Azure DevOps `mcp.dev.azure.com/contoso` with a placeholder organization). Every one returned HTTP 401 with a `WWW-Authenticate: Bearer` header, which is consistent with an OAuth-protected MCP server being live at that URL. It tells you nothing about tool quality, and we did not sign in.
+- We confirmed the YouTube video IDs with YouTube's oEmbed endpoint, the X post IDs with the syndication endpoint, and the image URLs with `curl -I` (HTTP 200 and an image content type).
+- We checked each agentskills.codes skill and blog link for HTTP 200.
+
+**What we did not do.** We did not sign in to any of these products, run any tool call, measure latency or accuracy, or touch a ServiceNow instance. Behavior described in the sections above comes from vendor documentation. No neutral benchmark of these MCP servers exists, so none is cited. GitHub star counts are a popularity signal only, and several servers (Atlassian, Notion, Linear, Asana, ClickUp) are hosted, so repository stars understate their use.
+
+## FAQ
+
+### What is the best MCP server for Jira?
+
+For most teams it is the Atlassian Rovo MCP Server, because it is Atlassian's own, hosted at `https://mcp.atlassian.com/v2/mcp`, covers Jira and Confluence plus Jira Service Management and Bitbucket, and went generally available on February 4, 2026. Watch the Rovo credit usage and the reliability notes in Atlassian's community thread. If you want a hard read-only guarantee, note that we found no documented read-only mode for it.
+
+### How do I connect Jira to Claude?
+
+In Claude Code, Atlassian's getting-started page gives `claude mcp add --transport http atlassian https://mcp.atlassian.com/v2/mcp`, followed by `/mcp` in a session to sign in with OAuth 2.1. Claude Desktop also has setup steps in the same guide. Your Atlassian admin may need to allow the client domain. If you searched for "jira mcp claude", this is the supported route.
+
+### Is there an MCP server for ServiceNow?
+
+Yes. ServiceNow's MCP Server Console lets administrators create MCP servers on an instance and expose tools to external clients such as Claude over OAuth 2.0. It includes a preconfigured Quickstart Server for incidents and cases. It requires a Now Assist application to be activated, and we found no public price. There are also community-built ServiceNow MCP projects, which we did not evaluate for this post.
+
+### Do these MCP servers cost extra?
+
+Mostly no. monday.com says there is no additional cost, ClickUp's server is available on all plans, and Microsoft says the Azure DevOps server is free to use. The exceptions are indirect: Atlassian uses Rovo credits for some tools, ClickUp's free and lower tiers have daily call caps, and your AI client may bill separately.
+
+### Which MCP server has a real read-only mode?
+
+Linear documents three ways, including a dedicated `https://mcp.linear.app/mcp/readonly` endpoint. GitHub's server has a `--read-only` flag, and monday's local server has a read-only flag per a third-party tracker. We did not find a documented read-only mode for Atlassian, Asana, ClickUp, Notion or Trello in the pages we read.
+
+### Is it safe to let an AI agent write to my project tracker?
+
+It is as safe as your controls. Atlassian and monday.com both say the assistant acts within the signed-in user's existing permissions, which means the agent can do whatever that user can. Start with read-only access or a low-privilege account, scope to specific teams or workspaces where possible, review changes before confirming, and watch audit logs. Atlassian's own docs say to use least privilege and monitor audit logs.
+
+### Linear vs Jira for MCP: which is better?
+
+Linear is simpler and has the better read-only options. Jira's server covers more products and has stronger admin governance, at the cost of Rovo credit usage. If you are on Jira, the Atlassian server is the natural choice, and if you are on Linear, its own server is. Moving a team only for MCP support would be a poor trade.
+
+### Can I self-host any of these servers?
+
+GitHub's server runs locally via Docker or a binary, Microsoft's Azure DevOps server has a local mode, and monday.com publishes an MIT repo and an npm package. Notion has an older open-source repo that third parties say is no longer actively maintained. Atlassian, Linear, Asana, ClickUp and Trello publish hosted servers only, as far as we found. ServiceNow's runs on your own instance.
+
+### Why does my client fail to connect to Azure DevOps?
+
+Microsoft's docs say the remote server uses Microsoft Entra authentication, requires a tenant-backed organization, and does not support clients that need Entra dynamic client registration. Microsoft names Claude Desktop, Claude Code, Cursor and Codex as clients to use the local server with.
+
+### What happens to the old Asana or Notion endpoints?
+
+Asana's page says the beta SSE server is deprecated and gives a shutdown date of 05/11/2026, so move to `https://mcp.asana.com/v2/mcp`. Per planner.day, Notion's legacy SSE endpoint retires on February 23, 2027. Check your client config for old URLs.
+
+### Do I need a paid plan to try these?
+
+No for most of them. Jira Free covers 10 users, Linear Free is $0, GitHub Free is $0, Asana Personal is $0 for 2 users, Trello Free covers up to 10 collaborators per Workspace, and Azure DevOps gives the first five users a free Basic license. ClickUp Free Forever includes MCP at 100 calls per rolling 24 hours (docs). ServiceNow has no public trial that we found.
+
+### How many tools does each server expose?
+
+We did not count tools. monday.com is described by planner.day as having more than 60 (vendor-reported), Atlassian uses a `discover` tool to reveal the rest of a catalog on demand, and Notion's docs group tools into categories without a published total, per planner.day. Use `tools/list` in your own client for a current list.
+
+## Sources
+
+All pages below were fetched on December 8, 2026 unless noted.
+
+- Atlassian Remote MCP Server: https://www.atlassian.com/platform/remote-mcp-server
+- Atlassian Rovo MCP overview: https://developer.atlassian.com/cloud/rovo-mcp/
+- Getting started with the Atlassian Rovo MCP Server: https://support.atlassian.com/atlassian-rovo-mcp-server/docs/getting-started-with-the-atlassian-remote-mcp-server/
+- Atlassian Rovo MCP Server is now GA (February 4, 2026): https://www.atlassian.com/blog/rovo/atlassian-rovo-mcp-ga
+- Announcing GA of the Atlassian Rovo MCP server (community): https://community.atlassian.com/forums/discussion/3186690/announcing-ga-of-the-atlassian-rovo-mcp-server
+- Rovo status: https://rovo.status.atlassian.com/
+- Jira pricing: https://www.atlassian.com/software/jira/pricing
+- Linear MCP docs: https://linear.app/docs/mcp
+- Linear pricing: https://linear.app/pricing
+- GitHub MCP server repo and README: https://github.com/github/github-mcp-server
+- GitHub pricing: https://github.com/pricing
+- About Projects (GitHub Docs): https://docs.github.com/en/issues/planning-and-tracking-with-projects/learning-about-projects/about-projects
+- ServiceNow MCP Server Console release notes: https://www.servicenow.com/docs/r/release-notes/mcp-server-console-rn.html
+- ServiceNow MCP Server Console release notes, Zurich: https://www.servicenow.com/docs/r/zurich/release-notes/mcp-server-console-rn.html
+- Combined release notes, Australia to Brazil: https://www.servicenow.com/docs/r/delta-australia-brazil/brazil-australia-mcpserverconsole-release-notes.html
+- Model Context Protocol Server store release notes: https://www.servicenow.com/docs/r/store-release-notes/store-platcap-rn-model-context-protocol-server.html
+- What's new in MCP Server Console v1.8 (ServiceNow Community): https://www.servicenow.com/community/servicenow-otto-articles/what-s-new-in-mcp-server-console-v1-8-monitoring-dashboard-clone/ta-p/3596371
+- Notion MCP overview: https://developers.notion.com/docs/mcp
+- Notion pricing: https://www.notion.com/pricing
+- monday MCP getting started: https://support.monday.com/hc/en-us/articles/28515034903314-Getting-started-with-monday-MCP
+- monday MCP landing page: https://monday.com/w/mcp
+- monday.com pricing: https://monday.com/pricing
+- monday.com MCP repo: https://github.com/mondaycom/mcp
+- Asana MCP docs: https://developers.asana.com/docs/using-asanas-mcp-server
+- Asana pricing: https://asana.com/pricing
+- ClickUp MCP docs: https://developer.clickup.com/docs/connect-an-ai-assistant-to-clickups-mcp-server
+- ClickUp pricing: https://clickup.com/pricing
+- Azure DevOps MCP Server overview: https://learn.microsoft.com/en-us/azure/devops/mcp-server/mcp-server-overview
+- Azure DevOps MCP Server (remote) docs: https://learn.microsoft.com/en-us/azure/devops/mcp-server/remote-mcp-server
+- Azure DevOps MCP repo: https://github.com/microsoft/azure-devops-mcp
+- Azure DevOps pricing: https://azure.microsoft.com/en-us/pricing/details/devops/azure-devops-services/
+- Trello MCP server repo: https://github.com/atlassian/trello-mcp-server
+- Trello pricing: https://trello.com/pricing
+- Which project management tools have MCP servers (planner.day, read November 20, 2026): https://planner.day/mcp/servers/
+- Work-management MCP servers compared (Index Agentica, October 26, 2026): https://indexagentica.com/compare/work-management-mcp-servers/
+- GitHub REST API repository metadata (stars, license, last push), queried December 8, 2026: https://api.github.com/
+- Atlassian on X, October 9, 2026: https://x.com/Atlassian/status/2108654866226651613
+- Linear on X, May 1, 2025: https://x.com/linear/status/1917975398828134698
+- Notion on X, October 15 and 19, 2026: https://x.com/NotionHQ/status/2110763820494828020 and https://x.com/NotionHQ/status/2112269722075242887
