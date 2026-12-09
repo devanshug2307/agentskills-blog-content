@@ -1,6 +1,6 @@
 Claude Code and Codex both start every session cold. Claude Code's own auto memory helps, but its docs say it is machine-local and loads only the first 200 lines or 25KB of MEMORY.md, so anything beyond that, or anything on another laptop, is gone. A memory MCP server (or a memory plugin that ships one) fills that gap by storing what you decided, fixed and learned, then handing the relevant parts back to the agent next time.
 
-There are now dozens of options, and they solve different problems. This post compares ten that you can wire into Claude Code, Codex and Cursor today. Short version: claude-mem is the most popular and the easiest automatic option, Basic Memory is the best if you want notes you can read and edit, Mem0 and Supermemory are the hosted APIs with the most polish, and the official MCP memory server is the tiny, free baseline. Star counts, prices and release dates below are as of November 26, 2026. This is MCP servers and coding-agent plugins only; for memory frameworks and APIs you build apps on, see AgentPedia's [best AI agent memory tools of 2026](https://agentpedia.codes/blog/best-ai-agent-memory-tools-2026).
+There are now dozens of options, and they solve different problems. This post compares eleven that you can wire into Claude Code, Codex and Cursor today. Short version: claude-mem is the most popular and the easiest automatic option, Basic Memory is the best if you want notes you can read and edit, Mem0 and Supermemory are the hosted APIs with the most polish, and the official MCP memory server is the tiny, free baseline. Star counts, prices and release dates below are as of November 26, 2026. This is MCP servers and coding-agent plugins only; for memory frameworks and APIs you build apps on, see AgentPedia's [best AI agent memory tools of 2026](https://agentpedia.codes/blog/best-ai-agent-memory-tools-2026).
 
 {% youtube id="Mzmzy-vutSo" title="Mem0 + Claude Code MCP: Give Your AI Agent a Permanent Memory" /%}
 
@@ -17,12 +17,13 @@ Third-party walkthrough of adding Mem0's hosted memory MCP server to Claude Code
 | Best for a temporal knowledge graph | Graphiti / Zep | Facts with validity windows, self-hosted MCP server, Apache-2.0 |
 | Best knowledge graph with coding-agent plugins | Cognee | Claude Code and Codex plugins, 100M free tokens on the Standard plan |
 | Best lightweight, single binary | Engram | Go binary, SQLite and FTS5, MCP server, MIT |
+| Best for one user model shared across agents | Honcho | Claude Code and Codex plugins, hosted MCP server, AGPL-3.0 core |
 | Best hook-heavy local system | agentmemory | 12 hooks, 54 MCP tools, keyless BM25 search |
 | Best baseline you can read in an afternoon | MCP memory server (official) | Knowledge-graph JSONL file, nine tools, reference implementation |
 | Best if you want a stateful-agent platform | Letta | Self-editing memory, but it replaces your harness rather than plugging into it |
 
 {% callout type="info" %}
-Ranking is my judgment from public sources, not a benchmark. No neutral, reproducible benchmark compares these ten for coding-agent use, so I weighted install friction, Claude Code and Codex support, openness, and how much each vendor documents about limits. Where a number is vendor-reported I say so.
+Ranking is my judgment from public sources, not a benchmark. No neutral, reproducible benchmark compares these eleven for coding-agent use, so I weighted install friction, Claude Code and Codex support, openness, and how much each vendor documents about limits. Where a number is vendor-reported I say so.
 {% /callout %}
 
 ## Master comparison table (as of November 26, 2026)
@@ -32,6 +33,7 @@ Ranking is my judgment from public sources, not a benchmark. No neutral, reprodu
 | {% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-memory-mcp-servers-for-claude-code-2026/logos/claude-mem.png" name="claude-mem" size=24 /%} claude-mem | Engine free; Cloud Sync $12/month or $99/year | Free local engine; 30-day Cloud Sync trial | Yes (Apache-2.0) | Observer model usage may cost extra | Auto-capture and compressed context injection |
 | {% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-memory-mcp-servers-for-claude-code-2026/logos/basic-memory.png" name="Basic Memory" size=24 /%} Basic Memory | Cloud $19, Pro $99, Business $249 per month | Free locally; 7-day cloud trial | Yes (AGPL-3.0) | Model must call the tools to write notes | Markdown files you own |
 | {% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-memory-mcp-servers-for-claude-code-2026/logos/mem0.png" name="Mem0" size=24 /%} Mem0 | Free and Custom | Yes, usage-capped | Core yes (Apache-2.0); platform hosted | Free caps adds and retrievals per month | Hosted MCP endpoint at mcp.mem0.ai |
+| {% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-memory-mcp-servers-for-claude-code-2026/logos/honcho.png" name="Honcho" size=24 /%} Honcho | Self-host free; hosted $2 per 1M tokens stored, queries $0.001 to $0.50 | $5 free credits, plus $5 a month with a card | Yes (AGPL-3.0) | Profile updates after background reasoning | One reasoned user model across agents |
 | {% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-memory-mcp-servers-for-claude-code-2026/logos/agentmemory.png" name="agentmemory" size=24 /%} agentmemory | Free | Fully free | Yes (Apache-2.0) | Keyless mode has no vector search | 12 hooks and 54 MCP tools |
 | {% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-memory-mcp-servers-for-claude-code-2026/logos/supermemory.png" name="Supermemory" size=24 /%} Supermemory | Free, Pro $19, Max $100, Scale $399 per month | Free with $5 usage | Core yes (MIT) | Metered credits | One shared memory across agents |
 | {% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-memory-mcp-servers-for-claude-code-2026/logos/cognee.png" name="Cognee" size=24 /%} Cognee | Standard $0, Premium $99 per month plus tokens | 100M tokens included | Yes (Apache-2.0) | Graph building calls your LLM | Knowledge graph plus coding-agent plugins |
@@ -476,7 +478,59 @@ Codex setup registers `[mcp_servers.engram]` in `~/.codex/config.toml` and insta
 
 For Claude Code, the docs also offer a plugin route (`claude plugin marketplace add Gentleman-Programming/engram`, then `claude plugin install engram`), and note it installs plugin assets only and does not register the MCP server, so use `engram setup claude-code` or the manual MCP setup alongside it.
 
-## 8. agentmemory: hooks, 54 MCP tools and keyless search
+## 8. Honcho: a model of each user, shared across Claude Code, Codex and other agents
+
+{% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-memory-mcp-servers-for-claude-code-2026/logos/honcho.png" name="Honcho" size=40 /%}
+
+**What it is.** Honcho (plastic-labs/honcho, AGPL-3.0) is an open-source memory service for agents from Plastic Labs. It stores conversations and reasons over them in the background to build a profile of each user and agent, which the agent can then query, search or load into context. It had 8,441 stars on December 9, 2026, and the latest release, v3.8.0, was published December 4, 2026.
+
+**Who it is for.** Developers who want one memory of themselves, or of their users, shared across several agents, either hosted or self-hosted.
+
+**Key features.**
+- Claude Code plugin: `/plugin marketplace add plastic-labs/claude-honcho`, then `/plugin install honcho@honcho`, with `HONCHO_API_KEY` set.
+- Codex plugin: `npm install -g @honcho-ai/codex-honcho`, then `codex-honcho install`, which registers lifecycle hooks, the Honcho MCP server and a `honcho-memory` skill in `~/.codex`. The docs list Codex 0.136.0 or later and Node on your PATH as prerequisites.
+- A hosted MCP server at `https://mcp.honcho.dev` for any MCP client, plus integrations for Cursor (marketplace plugin), OpenCode, OpenClaw and Hermes, per the README.
+- One shared config file, `~/.honcho/config.json`, read by every Honcho integration, so context can follow you between tools. Sessions can map per directory, per git branch or per chat.
+- Self-host with Docker Compose, or run it directly with PostgreSQL plus pgvector and an API key for one LLM provider.
+
+**Pros**
+- Builds a reasoned profile of the user, not just a store of past snippets, and the same memory works across Claude Code, Codex and Cursor.
+- Hooks capture automatically: the Codex docs say conversations are queued to disk and uploaded in the background, so capture does not block a turn.
+- Open source core with a hosted option, and reading memory back with `context()` is free on the hosted plan.
+
+**Cons**
+- A new fact reaches the profile after the background reasoning runs, not on the very next read.
+- AGPL-3.0 is stricter than MIT or Apache-2.0 if you plan to modify and host it for others.
+- The hosted version needs an account and API key; self-hosting needs Postgres with pgvector and your own LLM key.
+
+**Benefits for your use case.** One memory of you and your preferences that loads at session start in both Claude Code and Codex, and that the agent can query mid-task through the MCP tools.
+
+**Pricing (as of December 9, 2026, honcho.dev/#pricing).** Free to self-host. Hosted: $2.00 per 1M tokens stored (ingestion plus background reasoning), `context()` reads free and unlimited, and `.chat()` queries priced by reasoning level: Minimal $0.001, Low $0.01, Medium $0.05, High $0.10 and Max $0.50 per query. Startups under $5M raised can apply for extra credits; Enterprise is custom.
+
+**Free tier / trial.** Every new account starts with $5 in free credits, and adding a card adds another $5 every month, per the pricing page.
+
+**Standout use case.** A developer who switches between Claude Code and Codex and wants both to remember the same preferences and decisions.
+
+**Skip it if** you need memory to update instantly after every message, or you want a permissive license for a closed-source fork.
+
+**Setup (from the Honcho docs).**
+
+```bash
+# Claude Code (inside a session)
+/plugin marketplace add plastic-labs/claude-honcho
+/plugin install honcho@honcho
+```
+
+```bash
+# Codex
+uv tool install honcho-cli && honcho init   # writes ~/.honcho/config.json
+npm install -g @honcho-ai/codex-honcho
+codex-honcho install                         # hooks + MCP server + skill in ~/.codex
+```
+
+For any other MCP client, point it at the hosted server URL `https://mcp.honcho.dev` with your Honcho API key, or run the MCP server locally if you self-host. To add Honcho to several agents at once, `uvx honcho-cli install` detects the agents on your machine.
+
+## 9. agentmemory: hooks, 54 MCP tools and keyless search
 
 {% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-memory-mcp-servers-for-claude-code-2026/logos/agentmemory.png" name="agentmemory" size=40 /%}
 
@@ -541,7 +595,7 @@ For Cursor the README lists a full plugin through the Cursor Marketplace listing
 
 {% figure src="https://raw.githubusercontent.com/rohitg00/agentmemory/main/assets/banner.png" alt="agentmemory banner from the project repository" caption="agentmemory repository banner. Source: github.com/rohitg00/agentmemory" /%}
 
-## 9. Letta: a stateful-agent platform, not a plug-in memory server
+## 10. Letta: a stateful-agent platform, not a plug-in memory server
 
 {% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-memory-mcp-servers-for-claude-code-2026/logos/letta.png" name="Letta" size=40 /%}
 
@@ -584,7 +638,7 @@ letta          # interactive terminal UI
 letta server   # App Server for local or self-hosted agents
 ```
 
-## 10. MCP memory server (official reference): the small baseline
+## 11. MCP memory server (official reference): the small baseline
 
 {% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-memory-mcp-servers-for-claude-code-2026/logos/mcp-memory-server.png" name="MCP memory server" size=40 /%}
 
@@ -669,6 +723,8 @@ env = { MEMORY_FILE_PATH = "/home/you/memory.jsonl" }
 | Cognee | Premium | $99/month | Auto-ontology, plus token usage |
 | Zep | Flex | $125/month | 50,000 credits |
 | Zep | Flex Plus | $375/month | 200,000 credits |
+| Honcho | Self-hosted | Free | AGPL-3.0; you pay for Postgres and your LLM key |
+| Honcho | Hosted | $2.00 per 1M tokens stored; $0.001 to $0.50 per `.chat()` query | Free `context()` reads; $5 free credits to start |
 | Graphiti, Engram, agentmemory, MCP memory server | Self-hosted | Free | You pay for your own model and database calls |
 | Letta | Free / Pro / Teams Pro | $0 / $20 / $20 per seat per month | 3 or 20 stateful agents; Pro includes $20 credits |
 
@@ -678,18 +734,18 @@ Basic Memory's Black Friday code takes 50 percent off monthly cloud plans for 12
 
 "Yes", "No" and "Partial" reflect what each project's own README or docs say as of November 26, 2026. I did not test every cell myself.
 
-| Feature | claude-mem | Basic Memory | Mem0 | Supermemory | Graphiti / Zep | Cognee | Engram | agentmemory | MCP memory | Letta |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Automatic capture | Yes | Partial (opt-in) | Yes (plugin) | Yes (plugins) | No | Yes (plugins) | Partial (protocol) | Yes | No | Partial (agent-managed) |
-| Runs fully local | Yes | Yes | No (hosted) | Partial (local mode) | Yes | Yes | Yes | Yes | Yes | Partial |
-| Open source core | Yes | Yes | Yes | Yes | Graphiti yes | Yes | Yes | Yes | Yes | Yes |
-| Claude Code setup documented | Yes | Yes | Yes | Yes | No | Yes | Yes | Yes | Generic | No |
-| Codex setup documented | Yes | Yes | Yes | Yes | No | Yes | Yes | Yes | Generic | No |
-| Cursor setup documented | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Generic | No |
-| Graph memory | No | Partial | Custom plan | Yes | Yes | Yes | No | Partial | Yes | Not checked |
-| Semantic or vector search | Yes | Yes | Yes | Yes | Yes | Yes | No | Optional | No | Not checked |
-| Hosted option | Yes (sync) | Yes | Yes | Yes | Zep | Yes | No | No | No | Yes |
-| Human-readable store | No | Yes | No | No | No | No | No (SQLite, TUI) | Partial (viewer) | Yes (JSONL) | Not checked |
+| Feature | claude-mem | Basic Memory | Mem0 | Supermemory | Graphiti / Zep | Cognee | Engram | Honcho | agentmemory | MCP memory | Letta |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Automatic capture | Yes | Partial (opt-in) | Yes (plugin) | Yes (plugins) | No | Yes (plugins) | Partial (protocol) | Yes (plugins) | Yes | No | Partial (agent-managed) |
+| Runs fully local | Yes | Yes | No (hosted) | Partial (local mode) | Yes | Yes | Yes | Yes (self-host) | Yes | Yes | Partial |
+| Open source core | Yes | Yes | Yes | Yes | Graphiti yes | Yes | Yes | Yes | Yes | Yes | Yes |
+| Claude Code setup documented | Yes | Yes | Yes | Yes | No | Yes | Yes | Yes | Yes | Generic | No |
+| Codex setup documented | Yes | Yes | Yes | Yes | No | Yes | Yes | Yes | Yes | Generic | No |
+| Cursor setup documented | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Generic | No |
+| Graph memory | No | Partial | Custom plan | Yes | Yes | Yes | No | Not checked | Partial | Yes | Not checked |
+| Semantic or vector search | Yes | Yes | Yes | Yes | Yes | Yes | No | Yes (pgvector) | Optional | No | Not checked |
+| Hosted option | Yes (sync) | Yes | Yes | Yes | Zep | Yes | No | Yes | No | No | Yes |
+| Human-readable store | No | Yes | No | No | No | No | No (SQLite, TUI) | No | Partial (viewer) | Yes (JSONL) | Not checked |
 
 Notes on the less obvious cells. "Partial" for Basic Memory capture reflects the README's "opt-in capture" in its Claude Code plugin; the default is that the model writes notes. Engram's "No" for semantic search reflects SQLite FTS5 full-text search in the README, with no vector mention in the sections I read. Graphiti's Claude Code and Codex cells are "No" because I found documented snippets only for Claude Desktop, Cursor and VS Code, though any MCP-capable client can use its HTTP endpoint.
 
@@ -737,6 +793,7 @@ Related reading on this site: [Best Claude Code skills for developers in 2026](h
 | Using Claude Code, Codex and Cursor together | Supermemory or claude-mem | Both document all three |
 | Someone whose facts change over time | Graphiti / Zep | Validity windows on facts |
 | Someone who wants graph memory with plugins | Cognee | Claude Code and Codex plugins |
+| Someone who wants the same memory in Claude Code and Codex | Honcho | One shared config and plugins for both |
 | Someone who needs no API key and a viewer | agentmemory | Keyless BM25 and a local viewer |
 | Someone just trying the idea | MCP memory server | Smallest possible setup |
 | Building a long-lived agent runtime | Letta | Memory is part of the agent itself |
@@ -766,13 +823,13 @@ Related reading on this site: [Best Claude Code skills for developers in 2026](h
 
 This is a documentation-and-sources review, not a lab test. On November 26, 2026 I did the following:
 
-- Pulled repository metadata (stars, licenses, latest release, last push) from the GitHub API for all ten projects.
+- Pulled repository metadata (stars, licenses, latest release, last push) from the GitHub API for all eleven projects (Honcho was added on December 9, 2026).
 - Read each project's README and, where relevant, its install, MCP and setup documents, and copied configuration from them. Where a project did not publish a snippet for Claude Code or Codex, I translated the same endpoint into that client's standard syntax and labelled it as my translation.
 - Fetched each vendor's pricing page and recorded plans and limits. 
 - Checked each YouTube video through YouTube's oEmbed endpoint and each X post through the syndication endpoint, and fetched each image URL to confirm an image content type.
 - Checked every internal agentskills.codes page for an HTTP 200.
 
-I did not install and run these tools against a real Claude Code or Codex session for this post, so I make no claims about speed, recall quality or reliability beyond what the vendors state, and I label those as vendor-reported. The ranking is a judgment based on install friction, documented client support, openness and clarity about limits. There are no affiliate links, and no vendor paid for placement.
+I did not install and run these tools against a real Claude Code or Codex session for this post, so I make no claims about speed, recall quality or reliability beyond what the vendors state, and I label those as vendor-reported. The ranking is a judgment based on install friction, documented client support, openness and clarity about limits. There are no affiliate links. The order of sections is not a ranking of quality.
 
 ## FAQ
 
@@ -831,6 +888,7 @@ All sources were fetched on November 26, 2026 unless noted.
 - Graphiti repository and MCP server README: https://github.com/getzep/graphiti/tree/main/mcp_server; Zep pricing: https://www.getzep.com/pricing
 - Cognee repository: https://github.com/topoteretes/cognee; pricing: https://www.cognee.ai/pricing
 - Engram repository and setup docs: https://github.com/Gentleman-Programming/engram
+- Honcho repository and README: https://github.com/plastic-labs/honcho; pricing: https://honcho.dev/#pricing; Codex: https://honcho.dev/docs/v3/guides/integrations/codex; Claude Code: https://honcho.dev/docs/v3/guides/integrations/claude-code; MCP: https://honcho.dev/docs/v3/guides/integrations/mcp (fetched December 9, 2026)
 - agentmemory repository: https://github.com/rohitg00/agentmemory
 - Letta repository: https://github.com/letta-ai/letta; docs and pricing: https://docs.letta.com/
 - MCP memory server: https://github.com/modelcontextprotocol/servers/tree/main/src/memory
