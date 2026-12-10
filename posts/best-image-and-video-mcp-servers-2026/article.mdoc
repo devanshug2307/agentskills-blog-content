@@ -1,6 +1,6 @@
 Search for "higgsfield mcp" and you will find a dozen setup posts that all skip the same question: what else can an AI assistant reach through MCP when you want images, video, voice and design, and what does each option really cost once the credits run out? In the last two months nearly every creative platform has shipped a hosted connector for Claude, ChatGPT or Cursor, and the details differ in ways that matter: who needs an API key, which plan unlocks which tool, whether the server is official, and whether "unlimited" survives the trip through MCP.
 
-This guide compares ten options: Higgsfield, fal, Replicate, Runway, ElevenLabs, Luma, Kling, Stability AI, Canva and the OpenAI image tooling. Short version: Higgsfield is the most complete studio you can drive from chat, fal is the best pick for developers who want hundreds of models behind one OAuth login, and a few names on the list (Stability AI, Kling, OpenAI) do not ship the kind of hosted generation server their brand suggests, so we say exactly what exists instead. Every price below is dated November 26, 2026.
+This guide compares eleven options: Higgsfield, fal, Replicate, Runway, ElevenLabs, Luma, Kling, Stability AI, Canva, the OpenAI image tooling and Krea. Short version: Higgsfield is the most complete studio you can drive from chat, fal is the best pick for developers who want hundreds of models behind one OAuth login, and a few names on the list (Stability AI, Kling, OpenAI) do not ship the kind of hosted generation server their brand suggests, so we say exactly what exists instead. Every price below is dated November 26, 2026.
 
 {% youtube id="RNpoF1c44u0" title="How To Connect Claude + Higgsfield To Create Real AI Videos | Complete Tutorial" /%}
 
@@ -32,6 +32,7 @@ Credits are the real cost of every server on this list. Higgsfield's help center
 | {% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-image-and-video-mcp-servers-2026/logos/stability-ai.png" name="Stability AI" size=24 /%} Stability AI | Docs-only official; generation via community server | None (docs) or API key (community) | $0.01 per credit | 25 free credits | Community server MIT | Community server not affiliated and stale | Cheap Core model at 3 credits per image |
 | {% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-image-and-video-mcp-servers-2026/logos/canva.png" name="Canva" size=24 /%} Canva | Official, hosted | OAuth | Plan prices not verified | Core tools on all plans, some need Pro | No | Brand templates and autofill need Pro or above | Editable designs and exports |
 | {% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-image-and-video-mcp-servers-2026/logos/openai-image-api.png" name="OpenAI Image API" size=24 /%} OpenAI Image API | No hosted image MCP server; image tool in Responses API | API key | $8 input and $30 output per 1M image tokens (standard) | None | No | Not an MCP server you connect to | Precise editing with GPT Image |
+| Krea | Official, hosted | OAuth (Krea account) | Plan based | Free video models, no card | No | Premium video models need a paid plan | Image, video and upscaling models from one Krea login |
 
 ## Higgsfield: the full creative studio in a connector
 
@@ -485,7 +486,7 @@ If you want generation in chat, the option we found is `tadasant/mcp-server-stab
 
 **Cons.**
 
-- Not a connector for Claude, ChatGPT or Cursor in the sense of the other nine.
+- Not a connector for Claude, ChatGPT or Cursor in the sense of the other servers here.
 - Every request is billed per token.
 
 **Pricing (as of November 26, 2026, from developers.openai.com/api/docs/pricing).** On the standard tier, `gpt-image-2.5-sunburst` and `-flare` are listed at $8.00 per 1M image input tokens, $30.00 per 1M image output tokens and $2.00 cached input, with text input at $5.00 per 1M. The batch tier lists half those rates ($4.00 and $15.00). The page also lists `gpt-image-2.6` variants at the same rates.
@@ -504,6 +505,33 @@ response = client.responses.create(
 )
 ```
 
+## Krea: one login for image and video models in your agent
+
+**What it is.** Krea is a creative app that bundles 20+ tools for images, video, 3D and audio, and its [AI video generator](https://www.krea.ai/features/ai-video-generator) gives one subscription access to video models such as Seedance 2.5, Veo 3.1 and Kling 4, with text to video, image to video with first and last frames, extend and merge, and native audio on supported models. Krea also runs an official hosted MCP server at `https://api.krea.ai/mcp`, so an agent can generate images and video, and upscale them, from a plain prompt.
+
+**Who it is for.** Creators and developers who already use Krea, or who want many image and video models behind one account instead of separate vendor keys.
+
+**Pros.**
+
+- Official hosted server with sign-in through your Krea account, so there is no API key to paste.
+- Krea's MCP page lists Claude, ChatGPT, Claude Code, Codex and Cursor among supported agents.
+- Many video models in one place, so you can compare outputs of the same prompt.
+
+**Cons.**
+
+- The newest premium video models need a paid plan.
+- Generations still spend your plan's usage, so set limits before long agent tasks.
+
+**Free tier.** Krea's video page says you can start with free video models and no credit card, then upgrade for models such as Kling 4, Seedance 2.5 and Veo 3.1.
+
+**Setup.** In Claude Code, from Krea's docs:
+
+```bash
+claude mcp add --transport http krea-ai https://api.krea.ai/mcp
+```
+
+Sign in with your Krea account when Claude Code asks you to connect. In Claude, add Krea as a connector with the same URL.
+
 ## Pricing table (as of November 26, 2026)
 
 | Product | Entry paid price | Billing model | Free tier | Source |
@@ -518,6 +546,7 @@ response = client.responses.create(
 | Stability AI (API) | 1 credit = $0.01; Core 3 credits | Per call | 25 credits | docs.stability.ai/pricing |
 | Canva | Not verified | Plan based | Core tools on all plans, brand tools need Pro | canva.dev tool table |
 | OpenAI image models | $8 in, $30 out per 1M image tokens | Per token | None | developers.openai.com pricing |
+| Krea | Plan based | Subscription | Free video models, no card | krea.ai |
 
 ## Feature matrix
 
@@ -535,6 +564,7 @@ response = client.responses.create(
 | Stability AI | Partial (docs only) | Yes (docs server) | Partial | No | Yes (docs server) | Partial (community) | No | No |
 | Canva | Yes | Yes | Partial | Partial | Partial | Partial | Partial | No |
 | OpenAI image tool | No | No | No | No | No | Yes (API) | No | No |
+| Krea | Yes | Yes | Yes | Partial | Partial | Yes | Yes | Partial |
 
 ## Head-to-head: which to pick
 
@@ -690,6 +720,7 @@ All pages fetched on November 26, 2026 unless noted.
 - Kling: [Kling MCP blog, Aug 27, 2026](https://kling.ai/blog/kling-mcp-cinematic-performance-workflow), [MCP guide](https://kling.ai/app/mcp/guide), [API video pricing](https://kling.ai/document-api/pricing/base/video)
 - Stability AI: [docs MCP](https://docs.stability.ai/ai/docs-mcp), [pricing](https://docs.stability.ai/pricing), [community server](https://github.com/tadasant/mcp-server-stability-ai)
 - Canva: [Canva MCP developer docs](https://www.canva.dev/docs/apps/mcp/), [tools and rate limits](https://www.canva.dev/docs/apps/mcp/tools/), third-party: [connectorsguide.com](https://connectorsguide.com/guides/canva/), [mcp.so](https://mcp.so/servers/canva)
+- Krea (fetched December 10, 2026): [MCP page](https://www.krea.ai/mcp), [MCP docs](https://www.krea.ai/docs/developers/mcp), [AI video generator](https://www.krea.ai/features/ai-video-generator)
 - OpenAI: [image generation tool](https://developers.openai.com/api/docs/guides/tools-image-generation), [pricing](https://developers.openai.com/api/docs/pricing), [MCP guide](https://developers.openai.com/api/docs/mcp)
 - Clients: [Claude custom connectors](https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp), [ChatGPT custom MCP servers](https://developers.openai.com/api/docs/guides/developer-mode), [Cursor MCP](https://cursor.com/docs/context/mcp), [Model Context Protocol](https://modelcontextprotocol.io)
 - Posts on X: [fal in ChatGPT and Codex](https://x.com/fal/status/2107556391757979985), [Higgsfield Motion Designer](https://x.com/higgsfield/status/2098409362041753708), [Luma MCP](https://x.com/LumaLabsAI/status/2118372770547487117)
