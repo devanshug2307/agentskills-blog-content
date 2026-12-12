@@ -16,11 +16,11 @@ Third-party walkthrough of adding Mem0's hosted memory MCP server to Claude Code
 | Best for one memory across many tools | Supermemory | MCP URL, plugins for Claude Code and Cursor, shared per-repo container, MIT core |
 | Best for a temporal knowledge graph | Graphiti / Zep | Facts with validity windows, self-hosted MCP server, Apache-2.0 |
 | Best knowledge graph with coding-agent plugins | Cognee | Claude Code and Codex plugins, 100M free tokens on the Standard plan |
+| Best for one user model shared across agents | Honcho | Claude Code and Codex plugins, hosted MCP server, AGPL-3.0 core |
 | Best lightweight, single binary | Engram | Go binary, SQLite and FTS5, MCP server, MIT |
 | Best hook-heavy local system | agentmemory | 12 hooks, 54 MCP tools, keyless BM25 search |
 | Best baseline you can read in an afternoon | MCP memory server (official) | Knowledge-graph JSONL file, nine tools, reference implementation |
 | Best if you want a stateful-agent platform | Letta | Self-editing memory, but it replaces your harness rather than plugging into it |
-| Best for one user model shared across agents | Honcho | Claude Code and Codex plugins, hosted MCP server, AGPL-3.0 core |
 
 {% callout type="info" %}
 Ranking is my judgment from public sources, not a benchmark. No neutral, reproducible benchmark compares these eleven for coding-agent use, so I weighted install friction, Claude Code and Codex support, openness, and how much each vendor documents about limits. Where a number is vendor-reported I say so.
@@ -37,10 +37,10 @@ Ranking is my judgment from public sources, not a benchmark. No neutral, reprodu
 | {% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-memory-mcp-servers-for-claude-code-2026/logos/supermemory.png" name="Supermemory" size=24 /%} Supermemory | Free, Pro $19, Max $100, Scale $399 per month | Free with $5 usage | Core yes (MIT) | Metered credits | One shared memory across agents |
 | {% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-memory-mcp-servers-for-claude-code-2026/logos/cognee.png" name="Cognee" size=24 /%} Cognee | Standard $0, Premium $99 per month plus tokens | 100M tokens included | Yes (Apache-2.0) | Graph building calls your LLM | Knowledge graph plus coding-agent plugins |
 | {% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-memory-mcp-servers-for-claude-code-2026/logos/graphiti-zep.png" name="Graphiti / Zep" size=24 /%} Graphiti / Zep | Graphiti free; Zep Flex $125, Flex Plus $375 per month | Zep: 10,000 credits per month | Graphiti yes (Apache-2.0); Zep hosted | Graphiti needs a graph database and an LLM key | Bi-temporal facts |
+| {% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-memory-mcp-servers-for-claude-code-2026/logos/honcho.png" name="Honcho" size=24 /%} Honcho | Self-host free; hosted $2 per 1M tokens stored, queries $0.001 to $0.50 | $5 free credits, plus $5 a month with a card | Yes (AGPL-3.0) | Profile updates after background reasoning | One reasoned user model across agents |
 | {% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-memory-mcp-servers-for-claude-code-2026/logos/engram.png" name="Engram" size=24 /%} Engram | Free | Fully free | Yes (MIT) | Local only, no hosted option documented | One Go binary, SQLite FTS5 |
 | {% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-memory-mcp-servers-for-claude-code-2026/logos/mcp-memory-server.png" name="MCP memory server" size=24 /%} MCP memory server | Free | Fully free | Yes (Apache-2.0 for new code, MIT for older) | Reference code, not production-ready by its own README | Simplest possible graph memory |
 | {% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-memory-mcp-servers-for-claude-code-2026/logos/letta.png" name="Letta" size=24 /%} Letta | Free, Pro $20, Teams Pro $20 per seat per month | Free for 3 stateful agents | Yes (Apache-2.0) | Replaces your harness; MCP support is as a client | Self-editing agent memory |
-| {% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-memory-mcp-servers-for-claude-code-2026/logos/honcho.png" name="Honcho" size=24 /%} Honcho | Self-host free; hosted $2 per 1M tokens stored, queries $0.001 to $0.50 | $5 free credits, plus $5 a month with a card | Yes (AGPL-3.0) | Profile updates after background reasoning | One reasoned user model across agents |
 
 ## 1. claude-mem: the most popular automatic option
 
@@ -422,7 +422,59 @@ Cognee's own channel introducing the project (title and channel confirmed by oEm
 
 {% figure src="https://www.cognee.ai/images/meta/cognee-social-card.png" alt="Cognee social card from cognee.ai" caption="Cognee's social card. Source: cognee.ai" /%}
 
-## 7. Engram: a single Go binary and a memory protocol
+## 7. Honcho: a model of each user, shared across Claude Code, Codex and other agents
+
+{% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-memory-mcp-servers-for-claude-code-2026/logos/honcho.png" name="Honcho" size=40 /%}
+
+**What it is.** Honcho (plastic-labs/honcho, AGPL-3.0) is an open-source memory service for agents from Plastic Labs. It stores conversations and reasons over them in the background to build a profile of each user and agent, which the agent can then query, search or load into context. It had 8,441 stars on December 9, 2026, and the latest release, v3.8.0, was published December 4, 2026.
+
+**Who it is for.** Developers who want one memory of themselves, or of their users, shared across several agents, either hosted or self-hosted.
+
+**Key features.**
+- Claude Code plugin: `/plugin marketplace add plastic-labs/claude-honcho`, then `/plugin install honcho@honcho`, with `HONCHO_API_KEY` set.
+- Codex plugin: `npm install -g @honcho-ai/codex-honcho`, then `codex-honcho install`, which registers lifecycle hooks, the Honcho MCP server and a `honcho-memory` skill in `~/.codex`. The docs list Codex 0.136.0 or later and Node on your PATH as prerequisites.
+- A hosted MCP server at `https://mcp.honcho.dev` for any MCP client, plus integrations for Cursor (marketplace plugin), OpenCode, OpenClaw and Hermes, per the README.
+- One shared config file, `~/.honcho/config.json`, read by every Honcho integration, so context can follow you between tools. Sessions can map per directory, per git branch or per chat.
+- Self-host with Docker Compose, or run it directly with PostgreSQL plus pgvector and an API key for one LLM provider.
+
+**Pros**
+- Builds a reasoned profile of the user, not just a store of past snippets, and the same memory works across Claude Code, Codex and Cursor.
+- Hooks capture automatically: the Codex docs say conversations are queued to disk and uploaded in the background, so capture does not block a turn.
+- Open source core with a hosted option, and reading memory back with `context()` is free on the hosted plan.
+
+**Cons**
+- A new fact reaches the profile after the background reasoning runs, not on the very next read.
+- AGPL-3.0 is stricter than MIT or Apache-2.0 if you plan to modify and host it for others.
+- The hosted version needs an account and API key; self-hosting needs Postgres with pgvector and your own LLM key.
+
+**Benefits for your use case.** One memory of you and your preferences that loads at session start in both Claude Code and Codex, and that the agent can query mid-task through the MCP tools.
+
+**Pricing (as of December 9, 2026, honcho.dev/#pricing).** Free to self-host. Hosted: $2.00 per 1M tokens stored (ingestion plus background reasoning), `context()` reads free and unlimited, and `.chat()` queries priced by reasoning level: Minimal $0.001, Low $0.01, Medium $0.05, High $0.10 and Max $0.50 per query. Startups under $5M raised can apply for extra credits; Enterprise is custom.
+
+**Free tier / trial.** Every new account starts with $5 in free credits, and adding a card adds another $5 every month, per the pricing page.
+
+**Standout use case.** A developer who switches between Claude Code and Codex and wants both to remember the same preferences and decisions.
+
+**Skip it if** you need memory to update instantly after every message, or you want a permissive license for a closed-source fork.
+
+**Setup (from the Honcho docs).**
+
+```bash
+# Claude Code (inside a session)
+/plugin marketplace add plastic-labs/claude-honcho
+/plugin install honcho@honcho
+```
+
+```bash
+# Codex
+uv tool install honcho-cli && honcho init   # writes ~/.honcho/config.json
+npm install -g @honcho-ai/codex-honcho
+codex-honcho install                         # hooks + MCP server + skill in ~/.codex
+```
+
+For any other MCP client, point it at the hosted server URL `https://mcp.honcho.dev` with your Honcho API key, or run the MCP server locally if you self-host. To add Honcho to several agents at once, `uvx honcho-cli install` detects the agents on your machine.
+
+## 8. Engram: a single Go binary and a memory protocol
 
 {% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-memory-mcp-servers-for-claude-code-2026/logos/engram.png" name="Engram" size=40 /%}
 
@@ -477,58 +529,6 @@ Codex setup registers `[mcp_servers.engram]` in `~/.codex/config.toml` and insta
 ```
 
 For Claude Code, the docs also offer a plugin route (`claude plugin marketplace add Gentleman-Programming/engram`, then `claude plugin install engram`), and note it installs plugin assets only and does not register the MCP server, so use `engram setup claude-code` or the manual MCP setup alongside it.
-
-## 8. Honcho: a model of each user, shared across Claude Code, Codex and other agents
-
-{% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-memory-mcp-servers-for-claude-code-2026/logos/honcho.png" name="Honcho" size=40 /%}
-
-**What it is.** Honcho (plastic-labs/honcho, AGPL-3.0) is an open-source memory service for agents from Plastic Labs. It stores conversations and reasons over them in the background to build a profile of each user and agent, which the agent can then query, search or load into context. It had 8,441 stars on December 9, 2026, and the latest release, v3.8.0, was published December 4, 2026.
-
-**Who it is for.** Developers who want one memory of themselves, or of their users, shared across several agents, either hosted or self-hosted.
-
-**Key features.**
-- Claude Code plugin: `/plugin marketplace add plastic-labs/claude-honcho`, then `/plugin install honcho@honcho`, with `HONCHO_API_KEY` set.
-- Codex plugin: `npm install -g @honcho-ai/codex-honcho`, then `codex-honcho install`, which registers lifecycle hooks, the Honcho MCP server and a `honcho-memory` skill in `~/.codex`. The docs list Codex 0.136.0 or later and Node on your PATH as prerequisites.
-- A hosted MCP server at `https://mcp.honcho.dev` for any MCP client, plus integrations for Cursor (marketplace plugin), OpenCode, OpenClaw and Hermes, per the README.
-- One shared config file, `~/.honcho/config.json`, read by every Honcho integration, so context can follow you between tools. Sessions can map per directory, per git branch or per chat.
-- Self-host with Docker Compose, or run it directly with PostgreSQL plus pgvector and an API key for one LLM provider.
-
-**Pros**
-- Builds a reasoned profile of the user, not just a store of past snippets, and the same memory works across Claude Code, Codex and Cursor.
-- Hooks capture automatically: the Codex docs say conversations are queued to disk and uploaded in the background, so capture does not block a turn.
-- Open source core with a hosted option, and reading memory back with `context()` is free on the hosted plan.
-
-**Cons**
-- A new fact reaches the profile after the background reasoning runs, not on the very next read.
-- AGPL-3.0 is stricter than MIT or Apache-2.0 if you plan to modify and host it for others.
-- The hosted version needs an account and API key; self-hosting needs Postgres with pgvector and your own LLM key.
-
-**Benefits for your use case.** One memory of you and your preferences that loads at session start in both Claude Code and Codex, and that the agent can query mid-task through the MCP tools.
-
-**Pricing (as of December 9, 2026, honcho.dev/#pricing).** Free to self-host. Hosted: $2.00 per 1M tokens stored (ingestion plus background reasoning), `context()` reads free and unlimited, and `.chat()` queries priced by reasoning level: Minimal $0.001, Low $0.01, Medium $0.05, High $0.10 and Max $0.50 per query. Startups under $5M raised can apply for extra credits; Enterprise is custom.
-
-**Free tier / trial.** Every new account starts with $5 in free credits, and adding a card adds another $5 every month, per the pricing page.
-
-**Standout use case.** A developer who switches between Claude Code and Codex and wants both to remember the same preferences and decisions.
-
-**Skip it if** you need memory to update instantly after every message, or you want a permissive license for a closed-source fork.
-
-**Setup (from the Honcho docs).**
-
-```bash
-# Claude Code (inside a session)
-/plugin marketplace add plastic-labs/claude-honcho
-/plugin install honcho@honcho
-```
-
-```bash
-# Codex
-uv tool install honcho-cli && honcho init   # writes ~/.honcho/config.json
-npm install -g @honcho-ai/codex-honcho
-codex-honcho install                         # hooks + MCP server + skill in ~/.codex
-```
-
-For any other MCP client, point it at the hosted server URL `https://mcp.honcho.dev` with your Honcho API key, or run the MCP server locally if you self-host. To add Honcho to several agents at once, `uvx honcho-cli install` detects the agents on your machine.
 
 ## 9. agentmemory: hooks, 54 MCP tools and keyless search
 
