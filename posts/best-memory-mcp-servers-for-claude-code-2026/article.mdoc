@@ -426,7 +426,7 @@ Cognee's own channel introducing the project (title and channel confirmed by oEm
 
 {% logo src="https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/best-memory-mcp-servers-for-claude-code-2026/logos/honcho.png" name="Honcho" size=40 /%}
 
-**What it is.** Honcho (plastic-labs/honcho, AGPL-3.0) is an open-source memory service for agents from Plastic Labs. It stores conversations and reasons over them in the background to build a profile of each user and agent, which the agent can then query, search or load into context. It had 8,441 stars on December 9, 2026, and the latest release, v3.8.0, was published December 4, 2026.
+**What it is.** [Honcho](https://honcho.dev/?utm_source=agentskills&utm_medium=sponsored&utm_campaign=memory-mcp-guide) (plastic-labs/honcho, AGPL-3.0) is an open-source memory service for agents from Plastic Labs. It stores conversations and reasons over them in the background to build a profile of each user and agent, which the agent can then query, search or load into context. It had 8,441 stars on December 9, 2026, and the latest release, v3.8.0, was published December 4, 2026.
 
 **Who it is for.** Developers who want one memory of themselves, or of their users, shared across several agents, either hosted or self-hosted.
 
@@ -434,7 +434,7 @@ Cognee's own channel introducing the project (title and channel confirmed by oEm
 - Claude Code plugin: `/plugin marketplace add plastic-labs/claude-honcho`, then `/plugin install honcho@honcho`, with `HONCHO_API_KEY` set.
 - Codex plugin: `npm install -g @honcho-ai/codex-honcho`, then `codex-honcho install`, which registers lifecycle hooks, the Honcho MCP server and a `honcho-memory` skill in `~/.codex`. The docs list Codex 0.136.0 or later and Node on your PATH as prerequisites.
 - A hosted MCP server at `https://mcp.honcho.dev` for any MCP client, plus integrations for Cursor (marketplace plugin), OpenCode, OpenClaw and Hermes, per the README.
-- One shared config file, `~/.honcho/config.json`, read by every Honcho integration, so context can follow you between tools. Sessions can map per directory, per git branch or per chat.
+- One shared config file, `~/.honcho/config.json`, read by the Claude Code, Codex, OpenClaw and Hermes integrations, so context can follow you between tools. In Codex, sessions can map per directory, per git branch or per chat.
 - Self-host with Docker Compose, or run it directly with PostgreSQL plus pgvector and an API key for one LLM provider.
 
 **Pros**
@@ -737,7 +737,7 @@ Basic Memory's Black Friday code takes 50 percent off monthly cloud plans for 12
 | Feature | claude-mem | Basic Memory | Mem0 | Supermemory | Graphiti / Zep | Cognee | Engram | agentmemory | MCP memory | Letta | Honcho |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | Automatic capture | Yes | Partial (opt-in) | Yes (plugin) | Yes (plugins) | No | Yes (plugins) | Partial (protocol) | Yes | No | Partial (agent-managed) | Yes (plugins) |
-| Runs fully local | Yes | Yes | No (hosted) | Partial (local mode) | Yes | Yes | Yes | Yes | Yes | Partial | Yes (self-host) |
+| Runs fully local | Yes | Yes | No (hosted) | Partial (local mode) | Yes | Yes | Yes | Yes | Yes | Partial | Yes (self-host; needs an LLM API key) |
 | Open source core | Yes | Yes | Yes | Yes | Graphiti yes | Yes | Yes | Yes | Yes | Yes | Yes |
 | Claude Code setup documented | Yes | Yes | Yes | Yes | No | Yes | Yes | Yes | Generic | No | Yes |
 | Codex setup documented | Yes | Yes | Yes | Yes | No | Yes | Yes | Yes | Generic | No | Yes |
@@ -745,7 +745,7 @@ Basic Memory's Black Friday code takes 50 percent off monthly cloud plans for 12
 | Graph memory | No | Partial | Custom plan | Yes | Yes | Yes | No | Partial | Yes | Not checked | Not checked |
 | Semantic or vector search | Yes | Yes | Yes | Yes | Yes | Yes | No | Optional | No | Not checked | Yes (pgvector) |
 | Hosted option | Yes (sync) | Yes | Yes | Yes | Zep | Yes | No | No | No | Yes | Yes |
-| Human-readable store | No | Yes | No | No | No | No | No (SQLite, TUI) | Partial (viewer) | Yes (JSONL) | Not checked | No |
+| Human-readable store | No | Yes | No | No | No | No | No (SQLite, TUI) | Partial (viewer) | Yes (JSONL) | Not checked | Yes (plain-language conclusions) |
 
 Notes on the less obvious cells. "Partial" for Basic Memory capture reflects the README's "opt-in capture" in its Claude Code plugin; the default is that the model writes notes. Engram's "No" for semantic search reflects SQLite FTS5 full-text search in the README, with no vector mention in the sections I read. Graphiti's Claude Code and Codex cells are "No" because I found documented snippets only for Claude Desktop, Cursor and VS Code, though any MCP-capable client can use its HTTP endpoint.
 
