@@ -1,0 +1,427 @@
+2026 年 12 月 18 日，Meta 发布了 Muse Glimmer 1.5：一个 300 亿参数的稠密多模态模型，权重以 Apache 2.0 开放，并配套发布本地推理引擎 muse-inference。如果你开发智能体技能（agent skills）或 MCP 服务器，真正值得问的不是基准表好不好看，而是一个更窄的问题：这个模型能不能在笔记本或单张 GPU 上充当你的技能背后的模型，并且像你现在用来测试的托管模型一样可靠地执行技能？
+
+本文把这个问题当作一次决策来回答，而不是发布回顾。内容包括：Meta 的智能体能力声明对技能执行意味着什么；搭建本地 OpenAI 兼容端点的确切命令；如何让 OpenCode、Goose、Continue 等客户端指向它；一份一个下午就能跑完的测试方案；显存与上下文的取舍；Apache 2.0 对你发布的技能意味着什么；以及应该干脆放弃这个想法的情形。所有内容的日期都是 2026 年 12 月 18 日，每个数字都标明是厂商自报还是第三方数据。
+
+{% x id="2134035004175028414" /%}
+
+{% callout type="tip" %}
+简短结论：Glimmer 1.5 值得认真试用，可作为技能开发和隐私敏感工作流中的本地、离线、零 token 费用的后端。已发布的证据在智能体编码和重工具调用的基准上很强，但这些证据由厂商整理、且只有几天历史，而独立数据显示它在事实性知识上有明显短板。把它当作待测候选，而不是前沿托管模型的直接替代品。
+{% /callout %}
+
+## 智能体能力声明对技能意味着什么
+
+Meta 的研究博客说，Muse Glimmer 1.5 “reasons more efficiently with fewer tool calls”（以更少的工具调用更高效地推理），并且 “needs fewer tokens to solve tasks”（解决任务需要更少 token）。Hugging Face 上的模型卡用不同的措辞重复了这一点：“shorter reasoning traces and more concise tool-call sequences”（更短的推理轨迹和更简洁的工具调用序列）。Meta 的开发者文档补充说，1.5 的对话格式支持命名的推理强度级别、commentary 消息和并行工具调用。
+
+把这些声明翻译成技能作者真正能感受到的东西：
+
+- **每个任务的工具调用更少，意味着经过你的 MCP 服务器的往返更少。** 每次调用都有延迟成本、参数出错的风险，以及在本次运行剩余时间里一直占用上下文窗口的内容。能以更少调用到达同样终态的模型，在本地运行更便宜，因为每一步还要消耗你自己的 GPU 时间。
+- **更短的推理轨迹意味着更少的解码时间。** 本地运行时你不按 token 付费，但要用秒数来付出。Meta 自己的吞吐表是批大小为 1 并启用推测解码的结果，因此反映的是开发者笔记本代表的单用户、单智能体场景。
+- **长上下文窗口改变了你可以编写技能的方式。** Meta 给出的窗口是 1,048,576 个 token。这足以把整份 SKILL.md、若干参考文件、一段代码仓库切片和很长的工具输出历史同时放进内存，但要注意预留的上下文要用内存来换（详见下文）。
+- **可控的推理强度是技能层面的旋钮。** 文档把 `low` 对应短的工具循环，`medium` 对应一般智能体工作，`high` 对应长工具循环和困难的调试，`xhigh` 对应深度比延迟更重要的问题。默认值是 `xhigh`。
+
+最后一点最容易踩坑。除非你的智能体客户端显式发送 `reasoning_effort`，否则服务器会以 `xhigh` 推理，这是最慢、最耗 token 的设置。各个客户端是否提供设置该字段的方法，在本文查阅的来源中没有说明，所以在做基准测试之前要先确认，否则你可能会因为模型对一个三步技能也在以最大深度思考，就得出它很慢的结论。
+
+这些声明没有告诉你的事：Glimmer 1.5 在你的任务上的工具调用次数相比托管模型如何，它遵循一份 400 行 SKILL.md 的能力如何，以及它面对你的具体工具模式时表现如何。Meta 公布的是基准分数和一次指数运行的总输出 token 数，而不是每个任务的工具调用次数。这个缺口正是下面的测试方案要填补的。
+
+## 带标签的证据
+
+下面是与智能体工作最相关的官方数字，每一行都标明来源类型。“厂商”指 Meta 于 2026 年 12 月 18 日发布的研究博客。“第三方”指 Artificial Analysis 当天在 X 上发布的内容。
+
+| 指标 | 数值 | 来源类型 |
+|---|---|---|
+| 规模与类型 | 30B 参数，稠密，多模态（输入文本、图像、视频；输出文本） | 厂商（Meta 研究博客、开发者文档） |
+| 上下文窗口 | 1,048,576 个 token | 厂商（Meta 开发者文档） |
+| DeepSWE v1.1 | 74.1（同表中 Qwen4-35B-A3B：63.0） | 厂商 |
+| Terminal-Bench 4.1-AA | Meta 表中为 34.9；Artificial Analysis 为 34.8%（Qwen4 35B A3B：21.2%） | 厂商与第三方 |
+| FrontierCode-AA 2.0 | 26.2（Qwen4-35B-A3B：16.1） | 厂商与第三方 |
+| AA-Briefcase v1.1 Elo | Meta 表中为 1,547；Artificial Analysis 为 1,545（Glimmer 1.0：480 与 487） | 厂商与第三方 |
+| AutomationBench-AA | 65.0（Qwen4-35B-A3B：57.9） | 厂商 |
+| OSWorld v2.1 | 32.1（Qwen 3.8-27B：22.4） | 厂商 |
+| AA Intelligence Index | Meta 图表中为 v5.0.2 上的 34，对应 88.65M 输出 token；Artificial Analysis 为 v5.1 上的 31 | 厂商与第三方（指数版本不同） |
+| AA-Omniscience | Meta 表：-5.9（该行最佳：Qwen4-35B-A3B，2.0）。Artificial Analysis：准确率 21%，拒答 51% 的问题，幻觉率 34% | 厂商与第三方 |
+| 量化质量损失 | INT4：2.0%；NVFP4：1.3%（16 项基准的平均值） | 厂商 |
+| 解码速度，批大小 1 | Apple M5 Max 45.8 至 55.6 tokens/s；RTX 5090（INT4）182.7 至 271.8 tokens/s，输入长度 128 至 128K token | 厂商 |
+
+这张表对技能构建者有三点读法。
+
+第一，智能体行是重点。在同一张表里，Glimmer 1.0（high）的 DeepSWE 是 4.4，Terminal-Bench 4.1-AA 是 0.5，所以对工具驱动的工作来说，这是另一个级别的模型，而不是小幅更新。Artificial Analysis 也独立报告 Terminal-Bench 4.1 从 0.5% 升到 34.8%，并称它在 FrontierCode-AA 2.0 上与大得多的 Kimi K3.1 Pro 基本持平。
+
+{% x id="2134039172801605859" /%}
+
+第二，两方对同一个基准报告的数字略有不同（34.9 对 34.8，1,547 对 1,545，指数 34 对 31）。指数版本也不同（v5.0.2 对 v5.1），所以不要把一方的数字拼到另一方的对比上。
+
+第三，知识是短板。Artificial Analysis 说主要弱点是知识：AA-Omniscience 准确率相比 Glimmer 1.0 从 28% 降到 21%，并且模型现在拒绝回答 51% 的问题，这使它的幻觉率从 84% 降到 34%。对于依赖模型凭记忆回忆事实的技能，例如某个 API 的参数名或某条法规的条款编号，这种特征意味着应该通过工具检索，而不是相信权重里的记忆。
+
+Artificial Analysis 还指出，Meta 在发布时没有在自己的 API 上提供该模型，所以托管定价取决于第三方提供商。Meta 自己的开发者文档描述的是自己运行。如果你想要一个托管基线来对比，你需要选择另一家提供商，而不是 Meta 的端点。
+
+## 搭建本地端点
+
+Meta 的开发者文档把 muse-inference 描述为一个开源引擎，在你自己的机器上运行模型，无需 API 密钥，并暴露 OpenAI 兼容的 API。研究博客和 Hugging Face 模型卡里的三行版本是：
+
+```bash
+uv pip install muse-inference
+muse-inference pull glimmer_1_5
+muse-inference serve
+```
+
+开发者文档补充了周边细节。先创建一个干净的环境（`uv venv --python 3.12 .venv`，然后 `source .venv/bin/activate`）。服务器监听 `http://127.0.0.1:8000`。`muse-inference pull --list` 会显示你已下载的内容，之后再次拉取会复用第一次的下载，因此之后可以离线工作。`pull` 会获取适合你平台的推荐导出版本，所以你不必在不同变体之间选择，也不必做任何转换。
+
+文档给出的平台要求：
+
+| 平台 | 要求 |
+|---|---|
+| Mac | Apple 芯片，macOS 26.2 或更高版本 |
+| 带 NVIDIA 的 Linux | x86-64，glibc 2.34 或更高版本，支持 CUDA 13.2 的驱动 |
+| 带 AMD 的 Linux | x86-64，glibc 2.34 或更高版本，AMD GPU 驱动，ROCm 10.0 运行时；请安装 muse-inference GitHub 发布页上的 wheel 并按其 ROCm 指南操作，而不是从 PyPI 安装 |
+
+每个平台都需要 Python 3.11 或更高版本。平台表里没有列出 Windows。如果你用 Windows，文档把 llama.cpp（GGUF，OpenAI 兼容 HTTP 与命令行）列为适用于笔记本和 CPU 的运行时，但在依赖纯文本之外的任何功能之前，请先查看引擎支持说明。
+
+### 接入任何客户端之前先确认端点
+
+在动客户端之前，先直接访问服务器。文档展示了把标准 OpenAI 客户端指向本地地址、并从服务器读取模型 id 而不是写死的做法：
+
+```python
+from openai import OpenAI
+
+client = OpenAI(base_url="http://127.0.0.1:8000/v1", api_key="null")  # a local server doesn't check the key
+MODEL = client.models.list().data[0].id
+
+response = client.chat.completions.create(
+    model=MODEL,
+    messages=[{"role": "user", "content": "Write a shell one-liner that counts lines in every .py file."}],
+    reasoning_effort="medium",
+)
+print(response.choices[0].message.content)
+```
+
+文档说该 API 支持推理强度、工具调用和图像输入，并且在 Glimmer 1.5 上 `reasoning_effort` 接受 `low`、`medium`、`high` 和 `xhigh`。推理始终开启，模型会拒绝 `none` 或 `max` 等其他值。这对那些试图发送自己的强度词汇表的客户端很重要：带有不支持取值的请求会被拒绝，所以对其他托管模型有效的客户端可能需要删除或重新映射该字段。
+
+### 值得了解的服务器选项
+
+| 选项 | 作用 |
+|---|---|
+| `--context` | 每个对话的 token 数。上下文越多占用内存越多。 |
+| `--concurrency` | 并发会话数。值越高占用内存越多。 |
+| `--kv-storage q4_gs32_zpf16` | 把全注意力层的键值缓存保持为 4 位，文档说这大约只用三分之一的内存。建议用于长上下文。 |
+| `--port` | 监听的端口 |
+
+运行 `muse-inference serve --help` 查看完整选项和默认值。如果你运行子智能体，或同时有多个由 MCP 驱动的会话，技能作者应该考虑 `--concurrency`，因为每多一个会话都要占用内存。
+
+### 采样：不要用贪心解码
+
+Meta 推荐的设置是 temperature 1.0、top_p 0.95 和 top_k 64，文档明确警告不要使用贪心解码：发送 `"temperature": 0` 会覆盖已发布的设置，而该方案不建议这样做。这对评测框架是个陷阱。许多技能测试脚本为了可重复性把温度设为 0。对这个模型来说，这种选择偏离了厂商的指引，所以如果你需要可重复性，请把每个用例重复运行多次并报告通过率。
+
+对于长时间生成，文档还建议使用流式输出（`stream: true`）并给足 `max_tokens`，因为在更高的强度级别下，模型在回答之前会写很长的推理，而超时较短的请求可能在答案到来之前就失败了。
+
+## 接入智能体客户端
+
+muse-inference 文档里有一个快捷方式：在 `serve` 后面写上客户端名称，它就会启动该客户端并指向本地服务器，退出客户端时再停止服务器。
+
+```bash
+muse-inference serve opencode
+```
+
+| 客户端 | 名称 |
+|---|---|
+| Muse Code | `muse` |
+| Pi | `pi` |
+| Oh My Pi | `omp` |
+| Hermes Agent | `hermes` |
+| OpenCode | `opencode` |
+| Open WebUI | `open-webui` |
+
+你需要先安装客户端；muse-inference 会启动它，但不会安装它。请在你的项目目录里运行命令。Open WebUI 会在浏览器中打开 `http://127.0.0.1:8080`，聊天内容留在你的机器上。Meta 自己的演示视频展示了 Glimmer 1.5 通过 muse-inference 和 Pi 在 MacBook Pro（M5 Max，64 GB）上关闭 Wi-Fi 运行。
+
+其中一些客户端支持技能或 MCP 服务器（请查看各客户端自己的文档），这正是把它们当作测试平台的理由。对于不在该列表里的客户端，通用路线是 OpenAI 兼容端点 `http://127.0.0.1:8000/v1`。下面的内容来自各客户端自己的文档。其中没有任何一项专门针对 Glimmer 1.5 验证过，各客户端的工具调用路径能否与该模型端到端跑通，双方都没有说明。
+
+### OpenCode（自定义提供商）
+
+OpenCode 的提供商页面描述了如何添加目录中没有的提供商：在 `opencode.json` 中定义一个 OpenAI 兼容的包、一个 `baseURL` 和一个模型列表。把文档中的示例改成本地服务器大致如下（模型键必须与服务器报告的 id 一致）：
+
+```json
+{
+  "$schema": "https://opencode.ai/config.json",
+  "providers": {
+    "glimmer-local": {
+      "name": "Muse Glimmer 1.5 (local)",
+      "package": "@opencode/ai/providers/openai-compatible",
+      "settings": {
+        "baseURL": "http://127.0.0.1:8000/v1"
+      },
+      "models": {
+        "glimmer": { "name": "Muse Glimmer 1.5" }
+      }
+    }
+  }
+}
+```
+
+更简单的路径是 `muse-inference serve opencode`，Meta 有直接的文档说明。目录中的 [opencode-config](https://agentskills.codes/skills/opencode-config) 和 [opencode-cli](https://agentskills.codes/skills/opencode-cli) 这类技能分别涵盖编辑 `opencode.json` 和以无界面方式运行命令行，当你想把下面的测试方案脚本化时很有用。
+
+### Goose（自定义提供商）
+
+Goose 的提供商文档说，自定义提供商必须使用 OpenAI、Anthropic 或 Ollama 兼容的 API 格式，你可以通过桌面端设置、`goose configure`（Custom Providers，然后 Add A Custom Provider），或者在 macOS 和 Linux 上把 JSON 文件放到 `~/.config/goose/custom_providers/` 来添加。文档说对本地服务器要取消勾选 API 密钥要求，其 JSON 示例的 `base_url` 使用完整的 chat-completions URL：
+
+```json
+{
+  "name": "glimmer_local",
+  "engine": "openai",
+  "display_name": "Muse Glimmer 1.5 (local)",
+  "base_url": "http://127.0.0.1:8000/v1/chat/completions",
+  "models": [
+    { "name": "<id from /v1/models>", "context_limit": 131072 }
+  ],
+  "supports_streaming": true,
+  "requires_auth": false
+}
+```
+
+这里的 `context_limit` 是你自己的选择，不是 Glimmer 的默认值：请把它设成你启动服务器时使用的 `--context`。Goose 的 `OPENAI_HOST` 和 `OPENAI_BASE_PATH` 环境变量是通过内置 OpenAI 提供商的另一条路线，文档指出出现 404 通常说明基础路径对该服务器来说不对。
+
+### Continue（OpenAI 兼容的 apiBase）
+
+Continue 的文档说，对于 OpenAI 兼容的服务器，保持 `provider: openai` 并修改 `apiBase`，其配置参考列出了一个 `capabilities` 数组，其中 `tool_use` 是 Agent 模式所必需的：
+
+```yaml
+name: Local Glimmer
+version: 0.0.1
+schema: v1
+models:
+  - name: Muse Glimmer 1.5 (local)
+    provider: openai
+    apiBase: http://127.0.0.1:8000/v1
+    model: <id from /v1/models>
+    apiKey: "null"
+    capabilities:
+      - tool_use
+    roles:
+      - chat
+      - edit
+      - apply
+    defaultCompletionOptions:
+      contextLength: 131072
+```
+
+Continue 的 `config.yaml` 里还有一个 `mcpServers` 部分，所以你的 MCP 服务器与本地模型连接也是在同一个文件里。Continue 文档把 vLLM、llama-cpp-python、LocalAI 等列为 OpenAI 兼容的提供商；它们没有提到 muse-inference，不过模式相同，只是背后的服务器不同。
+
+### Hermes Agent、Pi 和 Open WebUI
+
+这三个都在 Meta 的 muse-inference 启动器列表里，所以同样的一行命令适用（`muse-inference serve hermes`、`muse-inference serve pi`、`muse-inference serve open-webui`）。这是在你已经在用的客户端里测试技能阻力最小的方式，因为没有配置文件可能写错。它们中哪些会加载技能或 MCP 服务器，要看各客户端自己的文档。
+
+### LM Studio 与 Ollama 类客户端
+
+Meta 的文档把 llama.cpp 列为 Glimmer 1.5 的受支持运行时，使用 GGUF 检查点和 OpenAI 兼容的 HTTP 服务器，研究博客也说该模型可在 llama.cpp 和 ExecuTorch 上运行。LM Studio 或 Ollama 在发布当天是否把 Glimmer 1.5 列入各自的模型目录，在查阅的来源中没有说明，所以本文不对此做任何声明。如果你喜欢的客户端需要 GGUF 或目录条目，请直接使用 llama.cpp，或者用 muse-inference 提供服务并把客户端指向 OpenAI 兼容地址。对于只能连接本地 LM Studio 式端点的客户端，我们之前的 [适用于 LM Studio 与本地模型的 MCP 服务器](https://agentskills.codes/blog/best-mcp-servers-for-lm-studio-and-local-models-2026) 盘点是挑选工具更好的起点。
+
+Meta 文档中有一条适用于这条路线的引擎注意事项：BF16 上的纯文本可以在 vLLM、SGLang、llama.cpp 和 Transformers 的已发布版本上运行，但图像输入、NVFP4 检查点和 “as trained” 的 4 位 KV 缓存需要引擎补丁（发布在 `meta-models/Muse-Glimmer-1.5-Code` 的 `mg15-engine-patches` 分支）。muse-inference 不需要任何补丁。如果你的技能依赖截图或视频，目前这更有利于 muse-inference 而不是通用运行时。
+
+## 测试方案：Glimmer 1.5 对比托管模型
+
+基准告诉你模型在别人的任务上表现如何。技能是你自己的任务。这份方案把同一个技能分别放在 Glimmer 1.5 和你目前使用的托管模型上比较，让决策建立在你自己的数据上。这是一份待执行的方案，而不是结果：本文没有出现任何来自该方案的数字。
+
+### 1. 固定变量
+
+在两次运行中保持技能、MCP 服务器、工具权限、代码仓库状态和客户端完全一致，只改变模型端点。固定客户端版本并记录下来。对于 Glimmer，记录 muse-inference 版本、你拉取的检查点、`--context` 和 `--kv-storage` 的取值，以及你发送的 `reasoning_effort`。对于托管模型，记录提供商、模型 id 以及任何强度或思考设置。
+
+### 2. 用真实的失败构建用例集
+
+为这个技能写 15 到 30 个用例。混合三类：普通成功用例（技能存在的目的所对应的任务）、边界用例（缺少输入、请求含糊、工具返回错误），以及测试激活的边缘用例（本不应触发该技能的请求）。如果你以前运行过这个技能，就从出错的记录开始，因为较弱的模型最先会在这些用例上失败。目录中的 [agent-evaluation](https://agentskills.codes/skills/agent-evaluation) 和 [llm-evaluation](https://agentskills.codes/skills/llm-evaluation) 分别介绍了智能体的行为测试以及 LLM 应用的指标选择，如果你更喜欢声明式的运行器，[promptfoo-evaluation](https://agentskills.codes/skills/promptfoo-evaluation) 涵盖了如何设置 Promptfoo 配置。
+
+### 3. 定义脚本可以检查的通过条件
+
+优先使用终态检查（文件存在且内容符合预期、测试套件通过、通过 MCP 服务器创建了一条记录），而不是阅读对话记录。再加上一层对本地模型重要的轨迹检查：
+
+- 每个用例的工具调用次数，以及失败或格式错误的调用次数。
+- 模型是否第一次尝试就以符合模式的参数调用了正确的工具。
+- 模型是否遵循了 SKILL.md 中的有序流程（它是否在行动之前先读了参考文件？）。
+- 完成所需的实际耗时和总输出 token 数。
+- 运行是以最终答案结束，还是卡在了循环里。
+
+### 4. 每个用例运行多次
+
+由于厂商建议不要使用贪心解码，输出会有变化。每个用例在每个后端上至少运行五次，并报告通过率，而不是单次通过或失败。对于 20 个用例的集合，每个后端是 100 次运行，本地模型可以通宵跑完而不产生账单。
+
+### 5. 扫描推理强度
+
+除了默认的 `xhigh`，也让 Glimmer 以 `low`、`medium` 和 `high` 运行。对于较短的技能，`low` 或 `medium` 可能在通过率上与 `xhigh` 持平，而延迟只有一小部分，这才是你真正想知道的数字。
+
+### 6. 加一个测试框架草图
+
+如果你的客户端无法脚本化，只需在 OpenAI 兼容的 API 上写一个简单的循环，就足以比较两个后端的工具调用行为。这个草图假设你自己提供 `tools` 列表和一个把调用转发给你的 MCP 服务器的 `run_tool` 函数：
+
+```python
+import os, time
+from openai import OpenAI
+
+BACKENDS = {
+    "glimmer-local": OpenAI(base_url="http://127.0.0.1:8000/v1", api_key="null"),
+    "hosted": OpenAI(base_url=os.environ["HOSTED_BASE_URL"], api_key=os.environ["HOSTED_API_KEY"]),
+}
+
+def run_case(client, model, system, user, tools, run_tool, max_steps=30, **extra):
+    messages = [{"role": "system", "content": system}, {"role": "user", "content": user}]
+    stats = {"tool_calls": 0, "bad_calls": 0, "output_tokens": 0}
+    start = time.time()
+    for _ in range(max_steps):
+        resp = client.chat.completions.create(
+            model=model, messages=messages, tools=tools, stream=False, **extra
+        )
+        stats["output_tokens"] += resp.usage.completion_tokens
+        msg = resp.choices[0].message
+        messages.append(msg)
+        if not msg.tool_calls:
+            break
+        for call in msg.tool_calls:
+            stats["tool_calls"] += 1
+            result, ok = run_tool(call.function.name, call.function.arguments)
+            stats["bad_calls"] += 0 if ok else 1
+            messages.append({"role": "tool", "tool_call_id": call.id, "content": result})
+    stats["seconds"] = round(time.time() - start, 1)
+    return stats, messages
+```
+
+对 Glimmer，传入 `temperature=1.0`、`top_p=0.95` 和 `extra_body={"top_k": 64}`，再加上 `reasoning_effort`；对托管模型则使用其提供商推荐的设置。对于较长的本地生成，生产环境的客户端应该像文档建议的那样使用流式输出；这个草图为了简洁采用非流式，所以请调高你的客户端超时。这段代码只是起点，没有对 Glimmer 1.5 运行过。
+
+### 7. 按失败类型解读结果
+
+如果 Glimmer 主要失败在格式错误的工具参数上，在怪罪模型之前先检查解析器设置（见下面的 vLLM 参数）。如果失败在遵循长指令上，就缩短 SKILL.md，或把参考资料拆开按需加载。如果失败在事实回忆上，就把这些知识放到工具后面。如果通过但很慢，就降低强度级别。只有当它在技能确实需要的推理上失败时，才应该得出它不适合该技能的结论。
+
+## 上下文与量化的取舍
+
+上下文窗口是本地方案变得务实的地方。Meta 的量化表给出了权重加 1M token KV 缓存的内存：
+
+| 检查点 | 目标硬件（厂商） | 权重 + 1M KV 缓存 | 质量损失（厂商） |
+|---|---|---|---|
+| INT4 | Apple 芯片、Blackwell 之前的 NVIDIA、AMD 和 Intel GPU、CPU | 约 22.1 GiB | 2.0% |
+| NVFP4 | NVIDIA Blackwell 及更新（例如 RTX 50 系列） | 约 21.8 GiB | 1.3% |
+
+脚注补充说，这些数字不包括约 2.5 到 3.5 GiB 的运行时计算和激活缓冲。Meta 说 24 GiB 的 GPU 可容纳 512K 上下文，或在视觉编码器卸载到 CPU 时容纳 1M；并且在 4 位 KV 缓存量化下，32 GB 内存足以容纳一百万 token。它的部署表标明 4 位部署可在 24 GB 显卡（RTX 4090、RX 7900 XTX、Arc Pro B60）以及 32 GB 的 Mac 和 RTX 5090 上进行。
+
+由此直接得到一些取舍：
+
+- **预留你需要的上下文，而不是你拥有的上下文。** 文档说每个预留的 token 都要占用缓存内存，并建议把服务器的最大上下文设置为你的工作负载需要的值。模型 52 个解码器层中只有 13 层使用全注意力并为整个上下文保留缓存，这就是缓存可控的原因；按文档所述，一个满长度的 BF16 对话在权重之外大约需要 14 GB 缓存。
+- **对技能来说，32K 到 128K 通常足够。** 一份 SKILL.md 加上几个工具模式和一组工作文件，很少需要一百万个 token。更大的风险是庞大的 MCP 工具列表：每个模式都在提示词里。如果你加载很多服务器，请单独统计工具列表的 token 数。上面 Goose 和 Continue 的示例使用 131,072 作为示意设置；这不是 Meta 的推荐。
+- **长时间运行使用 4 位 KV 存储。** muse-inference 中的 `--kv-storage q4_gs32_zpf16` 把全注意力缓存保持为 4 位，约用三分之一的内存。Meta 把 4 位缓存描述为 “as trained”，但也说在 llama.cpp 上它需要补丁，所以 muse-inference 路线才是有文档的那条。
+- **量化损失是平均值。** 2.0% 和 1.3% 是 16 项基准的平均值。依赖精确工具参数格式的单个技能损失可能比平均值更多或更少，所以测试方案里包含用你自己的用例去运行你将要交付给用户的那个检查点。
+- **吞吐量因设备而异。** 在 Meta 的表中，批大小为 1 时的解码速度在 Apple M5 Max 上为每秒 45.8 到 55.6 个 token，在使用 INT4 的 RTX 5090 上为 182.7 到 271.8；RTX 5090（NVFP4）的预填充为每秒 4K 到 12.9K 个 token，M5 Max 上大约为 0.8K 到 1.5K。这些是厂商在启用推测解码下测得的数字，所以在笔记本上运行长上下文智能体，即使两者都是“本地”，也会比台式 GPU 感觉更慢。
+
+### 为团队提供服务：vLLM 路线
+
+如果模型需要服务多个人或一个 CI 任务，muse-inference 面向的是单台机器。Meta 的文档把 vLLM 和 SGLang 列为 NVIDIA GPU 上的生产服务方案。对于 vLLM（文档要求 0.35.0 或更高版本），对技能最重要的是工具调用参数：
+
+```bash
+vllm serve meta-models/Muse-Glimmer-1.5-30B \
+  --reasoning-parser muse \
+  --tool-call-parser muse \
+  --enable-auto-tool-choice \
+  --max-model-len 131072
+```
+
+文档自己的示例使用 `--max-model-len 1048576`；上面的 131072 遵循他们在内存紧张时调低该值的指引（他们对 80 GB GPU 上的 BF16 权重建议这样做）。注意 Glimmer 1.5 使用 `muse` 解析器，而不是 1.0 版本的 `muse_glimmer` 解析器名称。Meta 文档给出的必需参数就是 `muse` 解析器，所以如果工具调用行为异常，请先检查它们。
+
+## Apache 2.0 以及它对你发布的技能意味着什么
+
+Meta 的文章、模型卡和 Meta for Developers 的 X 账号都声明权重以 Apache 2.0 发布，开发者文档还说 muse-inference 也使用 Apache 2.0。对发布技能或 MCP 服务器的人来说，实际含义是：
+
+- **你可以在安装说明中推荐或捆绑这个模型。** Apache 2.0 是一个宽松的许可证，允许商业使用、修改和再分发，但有署名和声明的要求。除了许可证本身，查阅的来源没有声明任何额外的使用限制。
+- **技能本身不是模型的衍生作品。** 通过 HTTP 调用模型的 SKILL.md 或 MCP 服务器是你自己的代码。你的技能用什么许可证是另一个决定。如果你再分发权重或衍生检查点，例如用 TorchTitan 做的微调（Meta 把它列为受支持的微调路径），请阅读 Apache 2.0 文本中关于声明和署名的义务。
+- **隐私是可以写进文档的特性。** 因为模型在用户的机器上运行，处理源代码、合同或客户数据的技能可以声明在使用本地后端时没有任何内容离开设备。只对你测试过的配置做这种声明：同时调用托管 MCP 服务器的技能仍然会把那部分流量发送出去。
+- **首次下载之后可以离线使用。** 文档说下载内容会被离线复用，Meta 的演示也是在关闭 Wi-Fi 下运行的。依赖网页搜索 MCP 工具的技能显然仍然需要网络。
+- **安全声明来自 Meta。** Meta 说它按照 Meta Superintelligence Scaling Framework 评估了该模型，模型达到了发布所需的阈值，详情在模型卡中。这是厂商的说法。如果你的技能在受监管的领域运行，你仍然需要自己的风险评审。
+
+这是对标准许可证的一般性解读，不是法律意见。如果你再分发的内容超出调用模型，请让法务阅读实际的许可证文本和模型卡。
+
+## 什么时候应该放弃
+
+在以下情形里，不要把 Glimmer 1.5 作为你的技能后端，或者至少不要把它设为默认：
+
+- **技能依赖大量知识。** Artificial Analysis 把它在 AA-Omniscience 上的准确率（21%）列为所比较模型中最低的之一，并报告它在事实性测试上有 51% 的拒答率。如果技能的价值在于凭模型记忆回答问题，除非由检索工具提供事实，否则它不合适。
+- **你需要对一次性困难任务有尽可能强的推理能力。** Meta 表中的对比集是规模相近的其他开放权重模型，并没有与前沿托管模型比较，Artificial Analysis 也把它排在其指数上 Amazon Ergo（35，1.1T）之后。Meta 的表并不能证明它在你最难的任务上能与最好的托管模型相当。
+- **你的用户没有相应硬件。** 文档中的平台是 macOS 26.2 或更高版本的 Apple 芯片、带 CUDA 13.2 驱动的 NVIDIA，以及带 ROCm 10.0 的 AMD。必须能在任何笔记本、没有受支持运行时的 Windows 或低内存机器上运行的技能，不应假设有本地 30B 模型。
+- **你需要一秒以内的延迟。** 模型在回答前要推理，默认是 `xhigh`。即使降低强度，笔记本上的 30B 稠密模型到出现第一个有用 token 的时间也比小模型或快速的托管模型更长。
+- **你的技能依赖需要补丁的引擎功能。** 按引擎支持表，视频输入在 Transformers 上只能靠补丁，在 vLLM、SGLang 或 llama.cpp 上不受支持。图像输入在 muse-inference 之外需要补丁。
+- **你负担不起一轮评估。** 上线首日的模型会有毛边。Meta 自己的 Hugging Face 模型卡里有一条 “temporary getting started guide”（临时入门指南），说明上游引擎的原生支持仍在合入。如果你抽不出一个下午来跑测试方案，就继续使用你熟悉的后端。
+
+对大多数技能作者来说，一个合理的做法是：把你现有的托管模型保留为参照，等 Glimmer 1.5 通过你自己的用例集之后，再把它作为有文档说明的第二后端加入，并公布你测得的通过率。
+
+## 注册表中适合这个工作流的技能与 MCP 服务器
+
+这些目录条目与上面描述的设置相关。每条的一行说明来自该条目自己的描述；安装任何东西之前请先打开页面。
+
+- [ollama-setup](https://agentskills.codes/skills/ollama-setup)：为本地 LLM 部署配置 Ollama。可作为本地后端设置的参考模式，不过 Glimmer 1.5 有文档的路线是 muse-inference 或 llama.cpp。
+- [opencode-config](https://agentskills.codes/skills/opencode-config)：编辑 `opencode.json`、AGENTS.md 和配置文件，涵盖提供商设置与模型配置。
+- [opencode-cli](https://agentskills.codes/skills/opencode-cli)：配置并使用 OpenCode 命令行进行无界面自动化，方便脚本化的技能测试。
+- [agent-evaluation](https://agentskills.codes/skills/agent-evaluation)：测试并基准评估 LLM 智能体，包括行为测试和可靠性指标。
+- [llm-evaluation](https://agentskills.codes/skills/llm-evaluation)：面向 LLM 应用的评估策略和自动化指标。
+- [promptfoo-evaluation](https://agentskills.codes/skills/promptfoo-evaluation)：设置并运行 Promptfoo 评估以进行提示词测试。
+- [mcp-server-patterns](https://agentskills.codes/skills/mcp-server-patterns)：使用 Node 和 TypeScript SDK 构建 MCP 服务器的模式，包括工具、资源和 Zod 校验。该页面的描述是中文的。
+
+关于模型运行起来之后该连接什么，请看之前的 [适用于 LM Studio 与本地模型的 MCP 服务器盘点](https://agentskills.codes/blog/best-mcp-servers-for-lm-studio-and-local-models-2026)。关于如何阅读 Meta 这样的厂商成绩单而不过度信任它，请看 [我们对 Muse Wonder 成绩单的审计](https://agentskills.codes/blog/muse-wonder-meta-scorecard-agent-builders)，它用同样的逐行方法分析了 Meta 的更大模型。
+
+## 常见错误
+
+- 在温度 0 下评估，而 Meta 的文档不建议对这个模型这样做。
+- 不设置 `reasoning_effort`，把 `xhigh` 的延迟误认为模型很慢。
+- 在 24 GB 显卡上预留完整的百万 token 窗口，然后把内存不足的错误归咎于模型。
+- 在 vLLM 或 SGLang 上使用了错误的工具调用解析器参数（Glimmer 1.5 需要 `muse` 解析器）。
+- 把 Meta 表里的数字和 Artificial Analysis 的数字当作使用同一个指数版本来比较。
+- 只测试顺利路径。错误处理和含糊请求才是技能体现价值的地方，也最可能把两个模型区分开。
+- 对仍然调用远程 MCP 服务器的技能宣称离线隐私。
+
+## FAQ
+
+### 一句话说，Muse Glimmer 1.5 是什么？
+
+它是 Meta 的 300 亿参数稠密多模态开放权重模型，2026 年 12 月 18 日以 Apache 2.0 发布，面向在 Mac 或配有单张消费级 GPU 的 PC 上进行智能体和编码工作，上下文窗口为 1,048,576 个 token。
+
+### 我如何在本地运行它并得到 OpenAI 兼容端点？
+
+用 `uv pip install muse-inference` 安装 muse-inference，用 `muse-inference pull glimmer_1_5` 下载模型，再用 `muse-inference serve` 启动服务器。按 Meta 的文档，服务器监听 `http://127.0.0.1:8000`，并提供支持推理强度、工具调用和图像输入的 OpenAI 兼容 API。需要 Python 3.11 或更高版本，平台为 macOS 26.2 或更高版本的 Apple 芯片、带 CUDA 13.2 的 NVIDIA，或带 ROCm 10.0 的 AMD。
+
+### 哪些智能体客户端可以用一条命令启动？
+
+Meta 的 muse-inference 文档列出了 Muse Code（`muse`）、Pi（`pi`）、Oh My Pi（`omp`）、Hermes Agent（`hermes`）、OpenCode（`opencode`）和 Open WebUI（`open-webui`）。例如在你的项目目录运行 `muse-inference serve opencode`；退出客户端会停止服务器。你必须先安装客户端。
+
+### 我可以把它和 Goose 或 Continue 一起用吗？
+
+两者都有文档支持 OpenAI 兼容端点。在 Goose 中，你添加一个 OpenAI Compatible 类型的自定义提供商并填入服务器的基础 URL；在 Continue 中，你设置 `provider: openai` 和类似 `http://127.0.0.1:8000/v1` 的 `apiBase`，并为 Agent 模式添加 `tool_use` 能力。两个项目的文档都没有提到 Glimmer 1.5，而各客户端与该模型端到端的工具调用双方都没有说明，所以请自己做一次检查。
+
+### 它支持 LM Studio 或 Ollama 吗？
+
+查阅的来源中没有说明。Meta 把 llama.cpp（GGUF）记录为带有 OpenAI 兼容服务器的运行时，并把 muse-inference 记录为 Mac 以及 NVIDIA 或 AMD Linux 机器上最快的路径。如果某个客户端需要 LM Studio 或 Ollama 的模型条目，请查看该应用自己的目录。
+
+### 我需要多少内存？
+
+Meta 的表给出 INT4 权重加 1M token KV 缓存约 22.1 GiB，NVFP4 约 21.8 GiB，不含 2.5 到 3.5 GiB 的运行时缓冲。它声明 24 GiB 的 GPU 可容纳 512K 上下文（或在视觉编码器卸载到 CPU 时容纳 1M），并且在 4 位 KV 缓存量化下，32 GB 内存足以容纳一百万 token。预留的上下文越少，需求越低。
+
+### 它的工具调用会比我现在的模型更少吗？
+
+Meta 说 Glimmer 1.5 的推理轨迹更短、工具调用更少，但没有发布每个任务的工具调用次数，所以仅凭这些来源无法验证这一声明。请用上面的测试方案在你自己的技能上测量每个用例的工具调用次数。
+
+### 发布一个依赖它的技能安全吗？
+
+从许可证角度，Apache 2.0 允许商业使用和再分发，但须遵守其声明要求。从运行角度，请把本地模型做成可选项而不是必需项，因为用户需要受支持的硬件，也因为独立测试显示它的事实回忆较弱。Meta 声明模型通过了其内部安全框架的发布阈值；这是厂商的说法，受监管的用例需要自己的评审。
+
+### 为什么 Meta 和 Artificial Analysis 对同一个基准给出不同的数字？
+
+它们报告的数字略有不同（Terminal-Bench 4.1：34.9 对 34.8%；AA-Briefcase：1,547 对 1,545 Elo），Intelligence Index 版本也不同（Meta 图表中 v5.0.2 上为 34，Artificial Analysis 在 v5.1 上为 31）。这些小差距的原因没有说明。比较时请始终使用同一个来源。
+
+### 最好的第一个测试是什么？
+
+选出你用得最多的技能，写 20 个用例，其中包含错误用例和不应触发的用例，把每个用例在 `muse-inference serve` 的 `medium` 强度和你目前的托管模型上各运行五次，比较终态通过率、每个用例的工具调用次数和每个用例的耗时。如果本地模型的通过率相当且耗时可以接受，那么它就是该技能可行的后端。
+
+## 来源
+
+所有页面均于 2026 年 12 月 18 日打开。
+
+- Meta 研究博客，[Muse Glimmer 1.5: Pushing the Frontier of Local Agentic Models](https://research.meta.ai/blog/muse-glimmer-1-5)（2026 年 12 月 18 日）：评估表、量化表、吞吐量、许可证、muse-inference 命令。
+- Meta 开发者文档，[Run Muse Glimmer locally with Muse Inference](https://dev.meta.ai/docs/muse-glimmer/muse-inference)：平台、服务器地址、OpenAI 兼容 API、客户端启动器列表、服务器选项。
+- Meta 开发者文档，[Run inference](https://dev.meta.ai/docs/muse-glimmer/deploy) 与 [Recommended settings](https://dev.meta.ai/docs/muse-glimmer/settings)：运行时、引擎支持表、vLLM 参数、采样、推理强度、上下文。
+- Hugging Face 模型卡，[meta-models/Muse-Glimmer-1.5-30B](https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B)：许可证、功能摘要、入门说明。
+- [@AIatMeta](https://x.com/AIatMeta/status/2134035004175028414)，发布帖，2026 年 12 月 18 日。
+- [@alexandr_wang](https://x.com/alexandr_wang/status/2134033542409601057)，发布串，2026 年 12 月 18 日。
+- [@MetaforDevs](https://x.com/MetaforDevs/status/2134042719609917524)，开发者公告，2026 年 12 月 18 日。
+- [@kumarsujan](https://x.com/kumarsujan/status/2134035538474848591)，三条命令的安装方式，2026 年 12 月 18 日。
+- X 上的 Artificial Analysis：[Intelligence Index 与要点](https://x.com/ArtificialAnlys/status/2134039172801605859) 以及 [智能体编码结果](https://x.com/ArtificialAnlys/status/2134039175263662298)，2026 年 12 月 18 日。
+- OpenCode 文档，[Providers](https://opencode.ai/docs/providers/)（自定义 OpenAI 兼容提供商）。
+- Goose 文档，[Providers](https://github.com/block/goose/blob/main/documentation/docs/getting-started/providers.md)（自定义提供商与 OpenAI 兼容端点）。
+- Continue 文档，[OpenAI provider](https://docs.continue.dev/customize/model-providers/top-level/openai) 与 [config.yaml reference](https://docs.continue.dev/reference)。

@@ -1,0 +1,22 @@
+{
+  "title": "Muse Glimmer 1.5 应该成为你的智能体技能和 MCP 服务器背后的本地模型吗？",
+  "slug": "muse-glimmer-1-5-local-agent-skills",
+  "category": "Guides",
+  "description": "Muse Glimmer 1.5 是 30B 的 Apache 2.0 模型，自带 OpenAI 兼容的本地服务器。本文讲如何接入技能与 MCP 客户端、如何测试，以及何时应该放弃。",
+  "publishedDate": "2026-12-18",
+  "author": "Agent Skills",
+  "keywords": [
+    "Muse Glimmer 1.5",
+    "智能体技能本地模型",
+    "muse-inference",
+    "本地 MCP 智能体",
+    "OpenAI 兼容本地服务器",
+    "OpenCode 本地模型",
+    "Goose 自定义提供商",
+    "Continue apiBase",
+    "Apache 2.0 开放权重",
+    "技能评测"
+  ],
+  "draft": false,
+  "hero": "https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/muse-glimmer-1-5-local-agent-skills/hero.png"
+}
