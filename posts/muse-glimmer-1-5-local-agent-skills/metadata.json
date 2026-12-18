@@ -1,0 +1,22 @@
+{
+  "title": "Should Muse Glimmer 1.5 be the local model behind your agent skills and MCP servers?",
+  "slug": "muse-glimmer-1-5-local-agent-skills",
+  "category": "Guides",
+  "description": "Muse Glimmer 1.5 is a 30B Apache 2.0 model with an OpenAI-compatible local server. How to wire it to skills and MCP clients, test it, and when to skip it.",
+  "publishedDate": "2026-12-18",
+  "author": "Agent Skills",
+  "keywords": [
+    "Muse Glimmer 1.5",
+    "local LLM for agent skills",
+    "muse-inference",
+    "local MCP agent",
+    "OpenAI-compatible local server",
+    "OpenCode local model",
+    "Goose custom provider",
+    "Continue apiBase",
+    "Apache 2.0 open weights",
+    "skill evaluation"
+  ],
+  "draft": false,
+  "hero": "https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/muse-glimmer-1-5-local-agent-skills/hero.png"
+}

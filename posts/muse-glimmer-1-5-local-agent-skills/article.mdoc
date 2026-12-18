@@ -1,0 +1,427 @@
+On December 18, 2026, Meta released Muse Glimmer 1.5, a 30-billion-parameter dense multimodal model with open weights under Apache 2.0, plus a local inference engine called muse-inference. If you build agent skills or MCP servers, the interesting question is not whether the benchmark table is impressive. It is narrower: can this model sit behind your skill, on a laptop or a single GPU, and execute it as reliably as the hosted model you currently test against?
+
+This guide answers that as a decision, not a launch recap. It covers what Meta's agentic claims imply for skill execution, the exact commands to stand up a local OpenAI-compatible endpoint, how to point OpenCode, Goose, Continue and other clients at it, a test plan you can run in an afternoon, the memory and context tradeoffs, what Apache 2.0 means for skills you ship, and the cases where you should skip the whole idea. Everything is dated December 18, 2026, and every number is labelled as vendor-reported or third-party.
+
+{% x id="2134035004175028414" /%}
+
+{% callout type="tip" %}
+Short version: Glimmer 1.5 is worth a serious trial as a local, offline, zero-per-token backend for skill development and for privacy-sensitive workflows. The published evidence is strong on agentic coding and tool-heavy benchmarks, but it is vendor-assembled and only days old, and independent data shows a clear weakness in factual knowledge. Treat it as a candidate to test, not a drop-in replacement for a frontier hosted model.
+{% /callout %}
+
+## What the agentic claims mean for a skill
+
+Meta's research post says Muse Glimmer 1.5 "reasons more efficiently with fewer tool calls" and "needs fewer tokens to solve tasks." The model card on Hugging Face repeats it in different words: "shorter reasoning traces and more concise tool-call sequences." Meta's developer docs add that the 1.5 chat format supports named reasoning-effort levels, commentary messages and parallel tool calls.
+
+Translate those claims into the things skill authors actually feel:
+
+- **Fewer tool calls per task means fewer round trips through your MCP servers.** Every call costs latency, a chance of malformed arguments, and context that stays in the window for the rest of the run. A model that reaches the same end state in fewer calls is cheaper to run locally, where each step also costs your own GPU time.
+- **Shorter reasoning traces mean less decode time.** Locally you are not paying per token, but you are paying in seconds. Meta's own throughput table is for batch size 1 with speculative decoding, so it speaks to the single-user, single-agent case that a developer laptop represents.
+- **A long context window changes how you can write skills.** Meta lists a 1,048,576-token window. That is large enough to keep a whole SKILL.md, several reference files, a repository slice and a long tool-output history in memory at once, with the caveat that you pay for reserved context in memory (more below).
+- **Controllable reasoning effort is a skill-level knob.** The docs map `low` to short tool loops, `medium` to general agentic work, `high` to long tool loops and hard debugging, and `xhigh` to problems where depth matters more than latency. The default is `xhigh`.
+
+That last point is the one most likely to bite. Unless your agent client sends `reasoning_effort` explicitly, the server will reason at `xhigh`, which is the slowest and most token-hungry setting. Whether each client exposes a way to set that field is not stated in the sources reviewed here, so check before you benchmark, or you may conclude the model is slow when it is simply thinking at maximum depth for a three-step skill.
+
+What the claims do not tell you: how many tool calls Glimmer 1.5 makes on your skill compared with a hosted model, how well it follows a 400-line SKILL.md, or how it behaves with your particular tool schemas. Meta publishes benchmark scores and a total output-token figure for one index run, not per-task tool-call counts. That gap is exactly what the test plan below fills.
+
+## The evidence, with labels
+
+Here are the official numbers that matter for agent work, with the source type on each row. Vendor means Meta's own research post, published December 18, 2026. Third-party means Artificial Analysis, posted the same day on X.
+
+| Measure | Value | Source type |
+|---|---|---|
+| Size and type | 30B parameters, dense, multimodal (text, image, video in; text out) | Vendor (Meta research blog, dev docs) |
+| Context window | 1,048,576 tokens | Vendor (Meta dev docs) |
+| DeepSWE v1.1 | 74.1 (Qwen4-35B-A3B in the same table: 63.0) | Vendor |
+| Terminal-Bench 4.1-AA | 34.9 in Meta's table; 34.8% per Artificial Analysis (Qwen4 35B A3B: 21.2%) | Vendor and third-party |
+| FrontierCode-AA 2.0 | 26.2 (Qwen4-35B-A3B: 16.1) | Vendor and third-party |
+| AA-Briefcase v1.1 Elo | 1,547 in Meta's table; 1,545 per Artificial Analysis (Glimmer 1.0: 480 and 487) | Vendor and third-party |
+| AutomationBench-AA | 65.0 (Qwen4-35B-A3B: 57.9) | Vendor |
+| OSWorld v2.1 | 32.1 (Qwen 3.8-27B: 22.4) | Vendor |
+| AA Intelligence Index | 34 on v5.0.2 in Meta's chart, at 88.65M output tokens; 31 on v5.1 per Artificial Analysis | Vendor and third-party (different index versions) |
+| AA-Omniscience | Meta table: -5.9 (best in row: Qwen4-35B-A3B at 2.0). Artificial Analysis: accuracy 21%, declines 51% of questions, hallucination rate 34% | Vendor and third-party |
+| Quantization quality loss | INT4: 2.0%; NVFP4: 1.3% (average over 16 benchmarks) | Vendor |
+| Decode speed, batch 1 | Apple M5 Max 45.8 to 55.6 tokens/s; RTX 5090 (INT4) 182.7 to 271.8 tokens/s, across 128 to 128K input tokens | Vendor |
+
+Three readings of that table matter for skill builders.
+
+First, the agentic rows are the headline. Glimmer 1.0 (high) scored 4.4 on DeepSWE and 0.5 on Terminal-Bench 4.1-AA in the same table, so this is a different class of model for tool-driven work, not an incremental update. Artificial Analysis independently reports Terminal-Bench 4.1 rising from 0.5% to 34.8% and describes the model as level with the far larger Kimi K3.1 Pro on FrontierCode-AA 2.0.
+
+{% x id="2134039172801605859" /%}
+
+Second, the two parties report slightly different numbers for the same benchmark (34.9 versus 34.8, 1,547 versus 1,545, and an index of 34 versus 31). Index versions differ (v5.0.2 versus v5.1), so do not stitch a number from one source onto a comparison from the other.
+
+Third, knowledge is the weak spot. Artificial Analysis says the main weakness is knowledge, that accuracy on AA-Omniscience fell from 28% to 21% against Glimmer 1.0, and that the model now declines to answer 51% of questions, which cut its hallucination rate from 84% to 34%. For a skill that depends on the model recalling facts from memory, such as an API's flag names or a regulation's clause numbers, that profile argues for retrieval through a tool rather than trust in the weights.
+
+Artificial Analysis also states that Meta is not serving the model on its API at launch, so hosted pricing depends on third-party providers. Meta's own developer docs describe running it yourself. If you want a hosted baseline for comparison, you will be choosing another provider, not Meta's endpoint.
+
+## Standing up the local endpoint
+
+Meta's developer docs describe muse-inference as an open-source engine that runs the model on your own machine with no API key, and exposes an OpenAI-compatible API. The three-line version from the research post and the Hugging Face model card is:
+
+```bash
+uv pip install muse-inference
+muse-inference pull glimmer_1_5
+muse-inference serve
+```
+
+The developer docs add the surrounding detail. Create a fresh environment first (`uv venv --python 3.12 .venv`, then `source .venv/bin/activate`). The server listens at `http://127.0.0.1:8000` by default, and `muse-inference pull --list` shows what you have downloaded, and later pulls reuse the first download so you can work offline afterwards. `pull` fetches the export recommended for your platform, so you do not choose between variants or convert anything.
+
+Platform requirements, per the docs:
+
+| Platform | Requirements |
+|---|---|
+| Mac | Apple silicon, macOS 26.2 or later |
+| Linux with NVIDIA | x86-64, glibc 2.34 or later, a driver supporting CUDA 13.2 |
+| Linux with AMD | x86-64, glibc 2.34 or later, an AMD GPU driver, ROCm 10.0 runtime; install the wheel from the muse-inference GitHub releases and follow its ROCm guide instead of installing from PyPI |
+
+Every platform needs Python 3.11 or later. Windows is not listed in the platform table. If you are on Windows, the docs list llama.cpp (GGUF, OpenAI-compatible HTTP and CLI) as a runtime for laptops and CPUs, but check the engine-support notes before relying on any feature beyond text.
+
+### Confirm the endpoint before you wire anything
+
+Before touching a client, hit the server directly. The docs show the standard OpenAI client pointed at the local address, with the model id read from the server rather than hard-coded:
+
+```python
+from openai import OpenAI
+
+client = OpenAI(base_url="http://127.0.0.1:8000/v1", api_key="null")  # a local server doesn't check the key
+MODEL = client.models.list().data[0].id
+
+response = client.chat.completions.create(
+    model=MODEL,
+    messages=[{"role": "user", "content": "Write a shell one-liner that counts lines in every .py file."}],
+    reasoning_effort="medium",
+)
+print(response.choices[0].message.content)
+```
+
+The docs say the API supports reasoning effort, tool calls and image input, and that `reasoning_effort` accepts `low`, `medium`, `high` and `xhigh` on Glimmer 1.5. Reasoning is always on, and the model rejects other values such as `none` or `max`. That matters for clients that try to send their own effort vocabulary: a request with an unsupported value is rejected, so a client that works against other hosted models may need that field removed or remapped.
+
+### Server options worth knowing
+
+| Option | What it does |
+|---|---|
+| `--context` | Tokens per conversation. More context uses more memory. |
+| `--concurrency` | Concurrent sessions. Higher values use more memory. |
+| `--kv-storage q4_gs32_zpf16` | Keeps the key-value cache of the full-attention layers in 4 bits, which the docs say uses about a third of the memory. Recommended for long contexts. |
+| `--port` | The port to listen on |
+
+Run `muse-inference serve --help` for the full list and defaults. The `--concurrency` option is the one skill authors should think about if they run subagents or several MCP-driven sessions at once, because every extra session costs memory.
+
+### Sampling: do not run it greedy
+
+Meta's recommended settings are temperature 1.0, top_p 0.95 and top_k 64, and the docs warn explicitly against greedy decoding: sending `"temperature": 0` overrides the published settings, and the recipe advises against it. This is a trap for evaluation harnesses. Many skill-testing scripts set temperature to 0 for repeatability. With this model, that choice departs from the vendor's guidance, so if you need repeatability, repeat each case several times instead and report a pass rate.
+
+For long generations the docs also recommend streaming (`stream: true`) and generous `max_tokens`, because the model writes long reasoning before it answers at higher effort levels, and a request with a short timeout can fail before the answer arrives.
+
+## Wiring it into agent clients
+
+The muse-inference docs include a shortcut: name a client after `serve`, and it starts that client pointed at the local server, then stops the server when you quit.
+
+```bash
+muse-inference serve opencode
+```
+
+| Client | Name |
+|---|---|
+| Muse Code | `muse` |
+| Pi | `pi` |
+| Oh My Pi | `omp` |
+| Hermes Agent | `hermes` |
+| OpenCode | `opencode` |
+| Open WebUI | `open-webui` |
+
+You install the client first; muse-inference starts it but does not install it. Run the command from your project directory. Open WebUI opens in your browser at `http://127.0.0.1:8080` and your chats stay on your machine. Meta's own demo video shows Glimmer 1.5 running through muse-inference and Pi on a MacBook Pro (M5 Max, 64 GB) with Wi-Fi off.
+
+Some of those clients support skills or MCP servers (check each client's own documentation), which is the reason to use them as your test bench. For clients not in that list, the generic route is the OpenAI-compatible endpoint at `http://127.0.0.1:8000/v1` and nothing more. What follows is sourced from each client's own documentation. None of it has been verified against Glimmer 1.5 specifically, and whether each client's tool-calling path works end to end with this model is not stated by either side.
+
+### OpenCode (custom provider)
+
+The OpenCode providers page describes adding a provider that is not in its catalog: you define an OpenAI-compatible package, a `baseURL` and a model list in `opencode.json`. Adapting the documented example to a local server looks like this (the model key must match the id the server reports):
+
+```json
+{
+  "$schema": "https://opencode.ai/config.json",
+  "providers": {
+    "glimmer-local": {
+      "name": "Muse Glimmer 1.5 (local)",
+      "package": "@opencode/ai/providers/openai-compatible",
+      "settings": {
+        "baseURL": "http://127.0.0.1:8000/v1"
+      },
+      "models": {
+        "glimmer": { "name": "Muse Glimmer 1.5" }
+      }
+    }
+  }
+}
+```
+
+The simpler path is `muse-inference serve opencode`, which Meta documents directly. The catalog entries for skills such as [opencode-config](https://agentskills.codes/skills/opencode-config) and [opencode-cli](https://agentskills.codes/skills/opencode-cli) cover editing `opencode.json` and running the CLI headless, which is useful when you want to script the test plan below.
+
+### Goose (custom provider)
+
+Goose's provider documentation says custom providers must use OpenAI, Anthropic or Ollama compatible API formats, and you can add one through the desktop settings, through `goose configure` (Custom Providers, then Add A Custom Provider), or by dropping a JSON file in `~/.config/goose/custom_providers/` on macOS and Linux. The docs say to uncheck the API-key requirement for local servers, and the JSON example uses a full chat-completions URL for `base_url`:
+
+```json
+{
+  "name": "glimmer_local",
+  "engine": "openai",
+  "display_name": "Muse Glimmer 1.5 (local)",
+  "base_url": "http://127.0.0.1:8000/v1/chat/completions",
+  "models": [
+    { "name": "<id from /v1/models>", "context_limit": 131072 }
+  ],
+  "supports_streaming": true,
+  "requires_auth": false
+}
+```
+
+The `context_limit` there is your choice, not a Glimmer default: set it to the `--context` you started the server with. Goose's `OPENAI_HOST` and `OPENAI_BASE_PATH` environment variables are the alternative route through the built-in OpenAI provider, and the docs note that a 404 usually means the base path is wrong for the server.
+
+### Continue (OpenAI-compatible apiBase)
+
+Continue's documentation says that for OpenAI-compatible servers you keep `provider: openai` and change `apiBase`, and its config reference lists a `capabilities` array where `tool_use` is required for Agent mode:
+
+```yaml
+name: Local Glimmer
+version: 0.0.1
+schema: v1
+models:
+  - name: Muse Glimmer 1.5 (local)
+    provider: openai
+    apiBase: http://127.0.0.1:8000/v1
+    model: <id from /v1/models>
+    apiKey: "null"
+    capabilities:
+      - tool_use
+    roles:
+      - chat
+      - edit
+      - apply
+    defaultCompletionOptions:
+      contextLength: 131072
+```
+
+Continue also has an `mcpServers` section in `config.yaml`, so the same file is where your MCP servers connect to the local model. The Continue docs name vLLM, llama-cpp-python, LocalAI and others as OpenAI-compatible providers; they do not mention muse-inference, which is the same pattern with a different server behind it.
+
+### Hermes Agent, Pi and Open WebUI
+
+These three are on Meta's muse-inference launcher list, so the same one-liner applies (`muse-inference serve hermes`, `muse-inference serve pi`, `muse-inference serve open-webui`). That is the lowest-friction way to test a skill in a client you already use, because there is no config file to get wrong. Which of them loads skills or MCP servers is a question for each client's own docs.
+
+### LM Studio and Ollama-style clients
+
+Meta's docs list llama.cpp as a supported runtime for Glimmer 1.5 with GGUF checkpoints and an OpenAI-compatible HTTP server, and the research post says the model runs on llama.cpp and ExecuTorch. Whether LM Studio or Ollama list Glimmer 1.5 in their model catalogs at launch is not stated in the sources reviewed, so this guide makes no claim about it. If your client of choice expects a GGUF or a catalog entry, use llama.cpp directly, or serve with muse-inference and point the client at the OpenAI-compatible address. For clients that speak only to a local LM Studio-style endpoint, our earlier roundup of [MCP servers for LM Studio and local models](https://agentskills.codes/blog/best-mcp-servers-for-lm-studio-and-local-models-2026) is the better place to start for tool selection.
+
+One engine caveat from Meta's docs applies to this route: text on BF16 runs on released versions of vLLM, SGLang, llama.cpp and Transformers, but image input, the NVFP4 checkpoint and 4-bit KV cache "as trained" need engine patches (published on the `mg15-engine-patches` branch of `meta-models/Muse-Glimmer-1.5-Code`). muse-inference needs no patches. If your skill depends on screenshots or video, that favors muse-inference over a generic runtime for now.
+
+## A test plan: Glimmer 1.5 versus a hosted model
+
+Benchmarks tell you how the model does on someone else's tasks. A skill is your task. This plan compares the same skill on Glimmer 1.5 and on the hosted model you currently use, so the decision rests on your own data. It is a plan to run, not results: no numbers from it appear in this article.
+
+### 1. Fix the variables
+
+Keep the skill, the MCP servers, the tool permissions, the repository state and the client identical across both runs. Change only the model endpoint. Pin the client version and record it. For Glimmer, record the muse-inference version, the checkpoint you pulled, the `--context` and `--kv-storage` values, and the `reasoning_effort` you sent. For the hosted model, record the provider, model id and any effort or thinking setting.
+
+### 2. Build a case set from real failures
+
+Write 15 to 30 cases for the skill. Mix three kinds: ordinary success cases (the task the skill exists for), edge cases (missing input, ambiguous request, a tool returning an error), and boundary cases that test activation (a request that should not trigger the skill at all). If you have run the skill before, start from transcripts where it went wrong, because those are the cases a weaker model will fail first. The catalog entries [agent-evaluation](https://agentskills.codes/skills/agent-evaluation) and [llm-evaluation](https://agentskills.codes/skills/llm-evaluation) describe behavioral testing and metric choices for agents and LLM apps, and [promptfoo-evaluation](https://agentskills.codes/skills/promptfoo-evaluation) covers setting up Promptfoo configs if you prefer a declarative runner.
+
+### 3. Define pass conditions that a script can check
+
+Prefer end-state checks (a file exists with specific content, a test suite passes, a record was created through the MCP server) over reading transcripts. Add a second layer of trace checks that matter for local models:
+
+- Tool-call count per case, and the count of failed or malformed calls.
+- Whether the model called the right tool with schema-valid arguments on the first attempt.
+- Whether it followed an ordered procedure in the SKILL.md (did it read the reference file before acting?).
+- Wall-clock time to completion and total output tokens.
+- Whether the run ended in a final answer or stalled in a loop.
+
+### 4. Run each case several times
+
+Because the vendor advises against greedy decoding, outputs will vary. Run each case at least five times per backend and report a pass rate, not a single pass or fail. For a 20-case set that is 100 runs per backend, which a local model can do overnight without a bill.
+
+### 5. Sweep reasoning effort
+
+Run Glimmer at `low`, `medium` and `high` in addition to the `xhigh` default. For a short skill, `low` or `medium` may match `xhigh` on pass rate at a fraction of the latency, which is the number you actually want to know.
+
+### 6. Add a harness sketch
+
+If your client cannot be scripted, a thin loop over the OpenAI-compatible API is enough to compare the backends on tool-call behavior. This sketch assumes you supply the `tools` list and a `run_tool` function that forwards calls to your MCP servers:
+
+```python
+import os, time
+from openai import OpenAI
+
+BACKENDS = {
+    "glimmer-local": OpenAI(base_url="http://127.0.0.1:8000/v1", api_key="null"),
+    "hosted": OpenAI(base_url=os.environ["HOSTED_BASE_URL"], api_key=os.environ["HOSTED_API_KEY"]),
+}
+
+def run_case(client, model, system, user, tools, run_tool, max_steps=30, **extra):
+    messages = [{"role": "system", "content": system}, {"role": "user", "content": user}]
+    stats = {"tool_calls": 0, "bad_calls": 0, "output_tokens": 0}
+    start = time.time()
+    for _ in range(max_steps):
+        resp = client.chat.completions.create(
+            model=model, messages=messages, tools=tools, stream=False, **extra
+        )
+        stats["output_tokens"] += resp.usage.completion_tokens
+        msg = resp.choices[0].message
+        messages.append(msg)
+        if not msg.tool_calls:
+            break
+        for call in msg.tool_calls:
+            stats["tool_calls"] += 1
+            result, ok = run_tool(call.function.name, call.function.arguments)
+            stats["bad_calls"] += 0 if ok else 1
+            messages.append({"role": "tool", "tool_call_id": call.id, "content": result})
+    stats["seconds"] = round(time.time() - start, 1)
+    return stats, messages
+```
+
+For Glimmer pass `temperature=1.0`, `top_p=0.95` and `extra_body={"top_k": 64}` plus `reasoning_effort`; for the hosted model use whatever its provider recommends. For long local generations you will want streaming in a production client, as the docs recommend; this sketch keeps it non-streaming for brevity, so raise your client timeout. This code is a starting point and has not been run against Glimmer 1.5.
+
+### 7. Read the results by failure type
+
+If Glimmer fails mostly on malformed tool arguments, check the parser setup before blaming the model (see the vLLM flags below). If it fails on following long instructions, shorten the SKILL.md or split reference material so it is loaded on demand. If it fails on factual recall, move that knowledge behind a tool. If it passes but slowly, lower the effort level. Only if it fails on reasoning that the skill genuinely needs should you conclude it is the wrong model for that skill.
+
+## Context and quantization tradeoffs
+
+The context window is where the local story gets practical. Meta's quantization table gives the memory for weights plus a 1M-token KV cache:
+
+| Checkpoint | Target hardware (vendor) | Weights + 1M KV cache | Quality loss (vendor) |
+|---|---|---|---|
+| INT4 | Apple Silicon, pre-Blackwell NVIDIA, AMD and Intel GPUs, CPUs | about 22.1 GiB | 2.0% |
+| NVFP4 | NVIDIA Blackwell and newer (for example RTX 50-series) | about 21.8 GiB | 1.3% |
+
+The footnote adds that these figures exclude runtime compute and activation buffers, about 2.5 to 3.5 GiB. Meta says 24 GiB GPUs fit 512K context, or 1M with vision-encoder CPU offloading, and that with 4-bit KV-cache quantization, 32 GB of RAM is enough for a million tokens. Its deployment table marks 4-bit deployment as possible on 24 GB cards (RTX 4090, RX 7900 XTX, Arc Pro B60) and on 32 GB Macs and the RTX 5090.
+
+Some tradeoffs follow directly:
+
+- **Reserve the context you need, not the context you have.** The docs say each reserved token costs cache memory, and recommend setting the server's maximum context to what your workload needs. Only 13 of the model's 52 decoder layers use full attention and keep a cache for the whole context, which is why the cache is manageable; a full-length BF16 conversation needs about 14 GB of cache on top of weights, per the docs.
+- **For skills, 32K to 128K is usually plenty.** A SKILL.md plus a handful of tool schemas and a working set of files rarely needs a million tokens. Large MCP tool lists are the bigger risk: every schema sits in the prompt. If you load many servers, count the tokens of the tool list alone. The Goose and Continue examples above use 131,072 as an illustrative setting; it is not a Meta recommendation.
+- **Use 4-bit KV storage for long runs.** `--kv-storage q4_gs32_zpf16` in muse-inference keeps the full-attention cache in 4 bits for about a third of the memory. Meta describes the 4-bit cache as "as trained", but also says that on llama.cpp it needs a patch, so the muse-inference route is the documented one.
+- **Quantization loss is an average.** The 2.0% and 1.3% figures are averages over 16 benchmarks. A single skill that depends on precise tool-argument formatting may lose more or less than the average, which is why the test plan includes running your own cases on the checkpoint you will actually ship to users.
+- **Throughput varies by device.** In Meta's table, decode speed at batch size 1 spans 45.8 to 55.6 tokens per second on an Apple M5 Max and 182.7 to 271.8 on an RTX 5090 with INT4, with 4K to 12.9K tokens per second for prefill on the RTX 5090 (NVFP4) and roughly 0.8K to 1.5K on the M5 Max. Those are vendor numbers measured with speculative decoding, so a long-context agent run on a laptop will feel slower than on a desktop GPU even though both are "local."
+
+### Serving for a team: the vLLM route
+
+If the model needs to serve several people or a CI job, muse-inference is aimed at a single machine. Meta's docs list vLLM and SGLang for production serving on NVIDIA GPUs. For vLLM (version 0.35.0 or later per the docs), the tool-calling flags are the part that matters for skills:
+
+```bash
+vllm serve meta-models/Muse-Glimmer-1.5-30B \
+  --reasoning-parser muse \
+  --tool-call-parser muse \
+  --enable-auto-tool-choice \
+  --max-model-len 131072
+```
+
+The docs' own example uses `--max-model-len 1048576`; the 131072 above follows their guidance to lower it when memory is tight (they suggest this for BF16 weights on an 80 GB GPU). Note that Glimmer 1.5 uses the `muse` parsers, not the `muse_glimmer` parser name from version 1.0. Meta's docs give the `muse` parsers as the required flags, so check them first if tool calls misbehave.
+
+## Apache 2.0 and what it means for skills you ship
+
+Meta's post, the model card and Meta for Developers' X account all state that the weights are released under Apache 2.0, and the developer docs say muse-inference is under Apache 2.0 too. For someone shipping skills or MCP servers, the practical implications are:
+
+- **You can recommend or bundle the model in your setup instructions.** Apache 2.0 is a permissive license that allows commercial use, modification and redistribution, with attribution and notice requirements. The sources reviewed state no additional usage restrictions beyond the license.
+- **Skills themselves are not derivatives of the model.** A SKILL.md or an MCP server that calls the model over HTTP is your code. Licensing your skill is a separate decision. Read Apache 2.0's text for the notice and attribution obligations if you redistribute weights or derivative checkpoints, for example a fine-tune built with TorchTitan, which Meta names as a supported fine-tuning path.
+- **Privacy is a feature you can document.** Because the model runs on the user's machine, a skill that handles source code, contracts or customer data can state that nothing leaves the device when the local backend is used. Make that claim only for the configuration you tested: a skill that also calls a hosted MCP server still sends that traffic out.
+- **Offline use works after the first download.** The docs say downloads are reused offline, and Meta's demo ran with Wi-Fi off. A skill that depends on web-search MCP tools obviously still needs a network.
+- **Safety statements are Meta's.** Meta says it evaluated the model under its Meta Superintelligence Scaling Framework and that it met the thresholds required for release, with details in the model card. That is a vendor statement. If your skill operates in a regulated domain, you still need your own risk review.
+
+This is a general reading of a standard license, not legal advice. Have counsel read the actual license text and the model card if you redistribute anything beyond calling the model.
+
+## When to skip it
+
+Skip Glimmer 1.5 as your skill's backend, or at least do not make it the default, when:
+
+- **The skill is knowledge-heavy.** Artificial Analysis puts its AA-Omniscience accuracy (21%) among the lowest of the models it compared and reports a 51% decline rate on its factual test. A skill whose value is answering questions from the model's memory is a poor fit unless retrieval tools carry the facts.
+- **You need the strongest possible reasoning on one-off hard tasks.** The comparison set in Meta's table is other open-weights models of similar scale. It does not compare against frontier hosted models, and Artificial Analysis places it behind Amazon Ergo (35, 1.1T) on its index. Meta's table is not evidence that it matches the best hosted model on your hardest task.
+- **Your users will not have the hardware.** The documented platforms are Apple silicon with macOS 26.2 or later, NVIDIA with a CUDA 13.2 driver, and AMD with ROCm 10.0. A skill that must work on any laptop, on Windows without a supported runtime, or on a low-memory machine should not assume a local 30B model.
+- **You need latency under a second.** The model reasons before answering and defaults to `xhigh`. Even with a lower effort setting, a 30B dense model on a laptop is slower to the first useful token than a small model or a fast hosted one.
+- **Your skill relies on engine features that need patches.** Video input is patch-only on Transformers and not supported on vLLM, SGLang or llama.cpp, per the engine-support table. Image input needs a patch outside muse-inference.
+- **You cannot afford an evaluation cycle.** Day-one models have rough edges. Meta's own Hugging Face card includes a "temporary getting started guide" noting that native support in upstream engines is still landing. If you cannot spend an afternoon on the test plan, stay on the backend you know.
+
+A reasonable policy for most skill authors: keep your existing hosted model as the reference, add Glimmer 1.5 as a second, documented backend once it clears your own case set, and publish the pass rates you measured.
+
+## Skills and MCP servers from the registry that fit this workflow
+
+These catalog entries are relevant to the setup described above. The one-line notes come from each entry's own description; open the page before installing anything.
+
+- [ollama-setup](https://agentskills.codes/skills/ollama-setup): configures Ollama for local LLM deployment. Useful as a pattern for local-backend setup, though Glimmer 1.5's documented route is muse-inference or llama.cpp.
+- [opencode-config](https://agentskills.codes/skills/opencode-config): edits `opencode.json`, AGENTS.md and config files, with provider setup and model configuration in scope.
+- [opencode-cli](https://agentskills.codes/skills/opencode-cli): configures and uses the OpenCode CLI for headless automation, handy for scripted skill tests.
+- [agent-evaluation](https://agentskills.codes/skills/agent-evaluation): testing and benchmarking LLM agents, including behavioral testing and reliability metrics.
+- [llm-evaluation](https://agentskills.codes/skills/llm-evaluation): evaluation strategies and automated metrics for LLM applications.
+- [promptfoo-evaluation](https://agentskills.codes/skills/promptfoo-evaluation): sets up and runs Promptfoo evaluations for prompt testing.
+- [mcp-server-patterns](https://agentskills.codes/skills/mcp-server-patterns): patterns for building MCP servers with the Node and TypeScript SDK, including tools, resources and Zod validation. The page's description is in Chinese.
+
+For a wider view of what to connect once the model is running, see [the earlier roundup of MCP servers for LM Studio and local models](https://agentskills.codes/blog/best-mcp-servers-for-lm-studio-and-local-models-2026). For how to read a vendor scorecard like Meta's without over-trusting it, see [our audit of the Muse Wonder scorecard](https://agentskills.codes/blog/muse-wonder-meta-scorecard-agent-builders), which applies the same row-by-row method to Meta's larger model.
+
+## Common mistakes
+
+- Evaluating at temperature 0, which Meta's docs advise against for this model.
+- Leaving `reasoning_effort` unset and mistaking `xhigh` latency for a slow model.
+- Reserving the full million-token window on a 24 GB card and then blaming the model for out-of-memory errors.
+- Wrong tool-call parser flags on vLLM or SGLang (Glimmer 1.5 needs the `muse` parsers).
+- Comparing a number from Meta's table with a number from Artificial Analysis as if they used the same index version.
+- Testing only the happy path. Error handling and ambiguous requests are where skills earn their keep, and they are the cases most likely to separate two models.
+- Claiming offline privacy for a skill that still calls remote MCP servers.
+
+## FAQ
+
+### What is Muse Glimmer 1.5 in one sentence?
+
+It is Meta's 30-billion-parameter dense multimodal open-weights model, released December 18, 2026 under Apache 2.0, built for agentic and coding work on a Mac or a PC with a single consumer GPU, with a 1,048,576-token context window.
+
+### How do I run it locally and get an OpenAI-compatible endpoint?
+
+Install muse-inference with `uv pip install muse-inference`, download the model with `muse-inference pull glimmer_1_5`, and start the server with `muse-inference serve`. Per Meta's docs, the server listens at `http://127.0.0.1:8000` and serves an OpenAI-compatible API that supports reasoning effort, tool calls and image input. Python 3.11 or later is required, on Apple silicon with macOS 26.2 or later, NVIDIA with CUDA 13.2, or AMD with ROCm 10.0.
+
+### Which agent clients can I start with one command?
+
+Meta's muse-inference docs list Muse Code (`muse`), Pi (`pi`), Oh My Pi (`omp`), Hermes Agent (`hermes`), OpenCode (`opencode`) and Open WebUI (`open-webui`). Run, for example, `muse-inference serve opencode` from your project directory; quitting the client stops the server. You must install the client first.
+
+### Can I use it with Goose or Continue?
+
+Both document support for OpenAI-compatible endpoints. In Goose you add a custom provider of type OpenAI Compatible with the server's base URL; in Continue you set `provider: openai` and an `apiBase` such as `http://127.0.0.1:8000/v1` and add the `tool_use` capability for Agent mode. Neither project's documentation mentions Glimmer 1.5, and end-to-end tool calling in each client with this model is not stated by either side, so run your own check.
+
+### Does it support LM Studio or Ollama?
+
+Not stated in the sources reviewed. Meta documents llama.cpp (GGUF) as a runtime with an OpenAI-compatible server, and muse-inference as the fastest path on a Mac or an NVIDIA or AMD Linux machine. If a client expects an LM Studio or Ollama model entry, check that application's own catalog.
+
+### How much memory do I need?
+
+Meta's table gives about 22.1 GiB for INT4 weights plus a 1M-token KV cache and about 21.8 GiB for NVFP4, excluding 2.5 to 3.5 GiB of runtime buffers. It states that 24 GiB GPUs fit 512K context (or 1M with vision-encoder CPU offloading) and that 32 GB of RAM is enough for a million tokens with 4-bit KV-cache quantization. Reserving less context lowers the requirement.
+
+### Will it make fewer tool calls than my current model?
+
+Meta says Glimmer 1.5 reasons with shorter traces and fewer tool calls, but no per-task tool-call counts are published, so the claim cannot be checked from the sources. Measure tool calls per case on your own skill with the test plan above.
+
+### Is it safe to ship a skill that depends on it?
+
+License-wise, Apache 2.0 allows commercial use and redistribution, subject to its notice requirements. Operationally, make the local model an option rather than a requirement, because users need supported hardware, and because independent testing shows weak factual recall. Meta states the model passed its internal safety framework thresholds for release; that is a vendor claim, and a regulated use case needs its own review.
+
+### Why does the same benchmark show different numbers from Meta and Artificial Analysis?
+
+They report slightly different figures (Terminal-Bench 4.1: 34.9 versus 34.8%; AA-Briefcase: 1,547 versus 1,545 Elo) and different Intelligence Index versions (34 on v5.0.2 in Meta's chart versus 31 on v5.1 from Artificial Analysis). The reason for the small gaps is not stated. Use one source consistently when comparing.
+
+### What is the best first test?
+
+Pick your most-used skill, write 20 cases including error and no-trigger cases, run each five times on `muse-inference serve` at `medium` effort and on your current hosted model, and compare end-state pass rate, tool calls per case and seconds per case. If the local model matches the pass rate with acceptable time, it is a viable backend for that skill.
+
+## Sources
+
+All pages opened December 18, 2026.
+
+- Meta research blog, [Muse Glimmer 1.5: Pushing the Frontier of Local Agentic Models](https://research.meta.ai/blog/muse-glimmer-1-5) (December 18, 2026): evaluation table, quantization table, throughput, license, muse-inference commands.
+- Meta developer docs, [Run Muse Glimmer locally with Muse Inference](https://dev.meta.ai/docs/muse-glimmer/muse-inference): platforms, server address, OpenAI-compatible API, client launcher list, server options.
+- Meta developer docs, [Run inference](https://dev.meta.ai/docs/muse-glimmer/deploy) and [Recommended settings](https://dev.meta.ai/docs/muse-glimmer/settings): runtimes, engine-support table, vLLM flags, sampling, reasoning effort, context.
+- Hugging Face model card, [meta-models/Muse-Glimmer-1.5-30B](https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B): license, feature summary, getting-started note.
+- [@AIatMeta](https://x.com/AIatMeta/status/2134035004175028414), release post, December 18, 2026.
+- [@alexandr_wang](https://x.com/alexandr_wang/status/2134033542409601057), launch thread, December 18, 2026.
+- [@MetaforDevs](https://x.com/MetaforDevs/status/2134042719609917524), developer announcement, December 18, 2026.
+- [@kumarsujan](https://x.com/kumarsujan/status/2134035538474848591), the three-command install, December 18, 2026.
+- Artificial Analysis on X: [Intelligence Index and key takeaways](https://x.com/ArtificialAnlys/status/2134039172801605859) and [agentic coding results](https://x.com/ArtificialAnlys/status/2134039175263662298), December 18, 2026.
+- OpenCode docs, [Providers](https://opencode.ai/docs/providers/) (custom OpenAI-compatible provider).
+- Goose docs, [Providers](https://github.com/block/goose/blob/main/documentation/docs/getting-started/providers.md) (custom providers and OpenAI-compatible endpoints).
+- Continue docs, [OpenAI provider](https://docs.continue.dev/customize/model-providers/top-level/openai) and [config.yaml reference](https://docs.continue.dev/reference).
