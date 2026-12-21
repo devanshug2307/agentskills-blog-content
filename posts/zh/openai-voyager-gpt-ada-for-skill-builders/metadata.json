@@ -1,0 +1,22 @@
+{
+  "title": "OpenAI Voyager 与 GPT-Ada 对智能体技能、Codex 工作流和 MCP 服务器意味着什么",
+  "slug": "openai-voyager-gpt-ada-for-skill-builders",
+  "category": "Guides",
+  "description": "OpenAI Voyager 让合作伙伴在 Codex 中使用 GPT-Ada。本文讲技能、AGENTS.md 和 MCP 服务器哪些会沿用、一份准备清单，以及仍然未知的事项。",
+  "publishedDate": "2026-12-21",
+  "author": "Agent Skills",
+  "keywords": [
+    "OpenAI Voyager",
+    "GPT-Ada",
+    "GPT-Ada Codex",
+    "智能体技能 GPT-Ada",
+    "AGENTS.md",
+    "Codex 技能",
+    "MCP 服务器",
+    "技能评测",
+    "前沿模型技能清单",
+    "GPT-Ada 准入"
+  ],
+  "draft": false,
+  "hero": "https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/openai-voyager-gpt-ada-for-skill-builders/hero.png"
+}

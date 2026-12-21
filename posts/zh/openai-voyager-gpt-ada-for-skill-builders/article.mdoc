@@ -1,0 +1,336 @@
+2026 年 12 月 21 日，OpenAI 宣布推出 Voyager 计划，向经过挑选的公司和研究机构提前开放尚未正式发布的模型。该计划的第一个模型是 GPT-Ada。如果你维护智能体技能、AGENTS.md 文件或 MCP 服务器，真正有用的问题不是演示有多惊艳，而是：当一个强得多的模型出现在你已经在用的 Codex 入口后面时，你的现有配置会发生什么，以及现在应该先修好哪些地方，才能让那一天顺利到来。
+
+本指南写给开发者，而不是关注新闻的读者。它把 OpenAI 官方文档对 Codex 中技能、AGENTS.md 和 MCP 工作方式的说明，与我们只能推断的部分分开；从官方演示中读出长时程技能设计的经验；给出本周就能执行的准备清单；并坦率地说明大多数读者目前还用不上 GPT-Ada。所有内容均以 2026 年 12 月 21 日为准，每条说法都标明了是官方、第三方还是推断。
+
+{% youtube id="L6FFoIr_qOU" title="GPT-Ada Might Be OpenAI's Most Powerful Model Yet" /%}
+
+*视频：AI Simplified 频道对 GPT-Ada 的讲解，可在阅读下文面向开发者的细节之前先做个整体了解。*
+
+{% x id="2135014448427565210" /%}
+
+{% callout type="tip" %}
+简短结论：OpenAI 的公告没有任何一处说你的技能、AGENTS.md 文件或 MCP 服务器需要重写。合作伙伴将在 Codex、API 和合作伙伴平台中使用 GPT-Ada，所以你现在维护的这套管道就是它要使用的管道。变化的是模型每条指令能做多少事，这让你的评测、脚本、权限和成本上限变得更重要，而不是更不重要。准入以申请为基础，价格未公布，大多数开发者只能等待。
+{% /callout %}
+
+## 这则公告对开发者意味着什么
+
+把公告精简到会影响你代码仓库的事实。OpenAI 在 X 上的帖子说，合作伙伴将能在 Codex、API 和合作伙伴平台中使用 GPT-Ada，也可以与 OpenAI 研究人员一起对仍在开发中的模型做实验。Voyager 页面说，该计划旨在让合作伙伴“获得新兴 AI 能力”，并与他们一起开发新的能力，“包括一些可能为每个合作伙伴量身定制的能力”。页面还把整件事定位为迭代式部署：OpenAI 从合作伙伴那里学到的东西，会用于改进最终面向所有人开放的模型。
+
+{% x id="2135014450201866431" /%}
+
+有两个细节比标题更重要。第一，交付入口不是新产品。Codex 正是 OpenAI 自己做工程演示所用的界面，公司说其工程师在做内核优化时，给 Codex 开放了 GPU 访问权限，并配上一条简单的提示词。第二，“迭代式部署”这个说法是公开信息中唯一提到从 Voyager 走向全面开放路径的内容。没有日期，没有价格，也没有套餐层级列表。我们会在“未知事项”一节再回到这一点。
+
+GitHub 也在 12 月 21 日表示，GPT-Ada 已在 GitHub Copilot 中面向一部分有限的客户开放私有预览，可在 Copilot 应用、CLI 和 VS Code 中使用，访问范围会“随着容量和安全措施的就绪”逐步扩大。Google Cloud 表示，受邀的企业客户可以在其平台上运行经批准的 GPT-Ada 应用。三个入口（Codex 与 API、Copilot、Google Cloud）呈现同一种模式：先邀请，后开放。如果你的技能要交付给别人的智能体客户端，你遇到 GPT-Ada 的方式，取决于他们恰好拥有哪一个入口。
+
+## 更强的模型接在 Codex 后面时，哪些东西会沿用
+
+OpenAI 文档给出的最实用的信息，是 Codex 如何读取技能和指令。这些机制属于 Codex 客户端，而不属于某个模型，所以稳妥的工作假设是：换了模型，它们保持不变。这是一个推断，OpenAI 没有发布专门针对 Voyager 的技能指南，但依据是充分的：文档是以客户端及其配置来描述加载行为的。
+
+### 技能
+
+Codex 技能文档说明，技能是一个包含 `SKILL.md` 文件的目录，该文件必须包含 `name` 和 `description`，另有可选的 `scripts/`、`references/`、`assets/` 以及 `agents/openai.yaml`。文档描述了渐进式披露：Codex 一开始只拿到可用技能的列表，选中某个技能后才读取完整的 `SKILL.md`。Codex 可以显式调用技能（在 CLI 或 IDE 扩展中输入 `$` 或运行 `/skills`），也可以隐式调用。
+
+如果更强的模型即将到来，那么这一页里有三个细节值得你注意：
+
+- **初始技能列表有预算限制。** 按文档所述，默认情况下 Codex 最多使用模型上下文窗口的 2% 来容纳所有技能的名称和位置，在窗口大小未知时则回退到 8,000 个字符。如果列表超出限制，Codex 会先缩短描述，然后再省略部分技能并给出警告。
+- **描述可能根本不在列表里。** 文档说，从 Codex CLI 0.176.0 开始，默认列表只包含名称和位置，目的是保持提示词简短，并避免无关的描述误触发某个技能。它们的建议是：如果任务只出现在描述里，就显式提到该技能，或者给它起一个能描述任务的名字（把 `release` 改名为 `write-release-notes`）。你可以在 `~/.codex/config.toml` 的 `[features]` 下设置 `omit_skill_descriptions = false` 来恢复描述。
+- **名称是触发的入口。** 更聪明的模型不会改变这条规则。一个叫 `helper` 的技能会被前沿模型跳过，原因与它被小模型跳过相同。
+
+### AGENTS.md
+
+AGENTS.md 指南描述了 Codex 启动时构建的发现链：先是 Codex 主目录中的全局文件（若存在 `AGENTS.override.md` 则用它，否则用 `AGENTS.md`），然后是从项目根目录到当前工作目录之间每个目录各一个文件，按从根到叶的顺序拼接，因此离工作目录越近的文件优先级越高。一旦合并后的大小达到 `project_doc_max_bytes`（默认 32 KiB），Codex 就不再继续添加文件。
+
+对于长时间运行的模型，这个 32 KiB 的上限是一项设计约束。指南说，当指令被截断时，应该提高上限，或者把指导内容拆分到嵌套目录中。更强的模型救不了被悄悄截掉的指令。同一份指南给了一条验证命令，在任何模型升级之前都值得先跑一遍：
+
+```bash
+codex --ask-for-approval never "Summarize the current instructions."
+```
+
+按文档所述，Codex 应该按优先级顺序回显全局文件和项目文件中的指导内容。如果没有，先修复发现机制，再去怪模型。
+
+### MCP 服务器
+
+技能文档说，插件可以把技能与 MCP 服务器配置打包在一起，技能也可以在 `agents/openai.yaml` 中声明工具依赖。文档中的示例是这样声明 MCP 依赖的：
+
+```yaml
+policy:
+  allow_implicit_invocation: false
+
+dependencies:
+  tools:
+    - type: "mcp"
+      value: "openaiDeveloperDocs"
+      description: "OpenAI Docs MCP server"
+      transport: "streamable_http"
+      url: "https://developers.openai.com/mcp"
+```
+
+这对 MCP 作者有两点影响。依赖你的服务器的技能可以用声明方式写明这一依赖，使这对组合可以被测试。而 `allow_implicit_invocation: false` 是一个开关，可以让高影响的技能在没人点名时不会自动触发，在你还在摸清新模型会拿它做什么的阶段，对任何会碰到生产环境的技能来说，这是合理的默认设置。
+
+### 可能会变的部分（推断）
+
+文档中没有任何关于模型特定技能行为的描述，所以下面这些应当视为待检验的假设，而不是事实：
+
+- 更强的模型可能会在行动前读取更多的参考文件，或者更忠实地遵循更长的 `SKILL.md`。这对写得好的技能有帮助，对写得差的技能则会放大问题。
+- 它可能会选择运行你提供的脚本，也可能自己写一个。它是否遵守“使用自带脚本，不要重新实现”，取决于技能把这句话写得有多明确。
+- 它每个任务可能会走更多步。步数更多意味着对你的 MCP 服务器有更多工具调用，所以速率限制、幂等性，以及模型能据以行动的错误信息，会成为你服务器真正的质量门槛。
+
+## 官方演示对长时程技能设计的启示
+
+OpenAI 的演示属于营销材料，应当按这个标准来读。但它们对工作是如何搭建的描述异常详细，而这正是技能作者可以复用的。下面是每个演示在结构上说明了什么。凡是我得出经验教训的地方，都是我自己的解读，而不是 OpenAI 的说法。
+
+### JavaScript 引擎：约束、测试和很短的提示词
+
+OpenAI 说，Codex 团队的一名工程师用 GPT-Ada 在两天内构建了一个用安全 Rust 编写的 JavaScript 引擎，并把这个实验性成果以 `jillclimb` 的名字开源（GitHub 仓库标注为 Apache 2.0，并自述为“按现状”提前分享的实验性项目）。Voyager 页面上的搭建细节才是有意思的部分：
+
+- 这位工程师设定了初始设计，选定了测试，并要求使用安全 Rust，不使用标准库，也不使用外部依赖。
+- 智能体分工合作，构建引擎并运行测试，只有零星的指导。
+- 这位工程师在 88 条消息中只用了 2,130 个词，就让引擎的一致性通过率超过 98%；就文中描述的全部产出而言，共用了 178 条消息中的 4,157 个词。智能体写了超过 375,000 行非空的代码和测试。
+- 同一时间约有 70 个智能体在运行，累计超过 3,000 个智能体小时，平均使用约 270 个 CPU。
+
+这里的经验在于人的精力花在哪里。不是花在大段的文字指令上，而是花在三件技能可以编码的事情上：一组设计约束（安全 Rust，无依赖），一个作为完成标准的测试套件，以及一个持续运行测试的循环。OpenAI 自己的总结说，模型的架构判断力让他们可以“提供一组约束和一个目标，让智能体去完成工作”。
+
+对技能作者来说，这指向一个模板：一份简短的 `SKILL.md`，写明目标和硬性约束；一个 `scripts/` 文件夹，放测试或验证命令；一个 `references/` 文件夹，放规格说明。如果你的技能大多是一步一步的叙述，更强的模型可能没有被充分利用；如果技能里没有验证步骤，更快的模型只会更快地产出错误答案。
+
+该页面还提到了 OpenAI 为什么想要自己的引擎：它的产品允许模型编写 JavaScript 来调用工具（页面称之为 Programmatic Tool Calling 或 Code Mode，自 3 月起提供，自 GPT-5.6 起成为默认方式），而他们需要安全的进程内执行，以及运行时状态的版本化快照。对 MCP 开发者来说，这是了解 OpenAI 如何看待长时间运行的工具程序的一扇窗：等待、暂停和恢复是一等公民问题。如果你的 MCP 工具既慢又有状态，就要预期它们会被一个需要等待它们的程序调用。
+
+### 内核优化：硬件访问、一个指标和并行实验
+
+对于 GPU 方面的工作，OpenAI 说一名工程师给 Codex 开放了 GPU 访问权限，并配了一条简单的提示词：在保持模型质量的前提下加速现有代码；模型随后协调一组智能体并行运行实验，重写内核并改变它们的调度方式。公布的成果（GPT-6.3 Astra 在 Codex 中的吞吐量在延迟相当的情况下提升超过 30%，以及经 SemiAnalysis 验证的关于硬件账单的说法）均为厂商自报，而且第二个明确附带条件：1 亿美元（$100 million）的账单“最低可降到 2,800 万美元（$28 million）”，“取决于目标生成速度”。
+
+设计上的经验是，这个任务有一个智能体可以度量的目标函数：在固定质量下的吞吐量。与长时间运行的智能体配合良好的技能，也会给它们同样的东西。“改进这个模块”只是一个愿望。“在不让现有测试套件失败的前提下，降低这个接口的 p95 延迟，并在每次尝试之后打印这个数值”才是一个任务。
+
+### Blender 与游戏：模型自己造工具
+
+游戏开发那篇文章与 MCP 开发者最相关，因为它描述了现场构建工具的过程。OpenAI 说它用 Codex 构建了一个叫 Character Studio 的自定义工具，让美术人员可以分别调整角色的眉毛、眼睑和嘴巴；又在 Codex 中用 GPT-Ada 构建了另一个在 3D 地图上规划任务的工具。文章说，在把地图和相关细节交给模型一小时之后，团队就在玩这个任务了。同一篇文章还说，它在 Codex 中用 GPT-Ada 在四小时内创建并制作了一个木质头盔和鸭子的动画，并在两周内做出了两款游戏。
+
+模式是这样的：当模型能编写小型的专用工具时，人与工作之间的界面就会变好。如果你运行的是 Blender、Unity 或 Unreal 的 MCP 服务器，那么（我的推断）含义是，智能体会依赖你的服务器提供基本操作，再围绕它写粘合代码。这更偏向小而可组合、描述清晰的工具，而不是一个庞大的“什么都做”的工具。
+
+### 演示没有展示的内容
+
+这些演示都没有展示失败、重跑次数或成本。OpenAI 说发布视频来自“单个提示词”，并说它先对提示词做了迭代，“但整个视频来自一次运行”。拉力赛车场景来自一个“Voyager 候选模型”，不一定就是 GPT-Ada 本身。页面没有说明公布的结果之前尝试了多少次，所以请把它们当作可行性证明，而不是对你自己工作负载的预期。
+
+## 证据：官方说法与第三方说法
+
+下表列出了对开发者重要的说法，说明是谁提出的，以及截至 2026 年 12 月 21 日每条说法应得的分量。“官方”指 OpenAI 自己的帖子或页面。“第三方”指 OpenAI 以外的机构报告自己的测量结果或观点。个人的社交媒体帖子不被视为证据。
+
+| 说法 | 提出者 | 类型 | 对开发者的解读 |
+|---|---|---|---|
+| 合作伙伴可在 Codex、API 和合作伙伴平台中使用 GPT-Ada | OpenAI 在 X 上的帖子 | 官方 | 你现有的 Codex 和 API 配置就是交付路径 |
+| 使用 GPT-Ada 的智能体让 GPT-6.3 Astra 在 Codex 中的吞吐量在延迟相当的情况下提升超过 30% | OpenAI Voyager 页面 | 官方，厂商自报 | 内部工作负载，没有公开复现 |
+| GPT-Ada 的代码可以把 1 亿美元（$100M）的硬件账单最低降到 2,800 万美元（$28M），取决于生成速度 | OpenAI，“经 SemiAnalysis 验证” | 官方说法，引用第三方 | 取决于目标生成速度 |
+| 两天内构建出 JavaScript 引擎，88 条消息中用了 2,130 个词，一致性超过 98% | OpenAI Voyager 页面，开源仓库 | 官方，部分可检验 | 代码是公开的（jillclimb），你可以阅读并运行其测试 |
+| GPT-Ada 在 GDPx 芯片设计基准上得分 37.1（持续模式），Claude Fable 5.2 为 15.6 | OpenAI Voyager 页面 | 官方，厂商自报 | 针对芯片设计，不是通用编码 |
+| GPT-Ada 的 GDPx 为 33.6%，11 月初 Opus 5.5 为 11.9% | X 上的 SemiAnalysis | 第三方 | 与同一基准系列上的 37.1 不同；原因未说明 |
+| 在 Vals RSI Index 上得 38.31 分（满分 100），比 GPT-6.2 Astra 高 9.30 分 | X 上的 Vals AI，基于发布前测试 | 第三方 | 衡量的是 AI 研究自动化，而非技能遵循 |
+| 准入条款要求逐个批准用例、资格审查、地域要求和额外限制 | X 上的 @Da7_Tech | 第三方，个人解读 | 我们未验证；如果你要申请，请自己查看条款 |
+| 在 GitHub Copilot 中面向一部分有限的客户开放私有预览 | X 上的 GitHub | 官方（GitHub） | 印证了逐步推进、受容量限制的发布 |
+| 价格 | 未公布 | 无 | 不要依据任何数字做预算 |
+
+有两点提醒。第一，37.1 和 33.6 这两个数字不应合并或取平均。OpenAI 的页面指出，GPT-Ada 和 GPT-6.3 Astra 使用的是持续模式，而 Claude Fable 5.2 和 GPT-6.2 Astra 使用的是最大推理模式，SemiAnalysis 的帖子则是在另一个日期与另一个模型作比较。这两个分数是否基于基准的同一版本，并未说明。第二，几乎所有性能数字都是厂商自报，独立测试仅限于 Vals AI 的发布前测量和 SemiAnalysis 的基准测试。两者都没有测试技能作者最关心的事：模型遵循长篇 `SKILL.md` 并使用你的工具的可靠程度。
+
+{% x id="2135032960168394769" /%}
+
+## 为前沿模型准备技能的清单
+
+这些内容并不专属于 GPT-Ada。这是你在把任何一个明显更强的模型换进一套已经能用的智能体配置之前会做的事，并以 OpenAI 自己的 Codex 文档中的做法为依据。技能文档直白地列出了最佳实践：每个技能只专注于一项工作；除非需要确定性行为或外部工具，否则优先使用指令而不是脚本；用祈使句写步骤，并明确输入和输出；同时测试应该选中该技能的提示词，以及应该跳过它的类似提示词。
+
+### 1. 评测：升级之前先写测试
+
+文档的最佳实践列表里已经包含了评测的核心：应该触发技能的提示词和不应该触发的提示词。把它变成一个可以对任何模型运行的文件。
+
+- 每个技能从真实任务中收集 15 到 25 个用例，其中至少有 5 个是不应触发该技能的用例。
+- 定义脚本可以检查的通过条件：最终文件存在、测试套件通过、工具调用序列包含预期的调用、没有触碰被禁止的路径。
+- 每个用例运行多次。一个在 10 次运行中通过 7 次的更强模型，仍然存在可靠性问题，你要赶在用户之前发现它。
+- 记录每个用例的工具调用次数和实际耗时，而不只是通过率。一个靠大量增加对你 MCP 服务器的调用才通过的模型，是一次成本和速率限制事件。
+
+测试框架可以很朴素。下面是几行 Python 的大致形状，假设你有一个函数，能在给定提示词上运行你的智能体并返回结果对象：
+
+```python
+import json, statistics
+
+def run_suite(cases, run_agent, repeats=5):
+    report = []
+    for case in cases:
+        results = [run_agent(case["prompt"]) for _ in range(repeats)]
+        passed = [case["check"](r) for r in results]
+        report.append({
+            "id": case["id"],
+            "pass_rate": sum(passed) / repeats,
+            "tool_calls_median": statistics.median(r.tool_calls for r in results),
+            "seconds_median": statistics.median(r.seconds for r in results),
+        })
+    return report
+
+print(json.dumps(run_suite(CASES, run_agent), indent=2))
+```
+
+每个用例的通过率、工具调用次数中位数和耗时中位数，就足以诚实地比较两个模型。
+
+### 2. 确定性脚本：让模型去调用，而不是重新发明
+
+Codex 文档说，除非需要确定性行为或外部工具，否则优先使用指令而不是脚本。前沿模型让这个例外的分量更重。任何必须完全正确的操作（迁移、发布步骤、格式转换、签名校验）都应该放进 `scripts/`，并在 `SKILL.md` 中明确写上要运行它，而不是重写它。如果你不禁止，能力更强的模型更可能自己临场写一个替代品。
+
+给脚本明确的退出码和一行的失败信息。长时间运行的智能体拿到脚本的明确失败信息，就能自行恢复。如果拿到的是一长串堆栈跟踪，它就会把预算花在解读上。
+
+### 3. 工具权限：假定它会尝试更多
+
+更长的自主运行意味着有更多机会碰到你不想碰的东西。文档提供了几种控制手段，而 AGENTS.md 指南展示了如何用纯文本写下工作约定。一个起点：
+
+```markdown
+## Working agreements
+
+- Run the test suite after every change and report the result.
+- Ask for confirmation before adding new production dependencies.
+- Never modify files under infra/ or .github/ without asking.
+
+## Code Review Rules
+
+- Flag any change that touches migrations without a rollback note.
+```
+
+指南使用的形式与此几乎相同：工作约定，例如在修改 JavaScript 后运行 `npm test`、添加生产依赖前先询问，另外在离所管辖代码最近的 AGENTS.md 中加入 `## Code Review Rules` 一节。对有副作用的技能加上 `allow_implicit_invocation: false`，这样只有在有人点名时它们才会运行。对于不需要的技能，可以在 `~/.codex/config.toml` 中用 `[[skills.config]]` 条目把它们停用：
+
+```toml
+[[skills.config]]
+path = "/path/to/skill/SKILL.md"
+enabled = false
+```
+
+对于你自己的 MCP 服务器，在服务器端也用同样的思路：把每个工具限定在最窄的操作范围内，把破坏性工具与读取类工具分开，对任何不可逆的操作要求显式参数。不要指望客户端的模型会足够小心。
+
+### 4. 成本控制：能力更强不等于每个任务更便宜
+
+OpenAI 没有公布 GPT-Ada 的价格。Voyager 页面确实描述了运行数千个智能体小时的工作负载，这说明了该模型所面向的工作规模，但不是价格。对于你自己的预算：
+
+- 在你的测试框架中，按实际耗时和工具调用次数设置运行上限，而不只是按 token。
+- 让初始技能列表保持精简。按文档所述，技能名称和位置共享最多 2% 的上下文窗口，如果你重新打开描述，描述也计入同一限额。
+- 把大型 AGENTS.md 拆分到嵌套目录中，而不是让它撞上 32 KiB 的上限被截断。
+- 把你的 MCP 服务器的速率限制视为预算的一部分。像 OpenAI 演示中那样并行运行的智能体，会成倍放大请求量。
+
+我们之前的指南 [Codex 在智能体工作流中的用量限制](https://agentskills.codes/blog/codex-usage-limits-agent-workflows) 介绍了套餐额度如何与长时间运行相互作用，而 [如何在智能体技能中进行模型路由](https://agentskills.codes/blog/gpt-6-model-routing-for-agent-skills) 介绍了把廉价步骤交给廉价模型，一旦出现昂贵的模型，这件事就更重要了。
+
+### 5. 触发卫生：名称、描述和范围
+
+由于 Codex 可能在初始列表中省略描述，请按名称来测试你的技能。把含糊的技能改名，使其描述任务。让每个技能只做一件事。然后重新运行你的“不应触发”用例，因为推理更强的模型可能会找到更多理由，去应用一个本该保持安静的技能。
+
+### 清单一览
+
+| 步骤 | 完成标准 | 该做法的来源 |
+|---|---|---|
+| 评测集 | 每个技能 15 到 25 个用例，至少 5 个负面用例，脚本化检查 | Codex 技能文档（测试选中与跳过的提示词） |
+| 指令发现 | “Summarize the current instructions”检查能回显全局和项目文件 | Codex AGENTS.md 指南 |
+| 大小限制 | AGENTS.md 合并后不超过 `project_doc_max_bytes`，或按目录拆分 | Codex AGENTS.md 指南 |
+| 确定性步骤 | 关键操作放在 `scripts/` 中，并有清晰的退出码 | Codex 技能文档（指令与脚本） |
+| 调用策略 | 有副作用的技能设置 `allow_implicit_invocation: false` | Codex 技能文档（`agents/openai.yaml`） |
+| 技能名称 | 名称描述任务，描述中写明何时应跳过 | Codex 技能文档（0.176.0 说明） |
+| 花费护栏 | 在你的测试框架中限制时间、调用次数和并行度 | 我们的建议，并非 OpenAI 的要求 |
+
+## 准入的现实：今天谁能用
+
+Voyager 页面以一句邀请作结：“如果你的组织有兴趣加入 OpenAI Voyager，请与我们联系。”游戏开发那篇文章也这么说：想在 Codex 中试用这些模型的工作室可以登记意向。这是 OpenAI 描述的唯一准入途径。这是一个面向组织的计划，“公司和研究机构”这几个字贯穿全文。没有提到个人开发者、免费套餐、付费层级，也没有候补名单的日期。
+
+一位 X 用户 @Da7_Tech 写道，他读了准入条款，OpenAI 想了解你要做什么、需要什么，逐个批准用例，并要求资格审查、地域要求和额外的使用限制。我们没有独立确认这些条款，这条帖子只是一个人的解读，而且是批评性的，所以请把它当作需要核实的线索，而不是事实。无论如何，实际建议都是一样的：如果你要申请，在投入工程时间之前先通读条款。
+
+{% x id="2135031278906880051" /%}
+
+对大多数读者来说，现实的计划是做准备，而不是闲等。现在就用你手头的模型构建评测。等到全面发布的那天，最初一小时的测试只是一次重跑，而不是一个新项目。与此同时，GitHub Copilot 的私有预览和 Google Cloud 的受邀客户计划，是一些团队可能通过现有供应商获得的其他途径，但两者都被描述为有限开放。
+
+## 未知事项
+
+以下内容在我们查阅的来源中均未说明，我们也没有去猜测：
+
+- **价格。** 没有说明按 token、按席位或计划费用的任何收费。
+- **全面开放的日期或层级。** OpenAI 说会把学到的东西带入“尽快、安全地向所有人提供”的模型中，但没有时间表。
+- **GPT-Ada 是否会出现在标准的 Codex 模型选择器中。** 公告说合作伙伴可以在 Codex 中使用它，但没有描述合作伙伴如何选择它。
+- **技能相关的行为。** 没有任何来源测量 GPT-Ada 在技能选择、遵循长篇 `SKILL.md` 或 MCP 工具调用效率方面的表现。
+- **速率限制与上下文大小。** 两者都未说明。
+- **智能体使用的安全条款。** 页面指出机器人方面的工作“需要高得多的安全性和可靠性标准”，但没有给出面向智能体开发者的操作性条款。
+- **可复现性。** 唯一可以检验的成果是 `jillclimb`。内核、芯片和游戏方面的结果无法根据公开材料独立复现。
+
+## 适合这项准备工作的注册表技能
+
+Agent Skills 注册表中的这些页面对应上面的清单。截至 2026 年 12 月 21 日，均已确认可以正常打开。我们没有在 GPT-Ada 上运行过它们，项目之外的任何人目前也做不到。
+
+- [agentic-eval](https://agentskills.codes/skills/agentic-eval)：评估和改进智能体输出的模式，包括自我批评循环。对应第 1 步。
+- [create-eval](https://agentskills.codes/skills/create-eval)：根据需求指导编写评测用例。适合构建你的用例集。
+- [eval-harness](https://agentskills.codes/skills/eval-harness)：面向 Claude Code 会话的评测驱动开发框架，即使你运行的是 Codex，其通过标准的结构也值得参考。
+- [promptfoo-evaluation](https://agentskills.codes/skills/promptfoo-evaluation)：用 Promptfoo 设置并运行 LLM 评测，适合把两个模型放在一起对比。
+- [mcp-builder](https://agentskills.codes/skills/mcp-builder)：构建设计良好的 MCP 服务器的指南，与第 3 步中关于工具范围限定的建议相关。
+- [mcp-security-scan](https://agentskills.codes/skills/mcp-security-scan)：扫描 MCP 服务器、工具、提示词和资源中的漏洞，在你让更自主的智能体调用你的服务器之前，这是一道合理的关卡。
+- [codex-code-review](https://agentskills.codes/skills/codex-code-review)：使用 Codex CLI 做代码审查，可作为审查智能体所写差异的“第二双眼睛”。
+
+想了解更广的背景，请参阅 [2026 年最佳 Codex 技能](https://agentskills.codes/blog/best-codex-skills-2026)、[AGENTS.md 示例](https://agentskills.codes/blog/agents-md-examples)，以及我们关于 [在技能背后测试本地模型](https://agentskills.codes/blog/muse-glimmer-1-5-local-agent-skills) 的指南，它从另一个方向使用了同样的用例集方法。
+
+## 结论
+
+对开发者来说，Voyager 与其说是一个工具，不如说是一个信号。这个信号是：OpenAI 预期前沿模型会在 Codex 中运行长时间、并行、重度使用工具的会话，而它的展示项目是围绕约束、测试和可度量的目标来组织的，而不是围绕冗长的指令。至于工具本身，目前大多数人还够不着。
+
+该怎么做，取决于你是谁：
+
+- **技能作者：** 跑一遍清单。这些工作（评测、脚本、调用策略、大小限制）无论对你现在用的模型，还是对下一个到来的模型，都会有回报。
+- **MCP 服务器维护者：** 假定调用方会更重、更并行、更自主。收窄你的工具，让错误信息可操作，并公布速率限制。
+- **考虑加入该计划的团队：** 通读准入条款，问清楚你的数据和用例会怎样处理，并且在价格公布之前不要做预算。
+- **其他所有人：** 不要因为这则公告而重写任何东西。来源中没有证据表明你需要这么做。
+
+这个故事最薄弱的部分是独立证据。大多数数字来自 OpenAI 自己，第三方的测量只覆盖狭窄的领域，且没有一项测试技能遵循。等到计划之外的人发布以技能为重点的评测时，再回来看这份指南。
+
+## FAQ
+
+### OpenAI Voyager 和 GPT-Ada 是什么？
+
+Voyager 是 OpenAI 的一个计划，向经过挑选的公司和研究机构提前开放新兴模型和能力。GPT-Ada 是通过该计划提供的第一个模型，以 Ada Lovelace 命名。本指南讲的是对开发者一侧的影响，而不是完整的发布细节。
+
+### 我现有的技能能在 GPT-Ada 上使用吗？
+
+OpenAI 没有发布专门针对 GPT-Ada 的技能兼容性声明。Codex 文档把技能描述为由 Codex 客户端发现并加载的 `SKILL.md` 目录，这表明换了模型后格式保持不变。这是一个推断。等你获得访问权限后，请用自己的用例去测试。
+
+### AGENTS.md 的指令还会被读取吗？
+
+AGENTS.md 指南把发现机制描述为 Codex 本身的属性：它在一次运行开始时构建指令链，从项目根目录向下拼接文件，并在 `project_doc_max_bytes`（默认 32 KiB）处停止。文档中没有任何内容把这一行为与某个特定模型挂钩。运行“Summarize the current instructions”检查，确认加载了哪些内容。
+
+### 我需要修改我的 MCP 服务器吗？
+
+没有说明有此要求。实际风险在于请求量：OpenAI 的演示使用许多智能体并行运行了数千个智能体小时，所以服务器应当能够处理并发、返回清晰的错误，并把破坏性工具与读取类工具分开。请先运行 [mcp-security-scan](https://agentskills.codes/skills/mcp-security-scan) 技能或同等的审查。
+
+### GPT-Ada 要多少钱？
+
+未公布。截至 2026 年 12 月 21 日，我们查阅的来源（OpenAI 的 Voyager 页面、它在 X 上的帖子、游戏开发文章、GitHub 和 Google Cloud 的帖子）都没有给出价格。
+
+### 个人开发者能获得访问权限吗？
+
+OpenAI 把 Voyager 描述为面向公司和研究机构的计划，并为组织提供了意向表单。没有描述任何个人或自助的途径。GitHub 的 Copilot 预览仅限于 GitHub 挑选的一部分客户。
+
+### 这些基准结果经过独立验证了吗？
+
+部分验证，而且范围很窄。开发了 GDPx 基准并验证了 OpenAI 所引用硬件成本基准的 SemiAnalysis，发布了自己的 GDPx 数字，Vals AI 也报告了自己的发布前测试。这些覆盖的是芯片设计、推理成本和 AI 研究自动化。没有任何独立来源报告技能遵循或工具使用可靠性，而 Voyager 页面上的其他数字都是厂商自报。
+
+### 我应该等 GPT-Ada 出来再改进我的技能吗？
+
+不应该。清单中的各项（评测、脚本、调用策略、大小限制、触发名称）对任何模型都能改善效果，并让对新模型的首次测试快得多。等待会让你失去之后想要对比的基线。
+
+### 这些演示能代表日常的智能体工作吗？
+
+多半不能。它们是精挑细选的展示，由 OpenAI 的工程师和合作伙伴共同完成，来源中没有报告失败的尝试或成本。请用它们来获得关于约束和测试的设计经验，而不要把它们当作对你自己结果的预测。
+
+## 来源
+
+所有页面均于 2026 年 12 月 21 日打开，所有帖子均于同日核对。
+
+- OpenAI，[Introducing OpenAI Voyager](https://openai.com/index/voyager)（2026 年 12 月 21 日）：计划说明、GPT-Ada 的结果、JavaScript 引擎的搭建、内核优化、GDPx 数字、合作伙伴评语。
+- OpenAI，[The next generation of game development](https://openai.com/index/next-generation-game-development/)（2026 年 12 月 21 日）：用 Codex 构建的工具、两周两款游戏、Voyager 意向登记。
+- OpenAI，GitHub 上的 [openai/jillclimb](https://github.com/openai/jillclimb)：许可证、项目状态、特性。
+- OpenAI Developers，[Build skills](https://developers.openai.com/codex/skills)：技能结构、渐进式披露、0.176.0 的描述行为、上下文预算、`agents/openai.yaml`、最佳实践。
+- OpenAI Developers，[Custom instructions with AGENTS.md](https://developers.openai.com/codex/guides/agents-md)：发现顺序、大小限制、验证命令。
+- [@OpenAI](https://x.com/OpenAI/status/2135014448427565210)，Voyager 公告，2026 年 12 月 21 日。
+- [@OpenAI](https://x.com/OpenAI/status/2135014450201866431)，合作伙伴在 Codex、API 和合作伙伴平台中的访问，2026 年 12 月 21 日。
+- [@OpenAI](https://x.com/OpenAI/status/2135014452965642287)，包含经 SemiAnalysis 验证的成本说法的早期结果帖子，2026 年 12 月 21 日。
+- [@OpenAI](https://x.com/OpenAI/status/2135014460964446319)，JavaScript 引擎帖子，2026 年 12 月 21 日。
+- [@OpenAI](https://x.com/OpenAI/status/2135014455620846027)，Blender 拉力赛车场景，2026 年 12 月 21 日。
+- [@OpenAI](https://x.com/OpenAI/status/2135014459173445999)，两周两款游戏，2026 年 12 月 21 日。
+- [@SemiAnalysis_](https://x.com/SemiAnalysis_/status/2135022522416411017)，GDPx 结果，2026 年 12 月 21 日。
+- [@ValsAI](https://x.com/ValsAI/status/2135032960168394769)，Vals RSI Index 结果，2026 年 12 月 21 日。
+- [@github](https://x.com/github/status/2135028538453504349)，GPT-Ada 在 GitHub Copilot 中的私有预览，2026 年 12 月 21 日。
+- [@googlecloud](https://x.com/googlecloud/status/2135032264203604356)，Google Cloud 上的 Voyager，2026 年 12 月 21 日。
+- [@Da7_Tech](https://x.com/Da7_Tech/status/2135031278906880051)，对准入条款的批评（个人解读，未经验证），2026 年 12 月 21 日。
+- AI Simplified，[GPT-Ada Might Be OpenAI's Most Powerful Model Yet](https://www.youtube.com/watch?v=L6FFoIr_qOU)，YouTube 讲解视频。
