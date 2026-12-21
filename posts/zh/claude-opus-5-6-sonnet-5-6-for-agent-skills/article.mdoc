@@ -1,0 +1,443 @@
+Anthropic 于 2026 年 12 月 21 日发布了 Claude Opus 5.6 和 Claude Sonnet 5.6，每 token 价格与 5.5 前代相同。对维护智能体技能、运行 Claude Code 会话或开发 MCP 工具的人来说，真正有用的问题不是谁在排行榜上第一，而是：这两个模型各该执行工作负载的哪一部分，切换需要改什么，以及你的哪些技能可能会撞上新的安全防护。本文依据 Anthropic 的发布公告、Claude Platform 与 Claude Code 文档以及 Artificial Analysis 回答这三个问题，所有内容均于 2026 年 12 月 21 日核对。
+
+{% youtube id="vZw3C1OoQpk" title="Opus 5.6 vs GPT-6.3 Astra: Who wins?" /%}
+
+*这是 AI Simplified 频道的创作者对比视频，其结果为该创作者自己的测试。*
+
+{% x id="2135097185549070631" /%}
+
+{% callout type="tip" %}
+简短版本：技能工作先在 Opus 5.6 上跑，再用评测找出 Sonnet 5.6 够用的地方，因为官方文档本身就建议这个顺序。高吞吐、范围明确的技能运行交给 Sonnet 5.6，在意成本时把它的 effort 设为 Low。把 Claude Code 更新到 v2.1.354 或更高版本以使用新别名。如果某个技能涉及安全研究、生物学或密码学，先测试它是否会触发回退，再决定能否信任它。
+{% /callout %}
+
+## 简短回答
+
+Anthropic 自己的建议指向一个方向，经济账指向另一个方向，两者都值得记在心里。Claude Platform 的模型页面说，如果不确定用哪个模型，大多数工作负载先从 Opus 5.6 开始；定价页面也重复了这个建议：先用 Opus 5.6，再尝试更低的 effort 级别或更便宜的模型，并比较每个完成任务的成本。这是让你去测量的指示，不是一份排名。
+
+对技能构建者来说，可以归结为四条规则：
+
+- **规划、评审和含糊不清的工作交给 Opus 5.6。** 决定该做什么的技能，例如审计技能、迁移规划器，以及任何需要大量阅读且必须正确的工作，是高一档模型物有所值的地方。
+- **重复性、边界清晰的执行交给 Sonnet 5.6。** Anthropic 将其描述为“more dependable on high-volume work”（在高吞吐工作上更可靠），并且每 token 价格是 Opus 的一半。
+- **Effort 是独立于模型的另一个旋钮。** 两个模型默认都是 medium effort，都支持 low 到 max，而 Anthropic 自己的每任务成本图表就是沿这个旋钮绘制的。
+- **安全防护现在是模型选择的一部分。** 被分类器标记的请求可能会在较旧的模型上重新运行，这会改变你的技能实际在什么模型上执行。
+
+本文余下部分展示如何把这些规则变成路由表、切换流程和重新评测清单。如果你还在考虑是否离开上一代，我们的 [Opus 5.5 vs Sonnet 5.5 智能体技能指南](https://agentskills.codes/blog/opus-5-5-vs-sonnet-5-5-for-agent-skills)讲解了本文所更新的旧版路由逻辑。
+
+## 对技能作者有影响的变化
+
+你需要的大部分信息在平台文档中，而不是发布公告里。下表摘出了会改变你调用或配置模型方式的部分，截至 2026 年 12 月 21 日。
+
+| 项目 | Opus 5.6 | Sonnet 5.6 | 来源 |
+|---|---|---|---|
+| Claude API 模型 ID | `claude-opus-5-6` | `claude-sonnet-5-6` | 模型概览 |
+| 每百万 token 价格（输入 / 输出） | $4 / $20 | $2 / $10 | 模型概览、定价页面 |
+| 上下文窗口 / 最大输出 | 1M / 128K tokens | 1M / 128K tokens | 模型概览 |
+| 思考 | 自适应，始终开启 | 自适应，始终开启 | 模型概览 |
+| 默认 effort | `medium` | `medium` | 模型概览 |
+| Claude Code 中的 effort 级别 | `low`、`medium`、`high`、`xhigh`、`max` | `low`、`medium`、`high`、`xhigh`、`max` | Claude Code 模型配置 |
+| 每百万 token 的提示缓存命中价格 | $0.20 | $0.10 | 定价页面 |
+| 每百万 token 的 Batch API 价格（输入 / 输出） | $2 / $10 | $1 / $5 | 定价页面 |
+| 退役时间 | 不早于 2027 年 12 月 21 日 | 不早于 2027 年 12 月 21 日 | 模型概览 |
+
+有三个细节值得再看一眼。
+
+第一，思考始终开启。Anthropic 的公告说，对两个模型来说，“requests that turn it off will return an error”（关闭思考的请求会返回错误）。如果你的技能运行框架里有任何请求禁用了思考，它们在 5.6 上会直接失败，而不是悄悄降级。公告给出了针对此前不开思考运行 Sonnet 5.5 的用户的具体补救办法：把 effort 设为 Low，并调高 `max_tokens`。
+
+第二，价格没变，但每任务成本可能会变。定价页面列出两个新模型的工具调用系统提示为 287 个 token，而 5.5 模型是 286 个，差别可以忽略。更大的影响来自行为：Anthropic 说 Sonnet 5.6“pulls more tools into its context and costs around 10% more at default levels in Claude Code”（会把更多工具拉进上下文，在 Claude Code 的默认级别下成本高出约 10%），因为它想做得更周全。如果你的技能加载了很多工具或 MCP 服务器，这就是需要盯住的一行。
+
+第三，退役日期对规划有意义。两个模型都标注为不早于 2027 年 12 月 21 日退役，所以你有整整一年稳定的 ID 可以用来建立评测。
+
+## 技能工作负载的路由表
+
+这是在你拿到自己的数据之前我们会作为起点的路由。它是基于 Anthropic 对每个模型的描述得出的假设，不是基准测试结果，最右一列告诉你要测量什么来验证它。
+
+| 技能工作负载 | 起步模型 | 先尝试的 effort | 用什么指标验证 |
+|---|---|---|---|
+| 规划技能：拆解任务、撰写规格、选择运行哪个子技能 | Opus 5.6 | medium | 按评分细则打分的计划质量，以及计划需要人工修正的频率 |
+| 多文件重构和长时间的智能体编码运行 | Opus 5.6 | medium，不够再用 high 或 xhigh | 每次运行的测试套件通过率，以及每次运行的总 token 数 |
+| 漏检代价很高的评审与审计技能 | Opus 5.6 | high | 对植入缺陷的召回率，以及误报率 |
+| 高吞吐的提取、分诊、收件箱或电子表格检查 | Sonnet 5.6 | low 或 medium | 在带标注数据集上的准确率，以及每千条的成本 |
+| 模板化写作：报告、PR 描述、变更日志 | Sonnet 5.6 | medium | 相同输入下与 Opus 的评分细则得分对比 |
+| 使用计算机操控的 UI 驱动技能 | 先用 Opus 5.6 | medium | 多次重复运行的任务完成率，以及实际耗时 |
+| 设计还原检查（构建出的 UI 是否符合规格） | Sonnet 5.6 | medium | 发现的不一致数量与修复的不一致数量 |
+| 流水线内的分类、路由、简短提取 | Haiku 5.5 | default | 最低价格下的准确率 |
+| Opus 5.6 在 high effort 下仍未通过你评测的工作 | Fable 5.2 | default | 失败是能力问题还是缺少某条指令 |
+
+最后两行来自 Anthropic 的文档，而不是我们的判断。模型概览把 Haiku 5.5 描述为适合“for high-volume, latency-sensitive tasks such as classification, extraction, and routing”（高吞吐、对延迟敏感的任务，如分类、提取和路由）的模型，并说在“when your evals on Claude Opus 5.6 at higher effort still fall short”（你在 Claude Opus 5.6 更高 effort 下的评测仍不达标）时使用 Fable 5.2。Fable 5.2 每百万输入和输出 token 分别为 $8 和 $40，是 Opus 5.6 的两倍，所以把它当作升级路径，而不是默认选择。
+
+### 为什么 Sonnet 5.6 是执行任务的有力候选
+
+Anthropic 报告了两个与技能工作直接相关的 Sonnet 5.6 结果。在一位外部测试者对 540 页公司文档的审计中，Sonnet 5.6 找出了 94% 的植入错误，Sonnet 5.5 为 65%。在 Anthropic 自己的测试中，给出一份带红笔批注和箭头的模拟投行幻灯片，Sonnet 5.6 的 1,048 处修改全部正确，而 Sonnet 5.5 漏掉了 44 处。两者都是厂商自己报告的，都与根据屏幕内容做重复性检查和编辑有关，也都符合“高吞吐工作”的定位。两者都没有说明开放式规划的情况，这就是规划仍留在 Opus 一栏的原因。
+
+## 在同一会话中区分规划与执行
+
+Claude Code 已经有一个实现规划与执行分离的机制。模型配置页面把 `opusplan` 别名描述为一种特殊模式：在计划模式下使用 `opus`，然后切换到 `sonnet` 执行。随着 v2.1.354 的别名变更，这现在意味着在 Anthropic API 上由 Opus 5.6 规划、Sonnet 5.6 执行。
+
+启动一个在 Opus 上规划、在 Sonnet 上执行的会话：
+
+```bash
+claude --model opusplan
+```
+
+对于会派生子智能体的技能，有两个文档记载的行为值得注意。文档说，如果你用 `/model` 切换模型，这次切换也会传递给继承主对话模型的子智能体，所以在委派之前升级到 Opus 的会话，其子智能体也会在 Opus 上运行。而要让自定义子智能体保持在较小的模型上，需要在它的定义里设置 `model`。技能和命令同样接受 `model` frontmatter 字段，文档把该字段列在 `availableModels` 允许列表所适用的选择项之中。
+
+下面是一个为边界清晰的工作固定使用更便宜模型的最小子智能体：
+
+```markdown
+---
+name: changelog-writer
+description: Drafts a changelog entry from a merged pull request. Use after a PR merges.
+model: sonnet
+---
+
+Read the diff and the PR description. Write one changelog entry in the
+format used by CHANGELOG.md. Do not edit any other file.
+```
+
+自 Claude Code v2.1.354 起，`sonnet` 别名在 Anthropic API 上解析为 Sonnet 5.6。如果需要子智能体停留在特定版本，请使用完整模型 ID 而不是别名，因为文档明确说明别名会随时间更新。
+
+## 看每任务成本，而不是每 token 成本
+
+既然标价没有变，5.6 改变你账单的唯一方式，就是改变一个任务消耗的 token 数量以及需要重试的频率。有两个来源谈到了这一点，它们说的并不完全相同。
+
+Anthropic 说，“at default effort, Opus 5.6 outperforms Opus 5.5 at a similar or lower cost per task”（在默认 effort 下，Opus 5.6 以相近或更低的每任务成本胜过 Opus 5.5），并且对 Sonnet 5.6 而言，“setting effort to Low reduces costs while still producing stronger results than Sonnet 5.5”（把 effort 设为 Low 可以降低成本，同时仍然比 Sonnet 5.5 效果更强）。它的图表给出了例子：在 Medium effort 的 FrontierCode 2.0 上，Opus 5.6 得分 56%，Opus 5.5 为 31%，且每次 rollout 成本更低；Sonnet 5.6 得分 47%，Sonnet 5.5 为 15%，但成本更高（$0.59 对 $0.37）。在 Low effort 下，Sonnet 5.6 得分 42%，成本 $0.48。Anthropic 说明，它在 Artificial Analysis 图表中的成本是根据 Artificial Analysis 的 token 计数自行估算的。
+
+{% x id="2135097188522901882" /%}
+
+独立于 Anthropic 的 Artificial Analysis 在其 X 账号上报告说，标价没有变，并且“the savings come from using fewer tokens per task”（节省来自每任务使用更少的 token）。按它所标注的 effort 级别，其数据如下：
+
+- Opus 5.6 在 xhigh 下得分与 Fable 5.2 在 max 下持平，每任务约 $3.35，对比 $32.63。
+- Opus 5.6 在 low 下比 Opus 5.5 在 max 下高 4 分，每任务 $1.42，对比 $12.22。
+- Sonnet 5.6 在 xhigh 下比 Opus 5.5 在 max 下高 2 分，每任务 $2.80，对比 $12.22。
+
+{% x id="2135099265554997386" /%}
+
+对构建者的启示是：effort 设置对成本的影响大于模型选择，所以把 effort 固定在单一值的评测会误导你。请在两到三个 effort 级别上测试每个模型，并比较每个通过任务的成本。
+
+### Sonnet 优先策略是否划算的简单模型
+
+下面是用虚构 token 数量做的示例，用来展示这一决策的形状。假设一次技能运行读取 60,000 个未缓存的输入 token，写出 8,000 个输出 token。
+
+| 模型 | 输入成本 | 输出成本 | 每次尝试成本 |
+|---|---|---|---|
+| Opus 5.6（每百万 $4 / $20） | $0.24 | $0.16 | $0.40 |
+| Sonnet 5.6（每百万 $2 / $10） | $0.12 | $0.08 | $0.20 |
+
+如果 Sonnet 5.6 使用相同数量的 token，那么 Sonnet 优先、失败后升级到 Opus 的策略，每任务成本为 0.20 + (1 - p) x 0.40，其中 p 是 Sonnet 自己通过的运行占比。只要 p 高于 0.5，它就比每次都跑 Opus 更便宜。如果 Sonnet 多用 10% 的 token（Anthropic 说它在 Claude Code 默认级别下就是这样），一次尝试大约花 $0.22，盈亏平衡点会略微上移，约为 0.55（0.22 + (1 - p) x 0.40 = 0.40）。这忽略了评审成本和延迟，你的真实 token 数也会不同，但它能告诉你 Sonnet 评测需要达到什么通过率。
+
+还有两项折扣可以叠加。定价页面列出两个模型的缓存命中价格是基础输入价格的 0.05 倍（Opus 5.6 每百万 $0.20，Sonnet 5.6 为 $0.10），Batch API 为基础价格的一半。每次运行都要重新读取同一份很长的 SKILL.md、参考文件或系统提示的技能可以从缓存中受益，不紧急的批量运行可以走 Batch API。
+
+## 驱动 UI 的技能：更好的视觉能力带来什么变化
+
+Anthropic 对 Opus 5.6 的头条宣称是“vision and spatial awareness”（视觉与空间感知），并明确说这些改进“also apply to computer use”（同样适用于计算机操控）。它的演示是一个通过指向、点击和拖动拼图块来完成的拼图游戏，没有参考图：Opus 5.6 五次运行全部在 13 到 17 分钟内完成，Opus 5.5 一次也没完成。第二个演示是让两个模型仅用鼠标和键盘，在 Blender 中构建一个从黎明到夜晚的金门大桥场景。
+
+{% x id="2135097195284324682" /%}
+
+对于操作界面的技能，以下是基于这些说法的推断：
+
+- **视觉任务上被放弃的运行更少。** 在网页应用中填写表单、操作设计工具或检查渲染页面的技能，依赖于正确读取屏幕。拼图结果表明，“始终无法完成”这种失败模式正是收益出现的地方，所以要测量完成率，而不仅仅是最终质量。
+- **密集图表和文档。** Anthropic 把“reading dense charts and documents”（读取密集的图表和文档）列为改进项。需要摄取仪表盘截图或扫描报告的技能值得重新测试。
+- **设计与实现的对照检查。** Anthropic 的 Sonnet 5.6 演示让它把应用与预期设计做对比，在抽样的 11 处不一致中修复了 10 处，有些小到只有两个像素，并报告 Sonnet 5.6 比 Sonnet 5.5 多修复 34% 的设计缺陷。前端 QA 技能是 Sonnet 5.6 的天然工作负载。
+- **每个请求的固定开销。** 定价页面说，计算机操控遵循标准的工具调用定价，声明计算机操控工具集会给请求增加约 4,500 个输入 token。一个 UI 任务是一连串许多请求，所以要测量每个完成任务的成本，而不是每次调用的成本。
+
+有些局限值得说明。公告的脚注说，计算机操控在 Claude 桌面应用和 Claude Code 的 Pro、Max 和 Ultra 套餐中可用，在 Team 和 Enterprise 套餐中为 beta，需要组织所有者开启。拼图运行是有时间限制的受控演示，Anthropic 还说视频展示的是每个模型的中间一次运行。一次演示并不能告诉你，带有自身怪癖和登录流程的你的 UI 会表现如何。对不能出错的步骤保留确定性路径，把计算机操控用在无法脚本化的部分。
+
+## 把 Claude Code 切换到新模型
+
+本节所有内容均来自截至 2026 年 12 月 21 日的 Claude Code 模型配置文档。
+
+**先更新。** 文档说，使用 Opus 5.6 和 Sonnet 5.6 需要 Claude Code v2.1.354 或更高版本，并通过运行 `claude update` 升级。
+
+```bash
+claude update
+claude --version
+```
+
+**别名解析为什么。** 自 v2.1.354 起，在 Anthropic API、Claude Platform on AWS、Amazon Bedrock 以及其他列出的提供方上，`opus` 解析为 Opus 5.6，`sonnet` 解析为 Sonnet 5.6。`haiku` 在 Anthropic API 上解析为 Haiku 5.5，但在文档表格中的第三方提供方上解析为 Haiku 4.5。`best` 使用与 `opus` 相同的模型。`default` 在原来是 Sonnet 5.5 的地方（例如 Microsoft Foundry）解析为 Sonnet 5.6。
+
+**设置模型的方式**，按文档给出的优先级顺序：
+
+1. 会话中：`/model <alias|name>` 立即切换，或不带参数的 `/model` 打开选择器。
+2. 启动时：`claude --model <alias|name>`。
+3. 环境变量：`ANTHROPIC_MODEL=<alias|name>`。
+4. 设置文件：`model` 字段。
+5. 新会话的默认值：`ANTHROPIC_DEFAULT_MODEL=<alias|name>`。
+
+先在 Opus 5.6 上启动会话，然后在会话中运行 `/model sonnet` 降到 Sonnet 5.6 执行：
+
+```bash
+claude --model opus
+```
+
+```json
+{
+  "model": "opus"
+}
+```
+
+一个文档记载的细节：`/model` 会通过写入你用户设置中的 `model` 字段，把你的选择保存为新会话的默认值。在选择器中按 `s` 仅对当前会话切换。直接输入 `/model <name>` 的行为与按 Enter 相同，会保存默认值。
+
+**为可复现性固定版本。** 别名会随时间更新。文档说，固定版本要使用完整名称，例如 `claude-opus-5-5`，或者设置别名对应的环境变量，例如 `ANTHROPIC_DEFAULT_OPUS_MODEL`。如果你的 CI 运行技能套件，并且想在新旧之间做受控对比，请显式固定两边。
+
+下面第一行是在前一代 Opus 上的基线，第二行是在 5.6 上的新运行：
+
+```bash
+ANTHROPIC_MODEL=claude-opus-5-5 claude -p "run the release-notes skill on the last 20 commits"
+ANTHROPIC_MODEL=claude-opus-5-6 claude -p "run the release-notes skill on the last 20 commits"
+```
+
+**默认值因账户类型而异。** 文档列出了新会话的默认模型：Pro、Max、Ultra、Team 和 Anthropic API 上是 Opus 5.6；Enterprise 上是 Opus 5.5，除非你的组织允许 Opus 5.6；Microsoft Foundry 上是 Sonnet 5.6；在没有已保存登录的机器（例如 CI 运行器）上使用 `claude setup-token` 生成的令牌时，是 Sonnet 5.6。最后一条对技能自动化很重要。即使你笔记本上的会话运行 Opus，无头 CI 作业也可能落在 Sonnet 5.6 上，所以请在作业里显式设置模型。
+
+**组织控制。** 管理员可以用 `availableModels` 限制模型。文档说，如果 `availableModels` 排除了某个账户类型的默认模型，被排除的 Opus 或 Sonnet 5.6 默认值会改为切换到 5.5 版本（前提是列表允许）。文档还把组织限制列为别名给你的是比表格所述更早版本的情形之一。所以队友的会话可能悄悄地与你的不同。运行 `/status` 查看你实际用的是哪个模型。
+
+**Effort。** 在 Claude Code 中，Opus 4.7 及更高版本和 Sonnet 5 及更高版本的 effort 级别是 `low`、`medium`、`high`、`xhigh` 和 `max`。Claude Code 按文档规定的顺序确定 effort 级别：先是 `CLAUDE_CODE_EFFORT_LEVEL` 环境变量，然后是你在会话中选择的级别（用 `/effort` 或 `/model` 选择器），再是启动时的 `--effort`，再是你的设置，最后是模型的默认值，即 Opus 5.5 及更高版本和 Sonnet 5.5 及更高版本的 `medium`。文档还提到，技能的 `effort` frontmatter 可以为一个回合设置级别，所以特定技能可以要求比会话默认值更多的思考。
+
+```bash
+claude --model sonnet --effort low -p "classify the attached tickets with the triage skill"
+```
+
+## 切换基于 API 的技能配置
+
+如果你的技能通过 Claude API、Agent SDK 应用或云提供方运行，改动主要是模型 ID。模型概览把 `claude-opus-5-6` 和 `claude-sonnet-5-6` 列为 Claude API 的 ID，并在 Microsoft Foundry、Claude Platform on AWS 和 Claude Models on Google Cloud（Anthropic 托管）上使用相同的 ID。同一张表中，这两个新模型在 Amazon Bedrock 和 Google 托管的 Claude Models on Google Cloud 一栏显示为横线，而 Anthropic 的发布文章说两个模型在包括 Amazon Web Services、Google Cloud 和 Microsoft Foundry 在内的所有平台上可用。当天我们无法调和这一差异，所以在改动生产环境之前，请查阅你所用提供方的当前 ID。
+
+面向成本敏感的 Sonnet 5.6 技能步骤的请求体可能如下。effort 字段名在我们获取的页面中没有定义，只在 Claude Code 文档里被引用为 `output_config.effort`，所以复制之前请在 API 参考中确认确切的结构。
+
+```json
+{
+  "model": "claude-sonnet-5-6",
+  "max_tokens": 16000,
+  "output_config": { "effort": "low" },
+  "messages": [
+    { "role": "user", "content": "Extract the invoice number and total from the attached text." }
+  ]
+}
+```
+
+发布文章和文档中的三个实用要点：
+
+- **不要发送关闭思考的请求。** 在两个模型上它都会返回错误。
+- **在不带思考的 Low effort 下调高 `max_tokens`。** 这是 Anthropic 对此前不开思考运行 Sonnet 5.5 的用户给出的指示。
+- **选择 Opus 5.6 之前先检查数据保留。** 模型概览说，如果你的组织使用零数据保留，在选择 Opus 5.6 或 Fable 5.2 之前应检查数据保留要求。Anthropic 的文章说，企业客户可以在 Claude Platform 上，或通过与 Anthropic 或其合作伙伴有合作关系的云平台，以 ZDR 使用 Opus 5.6；Enterprise Frontier Safeguards（EFS）让客户保留自己的数据；自助式 Claude Platform 客户使用它时数据保留 30 天。
+
+## 安全防护，以及它们对安全与研究类技能意味着什么
+
+这一节最可能影响昨天还能正常工作的技能。Anthropic 说，两个模型附带的安全防护“cover biology, cybersecurity, a narrow slice of AI research (LLM pretraining, not everyday coding or machine learning), and cryptography; in most cases, the safeguards will redirect certain requests to an earlier model”（覆盖生物学、网络安全、一小部分 AI 研究（LLM 预训练，而非日常编码或机器学习）和密码学；在大多数情况下，这些防护会把某些请求重定向到较早的模型）。它还补充说：“At present, the safeguards are conservative, and we know they might prevent some users from doing valuable work. We would rather start too strict, and narrow the safeguards as we reduce false positives over time, than risk harm from our models being misused.”（目前这些防护较为保守，我们知道它们可能妨碍一些用户做有价值的工作。我们宁愿一开始过于严格，随着误报减少再逐步收窄防护，也不愿冒模型被滥用造成伤害的风险。）
+
+机制与政策同样重要。Anthropic 的描述是：“a classifier (an automated screening system) will redirect a potentially harmful query to a less capable model and notify the user (this happens automatically in our apps and can be enabled by developers using our API)”（分类器（一种自动筛查系统）会把可能有害的查询重定向到能力较弱的模型并通知用户（这在我们的应用中自动发生，开发者使用 API 时可以启用））。所以对 API 集成而言，重定向是你需要主动选择开启的，并且你需要处理它没有发生的情形。
+
+### 每种防护落在哪里
+
+Claude Code 文档公布了在 Anthropic API 上每个被标记类别的回退模型。对这两个新模型：
+
+| 你的模型 | 网络安全 | 生物学 | 密码分析 | LLM 研究 |
+|---|---|---|---|---|
+| Opus 5.6 | Opus 4.8 | Opus 5 | Opus 5.5 | Opus 5.5 |
+| Sonnet 5.6 | Sonnet 5 | Sonnet 5.5 | Sonnet 5.5 | Sonnet 5 |
+
+Anthropic 的公告对每个领域补充了细节，这里引用并注明出处：
+
+- **密码学。** 分类器“will trigger for most research on cryptography, number theory, complexity theory, and quantum algorithms, and some research in adjacent fields like algebraic geometry and combinatorics”（会对大多数密码学、数论、复杂性理论和量子算法的研究触发，也会对代数几何和组合学等相邻领域的部分研究触发）。Claude Code 的文档说，`[cryptanalysis]` 详情行用于标识这一类别，并且“the Cyber Verification Program doesn't lift flags for this research”（Cyber Verification Program 不会解除对这类研究的标记）。
+- **生物学。** “Blocks for both models will include some seemingly unrelated work while we work to reduce false positives”（在我们努力减少误报期间，两个模型的拦截会包括一些看似无关的工作）。需要更广泛访问权限的研究人员可以请其所在组织申请 Life Sciences Verification Program。
+- **网络安全。** Anthropic 应用了“the same classifiers as we did to previous models (including Opus 5.5 and Sonnet 5.5), designed to prevent them from engaging in tasks like writing software exploits”（与此前模型（包括 Opus 5.5 和 Sonnet 5.5）相同的分类器，旨在防止它们参与编写软件漏洞利用程序之类的任务）。专业人员可以申请 Cyber Verification Program，Anthropic 还说它已简化了 Defense Access 级别的申请，并改进了该级别的分类器，使误报减少“by at least 60%”（至少 60%）。
+- **LLM 预训练研究。** Opus 5.6 有一个分类器会在“on work involving pretraining data, tokenizers, architectures, optimizers, and scaling”（涉及预训练数据、分词器、架构、优化器和扩展的工作）上触发，Anthropic 估计其占“fewer than 0.1% of sessions”（不到 0.1% 的会话）。它说这个分类器并不打算拦截一般编码工作、传统机器学习研究、微调或强化学习。Sonnet 5.6 被描述为没有这个分类器。
+- **有害图像。** Anthropic 应用中的一个分类器会拦截某些图像类别，并且与其他分类器不同，它“does not redirect to a different model”（不会重定向到其他模型）。
+
+### 这对具体类型的技能意味着什么
+
+Claude Code 文档直接说明了谁会注意到这一点：“Workloads in offensive security or biology, including penetration testing, Capture the Flag (CTF) exercises, and biology-adjacent codebases, trigger fallback frequently, often on the first request.”（攻防安全或生物学相关的工作负载，包括渗透测试、夺旗（CTF）练习和与生物学相邻的代码库，经常触发回退，往往就在第一个请求上。）它们还解释了一个微妙的触发条件：回退“can trigger on the first request of a session, before you send anything unusual, because the first request carries workspace context such as your CLAUDE.md content and git status. A repository that contains security or biology material can trip the classifier on that context alone.”（可能在会话的第一个请求上就触发，此时你还没发送任何异常内容，因为第一个请求带有工作区上下文，例如你的 CLAUDE.md 内容和 git status。包含安全或生物学材料的仓库，仅凭这些上下文就可能触发分类器。）
+
+这对技能作者有实际影响：
+
+- **安全评审和漏洞类技能。** Anthropic 说 Opus 5.6 在发现漏洞方面与 Claude Mythos 5.2 相当甚至更强，但这是针对 Cyber Verification Program 中的客户。公告中引用的一位早期测试者报告说，它找出了 75.4% 的已知漏洞，Opus 5.5 为 46%，但误报更多。Anthropic 自己的 CVE Rediscovery 数据在脚注中注明是关闭网络与生物安全防护后运行的内部评测。如果你的用户没有经过验证，你的技能在被标记的请求上可能悄悄地在 Opus 4.8 上运行。请在技能文档中写明这一点。
+- **在涉及敏感话题的仓库里运行的技能。** 生物信息学仓库或安全工具仓库仅凭 CLAUDE.md 或 git status 就可能触发回退。文档建议使用 `claude --safe-mode`，它会禁用你的自定义内容，例如 CLAUDE.md、技能、MCP 服务器和钩子，以检查它们是否为触发原因，同时说明 git status 和目录名仍会被包含。
+- **数学和密码学技能。** 帮助处理数论、复杂性理论或代数几何的作业或研究（不仅仅是密码分析）的技能，可能会被重定向到 Opus 5.5 或 Sonnet 5.5。这对同一个技能来说是能力上的变化。
+- **预训练和 ML 系统技能。** 如果你的技能在 Opus 5.6 上处理分词器、优化器或扩展，预期会发生重定向。微调和一般的机器学习工作被描述为不是目标。
+- **子智能体。** 文档说，用 Agent 工具启动的子智能体在请求被标记时不会暂停询问。如果存在回退模型，请求会在其上重新运行，或者子智能体失败，具体取决于你在 `/config` 中对“Switch models when a message is flagged”的选择。
+
+Claude Code 允许你控制这一行为。在 `/config` 中，可以把“Switch models when a message is flagged”设为 Ask each time，或者在设置里把 `switchModelsOnFlag` 设为 `false`，这会让 Claude Code 在被标记的请求处暂停，并提供切换到回退模型或编辑提示后重试两种选择。当某个类别没有回退时，例如 Opus 5 或 Sonnet 5.5 上的生物学标记，请求会以拒绝告终。
+
+```json
+{
+  "model": "opus",
+  "switchModelsOnFlag": false
+}
+```
+
+由此得出两个设计习惯。第一，让技能的输出记录实际作答的模型，这样静默回退会出现在你的日志和评测里。文档说，在非交互模式下使用 JSON 输出时，要从结果消息的 `modelUsage` 字段读取实际模型。第二，如果某个技能确实需要不受限制的行为，受支持的途径是验证计划或你的 Anthropic 客户团队，而不是调整提示措辞。
+
+## 现有技能的迁移与重新评测清单
+
+把 5.6 当作对测试环境的一次变更，而不只是升级。这份清单假定你为每个技能拥有或愿意建立一个小型评测集。后文列出的注册表技能可以提供帮助。
+
+### 1. 固定基线
+
+在改动任何东西之前，在你今天运行的模型上记录基线。用完整名称固定它，例如 `claude-opus-5-5` 或 `claude-sonnet-5-5`，因为别名会变。保留结果。没有固定的对照，比较就没有意义。
+
+### 2. 每个技能在每个模型上以两个 effort 级别运行
+
+对每个技能，在 Opus 5.6 和 Sonnet 5.6 上，以默认的 medium effort 以及两侧各一个级别（例如 low 和 high）运行同一评测集。记录通过率、token 数和每次通过运行的成本。Anthropic 自己的图表是沿 effort 旋钮绘制的，你的也应该如此。
+
+### 3. 对 SKILL.md 触发进行回归测试
+
+技能的 `description` 决定它何时触发。能力更强的模型可能在旧模型忽略的情形下触发某个技能，或者跳过它以前会加载的技能。为每个技能保留一份应该触发和不应该触发的提示列表，并在两个模型上都运行。
+
+下面是 `trigger-regression.yaml` 文件的示例格式，可根据你的测试框架调整：
+
+```yaml
+skill: release-notes
+should_trigger:
+  - "write release notes for v2.4 from the merged PRs"
+  - "summarize what shipped this sprint for customers"
+should_not_trigger:
+  - "explain what this function does"
+  - "draft an email to the team about the outage"
+```
+
+Anthropic 指出 Sonnet 5.6 会“pulls more tools into its context”（把更多工具拉进上下文）。如果你的技能要与一大批 MCP 工具竞争，这就是重新运行触发测试而不是假定结果延续的理由。
+
+### 4. 尽可能把工作移入确定性脚本
+
+模型越强，就越容易让它即兴发挥写解析器或做版本号递增。对任何有标准答案的事情都要抵制这一点。校验 frontmatter 的脚本、linter、模式检查或测试命令，既给了模型可调用的东西，也给了你不依赖模型的通过/失败结果。更强的模型应该更可靠地调用你的脚本，而不是取代它。
+
+### 5. 检查运行框架中关于思考和 effort 的假设
+
+在你的框架里搜索任何禁用思考、设置了为旧模型调校的固定 `max_tokens`，或假定某个特定默认 effort 的地方。关闭思考的请求现在会报错。Low effort 的 Sonnet 5.6 运行可能需要更大的 `max_tokens`。
+
+### 6. 对敏感技能做回退审计
+
+对于接近安全、生物学、密码学或 LLM 研究的技能，在回退可见的情况下运行它们。一个会话用 `claude --safe-mode` 启动，另一个正常启动，然后比较。记录实际使用的模型。针对每个技能决定回退是否可接受，并写入文档。
+
+### 7. 检查权限与门控层面
+
+Claude Code 支持 `PreModelSwitch` 钩子，它们在请求的切换生效之前运行，可以阻止切换或要求你确认。如果你的团队用钩子来限制昂贵模型，请参阅我们的 [Claude Code 钩子示例](https://agentskills.codes/blog/claude-code-hooks-examples)，并评估 Opus 5.6 成为新默认值是否会改变你的门控所允许的内容。
+
+### 8. 为评测本身做预算
+
+Anthropic 说，从 12 月 21 日到 1 月 3 日太平洋时间下午 4 点，符合条件的付费套餐的使用上限最高提升到 2 倍，并有一次免费的累积重置，需在 12 月 24 日太平洋时间晚上 11:59 前使用，适用条款。如果你在符合条件的套餐上，这个窗口是运行大规模对比的低成本时机。这是套餐层面的，不是 API 定价。
+
+### 9. 确定升级规则并写下来
+
+定义把技能从 Sonnet 5.6 升级到 Opus 5.6（校验失败、低置信度标记、重试），以及从 Opus 5.6 升级到 Fable 5.2 的条件。把这条规则写在技能自己的文档中，可以让成本行为便于审查。
+
+### 清单一览
+
+| 步骤 | 完成标准 |
+|---|---|
+| 固定基线 | 旧模型运行结果以完整模型 ID 保存 |
+| 双 effort 对比 | 记录了两个新模型的通过率和每次通过运行的成本 |
+| 触发回归 | 正向和反向提示在两个模型上都通过 |
+| 确定性脚本 | 每个可检查的输出都有脚本，而不是模型判断 |
+| 框架审计 | 没有关闭思考的请求，已检查 token 上限 |
+| 回退审计 | 敏感技能会记录实际作答的模型 |
+| 钩子与门控 | 已针对新默认值复核模型切换门控 |
+| 升级规则 | 每个技能都有文档记录 |
+
+## 证据：官方说法与第三方说法
+
+下表把厂商的说法与独立方的说法分开，截至 2026 年 12 月 21 日。“官方”指 Anthropic 自己的公告、文档或账号。这里的“第三方”仅指通过自己的 X 账号发布信息的 Artificial Analysis。
+
+| 说法 | 谁说的 | 类型 | 对构建者的解读 |
+|---|---|---|---|
+| Opus 5.6 和 Sonnet 5.6 每 token 价格与 5.5 相同 | Anthropic 公告、模型概览、定价页面 | 官方 | 已在三个 Anthropic 页面上得到确认 |
+| 在默认 effort 下，Opus 5.6 以相近或更低的每任务成本胜过 Opus 5.5 | @claudeai 帖子串、公告 | 官方，厂商自行报告 | Anthropic 自己的图表，其中一张的成本是它自己的估算 |
+| Sonnet 5.6 在 Low effort 下胜过 Sonnet 5.5 且成本更低 | @claudeai 帖子串 | 官方，厂商自行报告 | 请在你自己的任务上以 Low 测试 |
+| Sonnet 5.6 在 Claude Code 默认级别下成本高出约 10% | Anthropic 公告 | 官方 | 适用于默认 effort；请检查你的工具负载 |
+| Opus 5.6 通过计算机操控完成拼图，5 次运行全部完成，Opus 5.5 为 0 次 | @claudeai 帖子串、公告 | 官方，厂商演示 | 受控演示，不是你的 UI |
+| Opus 5.6 在 max effort 下的 AA 智能指数为 65，比 Opus 5.5 高 10 分 | X 上的 Artificial Analysis | 第三方 | 独立的综合指标，并非针对技能 |
+| Opus 5.6 low 的得分高于 Opus 5.5 max（59 对 55） | X 上的 Artificial Analysis | 第三方 | 说明 effort 还有余地 |
+| Opus 5.6 xhigh 与 Fable 5.2 max 持平，每任务约 $3.35 对 $32.63 | X 上的 Artificial Analysis | 第三方 | 每任务成本是 Artificial Analysis 自己的度量 |
+| 两个新模型在 AA-Briefcase 上的得分都低于各自的 5.5 前代（1758 对 1789，1732 对 1804 Elo） | X 上的 Artificial Analysis | 第三方 | 在智能体知识工作上的一个反例；Anthropic 的文章没有突出这一点 |
+| Opus 5.6 在 AutomationBench-AA 上为 92%（Artificial Analysis）对比 AutomationBench 1.5 上为 63%（Anthropic 的表格） | X 上的 Artificial Analysis；Anthropic 公告 | 混合 | 基准测试变体不同，所以不要比较这两个数字 |
+| Opus 5.6 找出 75.4% 的已知漏洞，Opus 5.5 为 46% | Anthropic 公告，引用一位早期测试者 | 官方，测试者报告 | 该测试者还报告误报更多；引文没有说明当时安全防护是否开启 |
+| Opus 5.6 的 LLM 预训练分类器在不到 0.1% 的会话中触发 | Anthropic 公告 | 官方估计 | 你的工作负载可能不同；公告说仍在减少误报 |
+
+请注意 Artificial Analysis 对知识工作的说法。它报告“less progress in agentic knowledge work”（在智能体知识工作上进展较少），两个模型在 AA-Briefcase 上都低于各自的前代，在 GDP.pdf 上结果好坏参半。如果你的技能以文档型知识工作为主，这就是自己做对比而不是假定头条改进会延续到你这里的理由。
+
+## 有助于这项工作的注册表技能
+
+Agent Skills 注册表中的这些页面对应上面的清单。我们已确认每个页面在 2026 年 12 月 21 日都能打开。我们没有在新模型上运行过它们，也不声称它们能做到。
+
+- [agent-evaluation](https://agentskills.codes/skills/agent-evaluation)：测试和基准评估 LLM 智能体，包含行为契约和回归测试。适用于第 1 到 3 步。
+- [agentic-eval](https://agentskills.codes/skills/agentic-eval)：评估和改进智能体输出的模式。适用于给计划和评审质量打分。
+- [create-eval](https://agentskills.codes/skills/create-eval)：创建和管理 LLM 评测测试（为 HolmesGPT 构建，所以请改造其模式）。适用于为每个技能构建用例集。
+- [eval-harness](https://agentskills.codes/skills/eval-harness)：面向 AI 智能体的评测驱动开发，包含通过/失败指标、回归测试和基准套件。适用于第 1 和 2 步。
+- [claude-opus-4-5-migration](https://agentskills.codes/skills/claude-opus-4-5-migration)：Anthropic 用于把代码库和 API 调用迁移到 Opus 4.5 的技能。它针对的是较旧的模型，所以把它当作迁移技能应涵盖内容（模型 ID、参数、提示）的模板，而不是 5.6 工具。
+- [mcp-builder](https://agentskills.codes/skills/mcp-builder)：构建 MCP 服务器的指南，既然 Sonnet 5.6 会把更多工具拉进上下文，它对保持工具集精简很有参考价值。
+- [claude-code-guide](https://agentskills.codes/skills/claude-code-guide)：配置和使用 Claude Code 的指南，适合切换中涉及设置和提示的部分。
+- [agent-skill-creator](https://agentskills.codes/skills/agent-skill-creator)：根据自然语言描述生成跨平台智能体技能，是为你想在两个模型上测试的新技能提供的起点。
+
+延伸阅读，请参阅我们的[面向开发者的最佳 Claude Code 技能](https://agentskills.codes/blog/best-claude-code-skills-for-developers-2026)，以及同伴指南 [OpenAI Voyager 与 GPT-Ada 对技能构建者意味着什么](https://agentskills.codes/blog/openai-voyager-gpt-ada-for-skill-builders)，它从 Codex 一侧讨论了同样的准备问题。
+
+## 未知事项
+
+以下是截至 2026 年 12 月 21 日的未决问题，我们宁愿列出来也不愿猜测。
+
+- **你的技能的通过率。** 目前没有公开资料衡量 5.6 上的 SKILL.md 触发行为或技能遵循情况。本文中的每个数字都来自通用编码、综合指标或演示。
+- **安全防护在你的工作负载上会多频繁地触发。** Anthropic 给出的会话百分比是平均值。安全或生物学类仓库遇到回退的频率可能远高于 0.5%。
+- **安全防护是否会收窄，何时收窄。** Anthropic 说它预期会“narrow the safeguards as we reduce false positives over time”（随着误报逐渐减少而收窄防护），并说正在制定一个关于分阶段披露密码学发现的长期框架，但没有给出日期。
+- **关于 Sonnet 5.6 与 LLM 研究的出入。** Anthropic 的公告说 Sonnet 5.6 没有预训练分类器，而 Claude Code 的回退表在 Sonnet 5.6 的 LLM 研究一栏里列出了 Sonnet 5 作为回退。仅凭这些页面我们无法判断哪个才是实际生效的。
+- **Bedrock 和 Google 托管的 ID。** 模型概览没有给出这两个新模型在 Amazon Bedrock 或 Google 托管的 Claude Models on Google Cloud 上的 ID，而发布文章说它们在所有平台上可用。请核对你的提供方。
+- **Fable 5.2 的默认 effort。** 模型概览为 Fable 5.2 列出 `high`，而 Claude Code 的模型配置页面在默认值中为 Fable 5.2 列出 `medium`。这不影响 Opus 5.6 或 Sonnet 5.6，但在你升级到它时会有影响。
+- **回退设置对 Artificial Analysis 运行产生了什么影响。** Artificial Analysis 说，它的智能指数评测在全部五个 effort 级别下运行，并启用了 Anthropic 的默认回退。回退多频繁地改变了得分，并没有说明。
+- **原生 Claude Platform 上的快速模式。** Anthropic 说 Opus 5.6 的快速模式在 Google Cloud 上可用，即将登陆原生平台，价格为每百万 token $8 和 $40。
+- **独立的技能级基准测试。** 第一天我们没有找到任何一个。预期它们稍后会出现，对任何只给出数字而不说明方法的内容都要打折扣。
+
+## 结论
+
+先在 Opus 5.6 上运行技能，然后再一步步往下降。这是文档给出的建议，也是最安全的顺序，因为它把“技能本身有问题”与“模型太小”区分开来。一旦某个技能在 Opus 5.6 上通过，就在同一评测集上以 medium 和 low effort 测试 Sonnet 5.6，只有在通过率保持不变且每次通过运行的成本更低时，才把技能降下去。Anthropic 为 Sonnet 5.6 给出的例子，即重复性的检查和编辑，是最该先看的地方。
+
+对 Claude Code，更新到 v2.1.354，在 CI 中显式设置模型，并对任何你想信任的对比固定完整 ID。对 API 配置，更改模型 ID，停止发送关闭思考的请求，并查询你所用提供方的 ID。对于任何接近安全、生物学、密码学或 LLM 研究的内容，把安全防护当作设计约束：记录哪个模型作答，并在向用户承诺技能对他们可用之前，先读一遍上文所引用的 Anthropic 原话。
+
+这一切的诚实局限在于，证据是新的，大多由厂商自行报告，而且针对的是通用工作。在综合指数上最好的模型，不保证在遵循你的 SKILL.md 方面也最好。对你的技能而言，唯一算数的证据是你自己的评测集。
+
+## FAQ
+
+### Claude Opus 5.6 和 Sonnet 5.6 的模型 ID 是什么？
+
+在 Claude API 上，它们是 `claude-opus-5-6` 和 `claude-sonnet-5-6`，依据 Anthropic 截至 2026 年 12 月 21 日的模型概览。Microsoft Foundry、Claude Platform on AWS 和 Claude Models on Google Cloud（Anthropic 托管）使用相同的 ID。概览中没有给出这两个模型在 Amazon Bedrock 或 Google 托管的 Claude Models on Google Cloud 上的 ID，所以请查看你所用提供方的当前列表。
+
+### Opus 5.6 和 Sonnet 5.6 比 5.5 模型更贵吗？
+
+按 token 计算，不贵。Anthropic 的公告和定价页面把 Opus 5.6 列为每百万 token 输入 $4、输出 $20，Sonnet 5.6 为 $2 和 $10，与 Opus 5.5 和 Sonnet 5.5 相同。不过你的每任务成本仍可能变化。Anthropic 说 Sonnet 5.6 在 Claude Code 默认级别下成本高出约 10%，因为它会把更多工具拉进上下文，同时它报告 Opus 5.6 在默认 effort 下每任务成本更低。Artificial Analysis 把节省归因于每任务使用更少的 token。
+
+### 我需要哪个版本的 Claude Code？
+
+文档说，使用 Opus 5.6 和 Sonnet 5.6 需要 Claude Code v2.1.354 或更高版本。运行 `claude update`。自 v2.1.354 起，`opus` 别名解析为 Opus 5.6，`sonnet` 解析为 Sonnet 5.6，某些提供方、组织限制和快速模式有例外。
+
+### 我的技能该用 Opus 5.6 还是 Sonnet 5.6？
+
+按 Anthropic 文档的建议先从 Opus 5.6 开始，然后在边界清晰的高吞吐技能上，以 medium 和 low effort 测试 Sonnet 5.6。只有在通过率保持且每次通过运行的成本更低时才保留 Sonnet 5.6。分类和路由步骤用 Haiku 5.5，只有当你在 Opus 5.6 更高 effort 下的评测仍不达标时才使用 Fable 5.2。
+
+### 新的安全防护会拦截我的安全或研究类技能吗？
+
+可能会，Anthropic 也说某些无害的请求可能被拦截。这些防护涵盖生物学、网络安全、密码学，以及在 Opus 5.6 上的 LLM 预训练研究。在 Claude Code 中，被标记的请求可以在较早的模型上重新运行（例如 Opus 5.6 上网络安全类的回退是 Opus 4.8），而不是被拒绝。Cyber Verification Program 和 Life Sciences Verification Program 面向需要更广泛访问权限的专业人员，但文档说 Cyber Verification Program 不会解除密码分析标记。请在记录模型的情况下测试你的技能。
+
+### 为什么我的会话启动时用的模型和我选的不一样？
+
+文档列出了几个原因。模型选择遵循优先级顺序（`/model`，然后 `--model`，然后 `ANTHROPIC_MODEL`，然后 `model` 设置，然后 `ANTHROPIC_DEFAULT_MODEL`）。恢复的会话会保留它被保存时的模型。组织默认值或限制可能生效，快速模式也可能让 `opus` 别名解析为更早的版本。运行 `/status` 查看正在使用的模型，并在 CI 中显式设置模型。
+
+### 更好的计算机操控意味着我可以放弃脚本化的 UI 自动化吗？
+
+不能。Anthropic 的证据是一个受控的拼图演示，其中 Opus 5.6 五次运行全部完成，Opus 5.5 一次也没完成，外加一个 Blender 任务。这表明视觉任务中被放弃的情况更少，而不是说明在你的特定界面上就可靠。对不能出错的步骤保留确定性脚本，在难以脚本化的地方使用计算机操控，并通过多次重复运行来测量完成率。
+
+### 我还能继续使用 Opus 5.5 和 Sonnet 5.5 吗？
+
+可以。Anthropic 说它们仍然可用，并保留现有的分类器，你可以用完整 ID（例如 `claude-opus-5-5`）固定它们作为基线。它们也会作为新模型上某些被标记请求的回退目标出现。
+
+## 来源
+
+所有页面均于 2026 年 12 月 21 日打开，所有帖子均于当天核对。
+
+- Anthropic，[Claude Opus 5.6 and Claude Sonnet 5.6](https://www.anthropic.com/news/claude-opus-5-6-and-sonnet-5-6)（2026 年 12 月 21 日）：公告、安全防护、定价、可用性、测试者引文。
+- Anthropic，[system cards](https://www.anthropic.com/system-cards)：公告指向 Claude Opus 5.6 和 Claude Sonnet 5.6 的系统卡，以获取完整的安全与对齐结果。我们依赖公告中的摘要，而不是完整的系统卡。
+- Claude Platform Docs，[Models overview](https://docs.claude.com/en/docs/about-claude/models/overview)：模型 ID、价格、effort 默认值、退役日期。
+- Claude Platform Docs，[Pricing](https://docs.claude.com/en/docs/about-claude/pricing)：缓存、批处理、快速模式、工具调用和计算机操控定价。
+- Claude Code Docs，[Model configuration](https://docs.claude.com/en/docs/claude-code/model-config)：别名、版本历史、effort 级别、回退表、`switchModelsOnFlag`、`--safe-mode`。
+- [@claudeai](https://x.com/claudeai/status/2135097185549070631)，发布帖，2026 年 12 月 21 日。
+- [@claudeai](https://x.com/claudeai/status/2135097188522901882)，默认 effort 下的每任务成本，2026 年 12 月 21 日。
+- [@claudeai](https://x.com/claudeai/status/2135097195284324682)，计算机操控与拼图测试，2026 年 12 月 21 日。
+- [@claudeai](https://x.com/claudeai/status/2135097200468177302)，可用性与相同的每 token 价格，2026 年 12 月 21 日。
+- [@ArtificialAnlys](https://x.com/ArtificialAnlys/status/2135099265554997386)，Artificial Analysis 对 Opus 5.6 和 Sonnet 5.6 的结果，2026 年 12 月 21 日。
+- Artificial Analysis，[Intelligence Index](https://artificialanalysis.ai/evaluations/artificial-analysis-intelligence-index)：方法论页面。本文中的数据来自上面的 @ArtificialAnlys 帖子。
+- AI Simplified，[Opus 5.6 vs GPT-6.3 Astra: Who wins?](https://www.youtube.com/watch?v=vZw3C1OoQpk)，该频道的 YouTube 对比视频（创作者自己的测试）。
+- Agent Skills，[Opus 5.5 vs Sonnet 5.5 for agent skills](https://agentskills.codes/blog/opus-5-5-vs-sonnet-5-5-for-agent-skills)，上一代的路由指南。

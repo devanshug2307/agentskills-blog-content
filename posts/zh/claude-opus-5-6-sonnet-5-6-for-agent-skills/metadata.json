@@ -1,0 +1,22 @@
+{
+  "title": "Claude Opus 5.6 与 Sonnet 5.6 如何选：哪个模型该运行你的智能体技能、Claude Code 和 MCP 工具",
+  "slug": "claude-opus-5-6-sonnet-5-6-for-agent-skills",
+  "category": "Guides",
+  "description": "智能体技能、Claude Code 和 MCP 工具该用 Opus 5.6 还是 Sonnet 5.6：路由表、模型 ID、安全防护回退，以及现有技能的重新评测清单。",
+  "publishedDate": "2026-12-21",
+  "author": "Agent Skills",
+  "keywords": [
+    "Claude Opus 5.6",
+    "Claude Sonnet 5.6",
+    "Opus 5.6 对比 Sonnet 5.6",
+    "Claude Code Opus 5.6",
+    "智能体技能 Claude 5.6",
+    "Claude 5.6 模型路由",
+    "Claude 5.6 安全防护",
+    "MCP Claude Sonnet 5.6",
+    "SKILL.md 评测",
+    "Claude Code 模型配置"
+  ],
+  "hero": "https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/claude-opus-5-6-sonnet-5-6-for-agent-skills/hero.png",
+  "draft": false
+}
