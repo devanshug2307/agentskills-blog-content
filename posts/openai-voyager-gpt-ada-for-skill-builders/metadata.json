@@ -1,0 +1,22 @@
+{
+  "title": "What OpenAI Voyager and GPT-Ada mean for agent skills, Codex workflows and MCP servers",
+  "slug": "openai-voyager-gpt-ada-for-skill-builders",
+  "category": "Guides",
+  "description": "OpenAI Voyager puts GPT-Ada in Codex for partners. What carries over for skills, AGENTS.md and MCP servers, a prep checklist, and what is still unknown.",
+  "publishedDate": "2026-12-21",
+  "author": "Agent Skills",
+  "keywords": [
+    "OpenAI Voyager",
+    "GPT-Ada",
+    "GPT-Ada Codex",
+    "agent skills GPT-Ada",
+    "AGENTS.md",
+    "Codex skills",
+    "MCP server",
+    "skill evals",
+    "frontier model skills checklist",
+    "GPT-Ada access"
+  ],
+  "draft": false,
+  "hero": "https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/openai-voyager-gpt-ada-for-skill-builders/hero.png"
+}

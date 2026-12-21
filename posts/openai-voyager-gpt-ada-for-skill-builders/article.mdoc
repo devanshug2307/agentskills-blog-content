@@ -1,0 +1,336 @@
+On December 21, 2026, OpenAI announced Voyager, a program that gives selected companies and research organizations early access to models that are not yet generally available. The first model in it is GPT-Ada. If you maintain agent skills, an AGENTS.md file or an MCP server, the useful question is not how impressive the demos are. It is what happens to your setup when a much stronger model shows up behind the same Codex surface you already use, and what you should fix now so that day goes well.
+
+This guide is written for builders, not for people following the news. It separates what OpenAI's own documentation says about how skills, AGENTS.md and MCP work in Codex from what we can only infer, reads the official demos for lessons about long-horizon skill design, gives a preparation checklist you can run this week, and is blunt about the fact that most readers cannot use GPT-Ada yet. Everything is dated December 21, 2026, and every claim is labelled as official, third-party or inference.
+
+{% youtube id="L6FFoIr_qOU" title="GPT-Ada Might Be OpenAI's Most Powerful Model Yet" /%}
+
+*Video: the AI Simplified channel's explainer on GPT-Ada, for orientation before the builder-specific detail below.*
+
+{% x id="2135014448427565210" /%}
+
+{% callout type="tip" %}
+Short version: nothing in OpenAI's announcement says your skills, AGENTS.md files or MCP servers need rewriting. Partners get GPT-Ada in Codex, the API and partner platforms, so the plumbing you already maintain is the plumbing it will use. What changes is how much a model can do per instruction, which makes your evals, scripts, permissions and spend limits matter more, not less. Access is application-based, pricing is not stated, and most builders will be waiting.
+{% /callout %}
+
+## What the announcement tells a builder
+
+Strip the announcement down to the facts that affect your repository. OpenAI's post on X says partners will be able to use GPT-Ada in Codex, the API and through partner platforms, and that they can work with OpenAI researchers on experiments with models still in development. The Voyager page says the program is meant to give partners "access to emerging AI capabilities" and to work alongside them on new ones, "including some that may be unique to each partnership." It also frames the whole thing as iterative deployment: what OpenAI learns from partners feeds the models that eventually reach everyone.
+
+{% x id="2135014450201866431" /%}
+
+Two details matter more than the headline. First, the delivery surface is not a new product. Codex is the interface OpenAI itself used for its engineering demos, and the company says its own engineers gave Codex access to GPUs and a simple prompt for the kernel work. Second, the phrase "iterative deployment" is the only public statement about the path from Voyager to general availability. There is no date, no price and no list of tiers. We come back to that under what is unknown.
+
+GitHub also said on December 21 that GPT-Ada is in private preview in GitHub Copilot for a limited group of customers, usable in the Copilot app, CLI and VS Code, with access expanded gradually "as capacity and safeguards allow." Google Cloud said invited enterprise customers can run approved applications with GPT-Ada on its platform. Three surfaces (Codex and the API, Copilot, Google Cloud) all share one pattern: invitation first, general access later. If you ship skills to other people's agent clients, you will meet GPT-Ada through whichever of these they happen to have.
+
+## What carries over when a stronger model sits behind Codex
+
+The most practical thing OpenAI's documentation gives us is a description of how Codex consumes skills and instructions. Those mechanics belong to the Codex client, not to a model, so the safe working assumption is that they stay the same when the model changes. That is an inference, and OpenAI has not published a Voyager-specific skills guide, but it is a well-grounded one: the docs describe loading behavior in terms of the client and its configuration.
+
+### Skills
+
+The Codex skills documentation says a skill is a directory with a `SKILL.md` file that must include `name` and `description`, plus optional `scripts/`, `references/`, `assets/` and an `agents/openai.yaml`. It describes progressive disclosure: Codex starts with a list of available skills and reads the full `SKILL.md` only when it selects one. Codex can invoke a skill explicitly (type `$` or run `/skills` in the CLI or IDE extension) or implicitly.
+
+Three details in that page deserve your attention if a stronger model is coming:
+
+- **The initial skill list is budgeted.** Per the docs, by default Codex uses up to 2% of the model's context window for all skill names and locations combined, with an 8,000-character fallback when the window size is unknown. If the list exceeds the limit, Codex shortens descriptions first and then omits skills with a warning.
+- **Descriptions may not be in the list at all.** The docs say that starting in Codex CLI 0.176.0 the default list includes only names and locations, to keep the prompt short and to prevent unrelated descriptions from triggering a skill. Their advice: if a task appears only in the description, mention the skill explicitly or give it a name that describes the task (rename `release` to `write-release-notes`). You can restore descriptions with `omit_skill_descriptions = false` under `[features]` in `~/.codex/config.toml`.
+- **Names are the trigger surface.** A smarter model does not change this rule. A skill called `helper` will be skipped by a frontier model for the same reason it is skipped by a smaller one.
+
+### AGENTS.md
+
+The AGENTS.md guide describes a discovery chain that Codex builds when it starts: a global file in the Codex home directory (`AGENTS.override.md` if present, otherwise `AGENTS.md`), then one file per directory from the project root down to the working directory, concatenated root to leaf so files closer to the working directory win. Codex stops adding files once the combined size reaches `project_doc_max_bytes`, which is 32 KiB by default.
+
+For a long-running model, that 32 KiB ceiling is a design constraint. The guide says that when instructions are truncated you should raise the limit or split guidance across nested directories. A stronger model will not rescue instructions that were silently cut off. The same guide gives you a verification command that is worth running before any model upgrade:
+
+```bash
+codex --ask-for-approval never "Summarize the current instructions."
+```
+
+Per the docs, Codex should echo guidance from the global and project files in precedence order. If it does not, fix discovery before you blame the model.
+
+### MCP servers
+
+The skills documentation says plugins can bundle skills together with MCP server configuration, and that a skill can declare tool dependencies in `agents/openai.yaml`. The example in the docs declares an MCP dependency like this:
+
+```yaml
+policy:
+  allow_implicit_invocation: false
+
+dependencies:
+  tools:
+    - type: "mcp"
+      value: "openaiDeveloperDocs"
+      description: "OpenAI Docs MCP server"
+      transport: "streamable_http"
+      url: "https://developers.openai.com/mcp"
+```
+
+Two consequences for MCP authors. A skill that depends on your server can state that dependency declaratively, which makes the pairing testable. And `allow_implicit_invocation: false` is a switch you can use to keep a high-impact skill from firing unless someone names it, which is a sensible default for any skill that touches production while you are still learning what a new model does with it.
+
+### What probably changes (inference)
+
+Nothing in the docs describes model-specific skill behavior, so treat the following as hypotheses to test, not facts:
+
+- A stronger model may read more of your references before acting, or follow longer `SKILL.md` files more faithfully. That helps a well-written skill and amplifies a badly written one.
+- It may choose to run a script you provided, or to write its own. Whether it respects "use the bundled script, do not reimplement" depends on how plainly the skill says so.
+- It may take more steps per task. More steps means more tool calls against your MCP server, so rate limits, idempotency and error messages that a model can act on become your server's real quality bar.
+
+## What the official demos suggest about long-horizon skill design
+
+OpenAI's demos are marketing material and should be read as such. They are also unusually detailed about how the work was set up, which is exactly what a skill author can reuse. Here is what each one says about structure. Where I draw a lesson, it is my reading, not OpenAI's.
+
+### The JavaScript engine: constraints, tests and a short prompt
+
+OpenAI says one engineer on the Codex team used GPT-Ada to build a JavaScript engine in two days, written in safe Rust, and open-sourced the experimental result as `jillclimb` (the GitHub repository lists Apache 2.0 and describes itself as an experimental project shared early, "as is"). The setup details on the Voyager page are the interesting part:
+
+- The engineer set the initial design, chose the tests, and required safe Rust with no standard library or external dependencies.
+- Agents divided up the work, built the engine and ran the tests, with only sporadic guidance.
+- The engineer used 2,130 words across 88 messages to reach a conformance pass rate above 98%, and 4,157 words across 178 messages for all the outputs described. Agents wrote over 375,000 non-empty lines of code and tests.
+- About 70 agents ran at a time, for more than 3,000 cumulative agent-hours, using an average of about 270 CPUs.
+
+The lesson is about where human effort went. Not into prose instructions, but into three things that a skill can encode: a design constraint set (safe Rust, no dependencies), a test suite as the definition of done, and a loop that keeps running tests. OpenAI's own summary says the model's architectural judgment let them "provide a set of constraints and a goal, so agents could do the work."
+
+For a skill author, that points to a template: a short `SKILL.md` that states the goal and hard constraints, a `scripts/` folder with the test or verification command, and a `references/` folder for the spec. If your skills are mostly step-by-step narration, a stronger model may be underused, and if they contain no verification step, a faster model only produces wrong answers faster.
+
+The page also mentions why OpenAI wanted its own engine: its products let models write JavaScript to call tools (the page calls this Programmatic Tool Calling or Code Mode, offered since March and the default since GPT-5.6), and they needed secure in-process execution and versioned snapshots of runtime state. For MCP builders, that is a window into how OpenAI thinks about long-running tool programs: waiting, pausing and resuming are first-class concerns. If your MCP tools are slow or stateful, expect them to be called by programs that wait on them.
+
+### Kernel optimization: hardware access, a metric and parallel experiments
+
+For the GPU work, OpenAI says an engineer gave Codex access to GPUs along with a simple prompt to speed up existing code while preserving model quality, and the model coordinated a team of agents running experiments in parallel, rewriting kernels and changing how they were scheduled. The published outcomes (a throughput gain above 30% for GPT-6.3 Astra in Codex at comparable latency, and the SemiAnalysis-validated claim about a hardware bill) are vendor-reported, and the second is explicitly conditional: "as little as $28 million" for a $100 million bill, "depending on the target generation speed."
+
+The design lesson is that the task had an objective function the agent could measure: throughput at fixed quality. Skills that work well with long-running agents give them the same thing. "Improve this module" is a wish. "Reduce p95 latency of this endpoint without failing the existing test suite, and print the number after each attempt" is a task.
+
+### Blender and games: the model builds its own tools
+
+The game development post is the one most relevant to MCP builders, because it describes tools being built on the fly. OpenAI says it used Codex to build a custom tool called Character Studio, so artists could adjust a character's eyebrows, eyelids and mouth independently, and used GPT-Ada in Codex to build another tool for plotting a quest on a 3D map. It says that an hour after giving the model the map and accompanying details, the team was playing through the quest. The same post says it used GPT-Ada in Codex to create and animate a wooden helmet and duck in four hours, and that it built two games in two weeks.
+
+The pattern: when the model can write a small purpose-built tool, the human interface to the work improves. If you run an MCP server for Blender, Unity or Unreal, the implication (my inference) is that agents will lean on your server for primitives and write glue around it. That favors small, composable, well-described tools over a single large "do everything" tool.
+
+### What the demos do not show
+
+None of the demos shows a failure, a rerun count or a cost. OpenAI says the launch video came "from a single prompt" and that it iterated on the prompt first, "but the entire video came from one run." The rally car scene came from a "candidate model for Voyager," not necessarily GPT-Ada itself. The page does not say how many attempts preceded the published results, so use them as existence proofs, not as expectations for your own workload.
+
+## Evidence: official claims versus third-party claims
+
+The table below lists the claims that matter to builders, who made them and how much weight each deserves as of December 21, 2026. "Official" means OpenAI's own post or page. "Third-party" means an organization outside OpenAI reporting its own measurement or opinion. Social posts by individuals are not treated as evidence.
+
+| Claim | Who says it | Type | Reading for a builder |
+|---|---|---|---|
+| Partners can use GPT-Ada in Codex, the API and partner platforms | OpenAI post on X | Official | Your existing Codex and API setups are the delivery path |
+| Agents using GPT-Ada raised GPT-6.3 Astra throughput in Codex by more than 30% at comparable latency | OpenAI Voyager page | Official, vendor-reported | Internal workload, no public reproduction |
+| GPT-Ada code could cut a $100M hardware bill to as little as $28M, depending on generation speed | OpenAI, "validated by SemiAnalysis" | Official claim citing a third party | Conditional on the target generation speed |
+| JavaScript engine built in two days, 2,130 words across 88 messages, over 98% conformance | OpenAI Voyager page, open-source repo | Official, partly inspectable | Code is public (jillclimb), so you can read it and run its tests |
+| GPT-Ada scores 37.1 (persistent mode) on the GDPx chip-design benchmark versus 15.6 for Claude Fable 5.2 | OpenAI Voyager page | Official, vendor-reported | Chip design, not general coding |
+| GDPx 33.6% for GPT-Ada, up from 11.9% for Opus 5.5 at the start of November | SemiAnalysis on X | Third-party | Different figure from 37.1 on the same benchmark family; the reason is not stated |
+| 38.31 out of 100 on the Vals RSI Index, a 9.30 point jump from GPT-6.2 Astra | Vals AI on X, after pre-release testing | Third-party | Measures AI-research automation, not skill-following |
+| Access terms require use-case approval, eligibility checks, geographic requirements and extra restrictions | @Da7_Tech on X | Third-party, individual's reading | Unverified by us; check the terms yourself if you apply |
+| Private preview in GitHub Copilot for a limited group of customers | GitHub on X | Official (GitHub) | Confirms gradual, capacity-limited rollout |
+| Pricing | Not stated | None | Do not plan budgets around any number |
+
+Two cautions. First, the 37.1 and 33.6 figures should not be merged or averaged. OpenAI's page notes that GPT-Ada and GPT-6.3 Astra used Persistent mode while Claude Fable 5.2 and GPT-6.2 Astra used Max reasoning, and the SemiAnalysis post compares against a different model at a different date. Whether the two scores are on the same version of the benchmark is not stated. Second, nearly every performance number is vendor-reported, with independent testing limited to Vals AI's pre-release measurement and SemiAnalysis's benchmarks. Neither tests the thing skill authors care about most: how reliably the model follows a long `SKILL.md` and uses your tools.
+
+{% x id="2135032960168394769" /%}
+
+## A checklist for preparing skills for a frontier model
+
+None of this is specific to GPT-Ada. It is what you would do before swapping any significantly stronger model into a working agent setup, anchored to the practices in OpenAI's own Codex documentation. The skills docs list their best practices plainly: keep each skill focused on one job, prefer instructions over scripts unless you need deterministic behavior or external tooling, write imperative steps with explicit inputs and outputs, and test prompts that should select the skill and similar prompts that should skip it.
+
+### 1. Evals: write the test before the upgrade
+
+The docs' best-practice list already contains the core of an eval: prompts that should trigger the skill and prompts that should not. Turn that into a file you can run against any model.
+
+- Collect 15 to 25 cases per skill from real tasks, including at least five that should not trigger the skill.
+- Define pass conditions a script can check: the final file exists, the test suite passes, the tool call sequence contains the expected call, no forbidden path was touched.
+- Run each case several times. A stronger model that passes 7 of 10 runs still has a reliability problem you want to see before users do.
+- Record tool calls per case and wall-clock time, not only pass rate. A model that passes by making many more calls to your MCP server is a cost and rate-limit event.
+
+The harness can be dull. Here is the shape in a few lines of Python, assuming you have a function that runs your agent on a prompt and returns a result object:
+
+```python
+import json, statistics
+
+def run_suite(cases, run_agent, repeats=5):
+    report = []
+    for case in cases:
+        results = [run_agent(case["prompt"]) for _ in range(repeats)]
+        passed = [case["check"](r) for r in results]
+        report.append({
+            "id": case["id"],
+            "pass_rate": sum(passed) / repeats,
+            "tool_calls_median": statistics.median(r.tool_calls for r in results),
+            "seconds_median": statistics.median(r.seconds for r in results),
+        })
+    return report
+
+print(json.dumps(run_suite(CASES, run_agent), indent=2))
+```
+
+Pass rate, median tool calls and median seconds per case are enough to compare two models honestly.
+
+### 2. Deterministic scripts: let the model call, not reinvent
+
+The Codex docs say to prefer instructions over scripts unless you need deterministic behavior or external tooling. A frontier model raises the stakes of the exception. Anything that must be exactly right (a migration, a release step, a format conversion, a signature check) belongs in `scripts/`, with the `SKILL.md` saying plainly to run it and not to rewrite it. A more capable model is more likely to improvise a replacement if you do not forbid it.
+
+Give scripts explicit exit codes and one-line failure messages. A long-running agent that gets a clear failure from a script can recover on its own. One that gets a stack trace spends its budget interpreting it.
+
+### 3. Tool permissions: assume it will try more
+
+Longer autonomous runs mean more chances to touch something you did not intend. The docs give you several controls, and the AGENTS.md guide shows how to encode the working agreement in plain text. A starting point:
+
+```markdown
+## Working agreements
+
+- Run the test suite after every change and report the result.
+- Ask for confirmation before adding new production dependencies.
+- Never modify files under infra/ or .github/ without asking.
+
+## Code Review Rules
+
+- Flag any change that touches migrations without a rollback note.
+```
+
+The guide uses nearly this form: working agreements such as running `npm test` after JavaScript changes and asking before adding production dependencies, plus a `## Code Review Rules` section in the AGENTS.md closest to the code it governs. Add `allow_implicit_invocation: false` to skills that have side effects, so they run only when a person names them. And disable skills you do not need with a `[[skills.config]]` entry in `~/.codex/config.toml`:
+
+```toml
+[[skills.config]]
+path = "/path/to/skill/SKILL.md"
+enabled = false
+```
+
+For your own MCP server, apply the same thinking on the server side: scope each tool to the narrowest action, make destructive tools separate from read tools, and require an explicit parameter for anything irreversible. Do not rely on the client's model to be careful.
+
+### 4. Cost controls: more capable does not mean cheaper per task
+
+OpenAI has not stated GPT-Ada pricing. The Voyager page does describe workloads that run for thousands of agent-hours, which is a signal about the scale of work the model is aimed at, not a price. For your own budgeting:
+
+- Cap runs by wall-clock time and by tool-call count in your harness, not just by tokens.
+- Keep the initial skill list small. Per the docs, skill names and locations share up to 2% of the context window, and descriptions count toward the same limit if you turn them back on.
+- Split a large AGENTS.md across nested directories rather than letting it hit the 32 KiB cap and truncate.
+- Treat your MCP server's rate limits as part of the budget. Agents that run in parallel, as in the OpenAI demos, will multiply request volume.
+
+Our earlier guide on [Codex usage limits for agent workflows](https://agentskills.codes/blog/codex-usage-limits-agent-workflows) covers how plan limits interact with long runs, and [how to route work between models in agent skills](https://agentskills.codes/blog/gpt-6-model-routing-for-agent-skills) covers sending cheap steps to cheap models, which matters more once an expensive model exists.
+
+### 5. Trigger hygiene: names, descriptions and scope
+
+Because Codex may omit descriptions from the initial list, test your skills by name. Rename vague skills to describe the task. Keep each skill to one job. Then rerun your should-not-trigger cases, because a model that reasons more may find more reasons to apply a skill that was meant to stay quiet.
+
+### Checklist at a glance
+
+| Step | Done when | Source of the practice |
+|---|---|---|
+| Eval set | 15 to 25 cases per skill, at least 5 negative cases, scripted checks | Codex skills docs (test selecting and skipping prompts) |
+| Instruction discovery | The "Summarize the current instructions" check echoes global and project files | Codex AGENTS.md guide |
+| Size limits | Combined AGENTS.md under `project_doc_max_bytes` or split by directory | Codex AGENTS.md guide |
+| Deterministic steps | Critical operations live in `scripts/` with clear exit codes | Codex skills docs (instructions versus scripts) |
+| Invocation policy | Side-effect skills set `allow_implicit_invocation: false` | Codex skills docs (`agents/openai.yaml`) |
+| Skill names | Task-describing names, descriptions say when to skip | Codex skills docs (0.176.0 note) |
+| Spend guardrails | Caps on time, calls and parallelism in your harness | Our recommendation, not an OpenAI requirement |
+
+## Access reality: who can use it today
+
+The Voyager page ends with an invitation: "If your organization is interested in being part of OpenAI Voyager, please get in touch." The game development post says the same: studios that want to try the models in Codex can register interest. That is the only access route OpenAI describes. It is a program for organizations, and the words "companies and research organizations" appear throughout. There is no mention of individual developers, free tiers, plan tiers or a waitlist date.
+
+One X user, @Da7_Tech, wrote that they had read the access terms and that OpenAI wants to know what you will work on and what you need, approves use cases one by one, and requires an eligibility check, geographic requirements and additional usage restrictions. We have not independently confirmed those terms, and the post is one person's reading and a critical one, so treat it as a lead to check, not as a fact. The practical advice is the same either way: if you apply, read the terms before you commit engineering time.
+
+{% x id="2135031278906880051" /%}
+
+For most people reading this, the realistic plan is to prepare, not to wait idle. Build the evals now with the model you have. When a general release arrives, the first hour of testing will be a rerun, not a new project. In the meantime, the GitHub Copilot private preview and Google Cloud's invited-customer program are further routes some teams may have through their existing vendors, but both are described as limited.
+
+## What is unknown
+
+The following are not stated in the sources reviewed, and we have not guessed at them:
+
+- **Price.** No per-token, per-seat or program fee is stated.
+- **General availability date or tier.** OpenAI says it will bring learnings to models "available to everyone as quickly and safely as we can," with no timeline.
+- **Whether GPT-Ada appears in standard Codex model pickers.** The announcement says partners can use it in Codex. It does not describe how a partner selects it.
+- **Skill-specific behavior.** No source measures GPT-Ada on skill selection, long `SKILL.md` following, or MCP tool-call efficiency.
+- **Rate limits and context size.** Neither is stated.
+- **Safety terms for agent use.** The page notes that robotics work "will demand considerably higher standards of safety and reliability," but gives no operational terms for agent builders.
+- **Reproducibility.** The only inspectable artifact is `jillclimb`. The kernel, chip and game results are not independently reproducible from public materials.
+
+## Registry skills that fit this preparation work
+
+These pages from the Agent Skills registry map to the checklist above. All were confirmed to load on December 21, 2026. We have not run them against GPT-Ada, which nobody outside the program can do yet.
+
+- [agentic-eval](https://agentskills.codes/skills/agentic-eval): patterns for evaluating and improving agent outputs, including self-critique loops. Fits step 1.
+- [create-eval](https://agentskills.codes/skills/create-eval): guides writing eval test cases from a request. Fits building your case set.
+- [eval-harness](https://agentskills.codes/skills/eval-harness): an eval-driven development framework for Claude Code sessions, useful for the structure of pass criteria even if you run Codex.
+- [promptfoo-evaluation](https://agentskills.codes/skills/promptfoo-evaluation): sets up and runs LLM evaluations with Promptfoo, handy for comparing two models side by side.
+- [mcp-builder](https://agentskills.codes/skills/mcp-builder): a guide for building well-designed MCP servers, relevant to the tool-scoping advice in step 3.
+- [mcp-security-scan](https://agentskills.codes/skills/mcp-security-scan): scans MCP servers, tools, prompts and resources for vulnerabilities, a reasonable gate before you let a more autonomous agent call your server.
+- [codex-code-review](https://agentskills.codes/skills/codex-code-review): code reviews with the Codex CLI, a candidate second-pair-of-eyes step for agent-written diffs.
+
+For broader context, see [best Codex skills in 2026](https://agentskills.codes/blog/best-codex-skills-2026), [AGENTS.md examples](https://agentskills.codes/blog/agents-md-examples), and our guide to [testing a local model behind your skills](https://agentskills.codes/blog/muse-glimmer-1-5-local-agent-skills), which uses the same case-set method from the other direction.
+
+## Verdict
+
+For builders, Voyager is a signal more than a tool. The signal: OpenAI expects frontier models to run long, parallel, tool-heavy sessions in Codex, and its showcase projects were organized around constraints, tests and measurable objectives, not around long instructions. The tool itself is out of reach for most people today.
+
+What to do depends on who you are:
+
+- **Skill authors:** run the checklist. The work (evals, scripts, invocation policy, size limits) pays off with the model you have and with whichever one arrives next.
+- **MCP server maintainers:** assume heavier, more parallel, more autonomous callers. Narrow your tools, make errors actionable, and publish rate limits.
+- **Teams considering the program:** read the access terms in full, ask what happens to your data and use case, and do not budget until pricing exists.
+- **Everyone else:** do not rewrite anything because of this announcement. There is no evidence in the sources that you need to.
+
+The weakest part of the story is independent evidence. Most numbers are OpenAI's own, the third-party measurements cover narrow domains, and none tests skill following. Revisit this guide when someone outside the program publishes a skills-focused evaluation.
+
+## FAQ
+
+### What are OpenAI Voyager and GPT-Ada?
+
+Voyager is an OpenAI program that gives selected companies and research organizations early access to emerging models and capabilities. GPT-Ada is the first model offered through it, named after Ada Lovelace. This guide covers the builder-side implications, not the full launch details.
+
+### Do my existing skills work with GPT-Ada?
+
+OpenAI has not published a statement about skills compatibility specific to GPT-Ada. The Codex documentation describes skills as `SKILL.md` directories that the Codex client discovers and loads, which suggests the format stays the same behind a different model. That is an inference. Test with your own cases once you have access.
+
+### Will AGENTS.md instructions still be read?
+
+The AGENTS.md guide describes discovery as a property of Codex: it builds an instruction chain when a run starts, concatenates files from the project root down, and stops at `project_doc_max_bytes` (32 KiB by default). Nothing in the documentation ties that behavior to a particular model. Run the "Summarize the current instructions" check to confirm what is loaded.
+
+### Do I need to change my MCP server?
+
+There is no stated requirement. The practical risk is volume: OpenAI's demos used many agents in parallel for thousands of agent-hours, so servers should handle concurrency, return clear errors and keep destructive tools separate from read tools. Run the [mcp-security-scan](https://agentskills.codes/skills/mcp-security-scan) skill or an equivalent review first.
+
+### How much does GPT-Ada cost?
+
+Not stated. As of December 21, 2026, none of the sources reviewed (OpenAI's Voyager page, its posts on X, the game development post, GitHub's and Google Cloud's posts) gives a price.
+
+### Can individual developers get access?
+
+OpenAI describes Voyager as a program for companies and research organizations, with an interest form for organizations. No individual or self-serve route is described. GitHub's Copilot preview is limited to a group of customers selected by GitHub.
+
+### Are the benchmark results independently verified?
+
+Partly, and narrowly. SemiAnalysis, which developed the GDPx benchmark and validated the hardware-cost benchmarks OpenAI cites, posted its own GDPx figure, and Vals AI reported its own pre-release test. Those cover chip design, inference cost and AI-research automation. No independent source reported on skill following or tool-use reliability, and the other numbers on the Voyager page are vendor-reported.
+
+### Should I wait for GPT-Ada before improving my skills?
+
+No. The checklist items (evals, scripts, invocation policy, size limits, trigger names) improve results with any model and make the first test of a new one much faster. Waiting costs you the baseline you will want to compare against.
+
+### Are the demos representative of everyday agent work?
+
+Probably not. They are selected showcases, built with OpenAI's engineers and partners, and the sources do not report failed attempts or costs. Use them for design lessons about constraints and tests, not as forecasts of your results.
+
+## Sources
+
+All pages opened and all posts checked December 21, 2026.
+
+- OpenAI, [Introducing OpenAI Voyager](https://openai.com/index/voyager) (December 21, 2026): program description, GPT-Ada results, JavaScript engine setup, kernel optimization, GDPx figures, partner quotes.
+- OpenAI, [The next generation of game development](https://openai.com/index/next-generation-game-development/) (December 21, 2026): Codex-built tools, two games in two weeks, Voyager interest registration.
+- OpenAI, [openai/jillclimb](https://github.com/openai/jillclimb) on GitHub: license, project status, features.
+- OpenAI Developers, [Build skills](https://developers.openai.com/codex/skills): skill structure, progressive disclosure, 0.176.0 description behavior, context budget, `agents/openai.yaml`, best practices.
+- OpenAI Developers, [Custom instructions with AGENTS.md](https://developers.openai.com/codex/guides/agents-md): discovery order, size limit, verification commands.
+- [@OpenAI](https://x.com/OpenAI/status/2135014448427565210), Voyager announcement, December 21, 2026.
+- [@OpenAI](https://x.com/OpenAI/status/2135014450201866431), partner access in Codex, the API and partner platforms, December 21, 2026.
+- [@OpenAI](https://x.com/OpenAI/status/2135014452965642287), early results thread including the SemiAnalysis-validated cost claim, December 21, 2026.
+- [@OpenAI](https://x.com/OpenAI/status/2135014460964446319), JavaScript engine post, December 21, 2026.
+- [@OpenAI](https://x.com/OpenAI/status/2135014455620846027), Blender rally car scene, December 21, 2026.
+- [@OpenAI](https://x.com/OpenAI/status/2135014459173445999), two games in two weeks, December 21, 2026.
+- [@SemiAnalysis_](https://x.com/SemiAnalysis_/status/2135022522416411017), GDPx result, December 21, 2026.
+- [@ValsAI](https://x.com/ValsAI/status/2135032960168394769), Vals RSI Index result, December 21, 2026.
+- [@github](https://x.com/github/status/2135028538453504349), GPT-Ada private preview in GitHub Copilot, December 21, 2026.
+- [@googlecloud](https://x.com/googlecloud/status/2135032264203604356), Voyager on Google Cloud, December 21, 2026.
+- [@Da7_Tech](https://x.com/Da7_Tech/status/2135031278906880051), criticism of the access terms (individual's reading, unverified), December 21, 2026.
+- AI Simplified, [GPT-Ada Might Be OpenAI's Most Powerful Model Yet](https://www.youtube.com/watch?v=L6FFoIr_qOU), YouTube explainer.
