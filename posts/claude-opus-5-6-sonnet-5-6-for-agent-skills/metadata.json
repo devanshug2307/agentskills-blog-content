@@ -1,0 +1,22 @@
+{
+  "title": "Claude Opus 5.6 vs Sonnet 5.6 for agent skills: which model runs your skills, Claude Code and MCP tools",
+  "slug": "claude-opus-5-6-sonnet-5-6-for-agent-skills",
+  "category": "Guides",
+  "description": "Opus 5.6 or Sonnet 5.6 for agent skills, Claude Code and MCP tools: routing table, model IDs, safeguard fallbacks, and a re-eval checklist for existing skills.",
+  "publishedDate": "2026-12-21",
+  "author": "Agent Skills",
+  "keywords": [
+    "Claude Opus 5.6",
+    "Claude Sonnet 5.6",
+    "Opus 5.6 vs Sonnet 5.6",
+    "Claude Code Opus 5.6",
+    "agent skills Claude 5.6",
+    "Claude 5.6 model routing",
+    "Claude 5.6 safeguards",
+    "MCP Claude Sonnet 5.6",
+    "SKILL.md evals",
+    "Claude Code model config"
+  ],
+  "draft": false,
+  "hero": "https://raw.githubusercontent.com/devanshug2307/agentskills-blog-content/main/images/claude-opus-5-6-sonnet-5-6-for-agent-skills/hero.png"
+}

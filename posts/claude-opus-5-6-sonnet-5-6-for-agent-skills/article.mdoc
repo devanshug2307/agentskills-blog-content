@@ -1,0 +1,443 @@
+Anthropic released Claude Opus 5.6 and Claude Sonnet 5.6 on December 21, 2026, at the same per-token prices as their 5.5 predecessors. For people who maintain agent skills, run Claude Code sessions or ship MCP tools, the useful question is not who tops a leaderboard. It is which of the two models should execute which part of your workload, what you have to change to switch, and which of your skills might now run into the new safeguards. This guide answers those three questions from Anthropic's announcement, the Claude Platform and Claude Code documentation, and Artificial Analysis, all checked on December 21, 2026.
+
+{% youtube id="vZw3C1OoQpk" title="Opus 5.6 vs GPT-6.3 Astra: Who wins?" /%}
+
+*A creator comparison from the AI Simplified channel; its results are the creator's own tests.*
+
+{% x id="2135097185549070631" /%}
+
+{% callout type="tip" %}
+Short version: start skill work on Opus 5.6 and let evals tell you where Sonnet 5.6 is good enough, because the docs themselves recommend that order. Use Sonnet 5.6 for high-volume, well-scoped skill runs, and set its effort to Low when cost matters. Update Claude Code to v2.1.354 or later for the new aliases. If a skill touches security research, biology or cryptography, test it for fallbacks before you trust it.
+{% /callout %}
+
+## The short answer
+
+Anthropic's own guidance points one way and the economics point another, and both are worth holding in your head. The Claude Platform models page says that if you are unsure which model to use, start with Opus 5.6 for most workloads, and the pricing page repeats the advice to start with Opus 5.6, then try a lower effort level or a cheaper model and compare the cost per completed task. That is an instruction to measure, not a ranking.
+
+For skill builders this reduces to four rules:
+
+- **Planning, review and ambiguous work go to Opus 5.6.** Skills that decide what to do, such as audit skills, migration planners and anything that reads a lot and has to be right, are where the higher tier earns its price.
+- **Repetitive, bounded execution goes to Sonnet 5.6.** Anthropic describes it as "more dependable on high-volume work" and prices it at half of Opus per token.
+- **Effort is a separate dial from the model.** Both models default to medium effort, both support low through max, and Anthropic's own cost-per-task charts are drawn along that dial.
+- **Safeguards are now part of model selection.** A request flagged by a classifier can be re-run on an older model, which changes what your skill actually executes on.
+
+The rest of this post shows how to turn those rules into a routing table, a switch procedure and a re-eval checklist. If you are still deciding whether to leave the previous generation, our guide to [Opus 5.5 vs Sonnet 5.5 for agent skills](https://agentskills.codes/blog/opus-5-5-vs-sonnet-5-5-for-agent-skills) covers the older routing logic that this post updates.
+
+## What changed that matters to a skill author
+
+Most of what you need is in the platform documentation rather than the launch post. The table below pulls out the parts that change how you call or configure a model, as of December 21, 2026.
+
+| Item | Opus 5.6 | Sonnet 5.6 | Source |
+|---|---|---|---|
+| Claude API model ID | `claude-opus-5-6` | `claude-sonnet-5-6` | Models overview |
+| Price per million tokens (input / output) | $4 / $20 | $2 / $10 | Models overview, pricing page |
+| Context window / max output | 1M / 128K tokens | 1M / 128K tokens | Models overview |
+| Thinking | Adaptive, always on | Adaptive, always on | Models overview |
+| Default effort | `medium` | `medium` | Models overview |
+| Effort levels in Claude Code | `low`, `medium`, `high`, `xhigh`, `max` | `low`, `medium`, `high`, `xhigh`, `max` | Claude Code model configuration |
+| Prompt cache hit price per million tokens | $0.20 | $0.10 | Pricing page |
+| Batch API price per million tokens (input / output) | $2 / $10 | $1 / $5 | Pricing page |
+| Retirement | Not sooner than December 21, 2027 | Not sooner than December 21, 2027 | Models overview |
+
+Three details deserve a second look.
+
+First, thinking is always on. Anthropic's announcement says that for both models, "requests that turn it off will return an error." If any of your skill harnesses send a request with thinking disabled, they will fail on 5.6 rather than degrade quietly. The announcement gives a specific remedy for Sonnet 5.5 users who ran without thinking: set effort to Low and raise `max_tokens`.
+
+Second, the price did not move, but the cost per task can. The pricing page lists a tool-use system prompt of 287 tokens for both new models, against 286 for the 5.5 models, which is negligible. The larger effect is behavioral: Anthropic says Sonnet 5.6 "pulls more tools into its context and costs around 10% more at default levels in Claude Code," because it tries to be more thorough. If your skills load many tools or MCP servers, that is the line to watch.
+
+Third, the retirement date matters for planning. Both models are listed as not retiring sooner than December 21, 2027, so you have a year of stable IDs to build evals against.
+
+## Routing table for skill workloads
+
+This is the routing we would start from before any of your own data exists. It is a hypothesis built from Anthropic's descriptions of each model, not a benchmark result, and the right-hand column tells you what to measure to confirm it.
+
+| Skill workload | Start on | Effort to try first | What to measure to confirm |
+|---|---|---|---|
+| Planning skills: decompose a task, write a spec, choose which sub-skill to run | Opus 5.6 | medium | Plan quality scored by a rubric, plus how often the plan needs a human fix |
+| Multi-file refactors and long agentic coding runs | Opus 5.6 | medium, then high or xhigh if it falls short | Pass rate of your test suite per run, plus total tokens per run |
+| Review and audit skills where a miss is expensive | Opus 5.6 | high | Recall on seeded defects, and false-positive rate |
+| High-volume extraction, triage, inbox or spreadsheet checks | Sonnet 5.6 | low or medium | Accuracy on a labeled set, and cost per thousand items |
+| Templated writing: reports, PR descriptions, changelogs | Sonnet 5.6 | medium | Rubric score versus Opus on the same inputs |
+| UI-driving skills that use computer use | Opus 5.6 first | medium | Task completion rate over repeated runs, plus wall-clock time |
+| Design-fidelity checks (does the built UI match the spec) | Sonnet 5.6 | medium | Mismatches found and mismatches fixed |
+| Classification, routing, short extraction inside a pipeline | Haiku 5.5 | default | Accuracy at the lowest price |
+| Work where Opus 5.6 at high effort still fails your evals | Fable 5.2 | default | Whether the failure is capability or a missing instruction |
+
+The last two rows come from Anthropic's documentation rather than our judgment. The models overview describes Haiku 5.5 as the model "for high-volume, latency-sensitive tasks such as classification, extraction, and routing," and says to use Fable 5.2 "when your evals on Claude Opus 5.6 at higher effort still fall short." Fable 5.2 costs $8 and $40 per million input and output tokens, twice Opus 5.6, so treat it as an escalation path and not a default.
+
+### Why Sonnet 5.6 is a real candidate for execution
+
+Anthropic reports two Sonnet 5.6 results that bear directly on skill work. In an external tester's audit of 540 pages of company documents, Sonnet 5.6 found 94% of planted errors against 65% for Sonnet 5.5. And in Anthropic's own test, given a mock investment-bank slide deck with red-pen corrections and arrows, Sonnet 5.6 got all 1,048 edits right while Sonnet 5.5 missed 44. Both are vendor-reported, both are about repetitive checking and editing from screen content, and both match the "high-volume work" positioning. Neither says anything about open-ended planning, which is why planning stays in the Opus column.
+
+## Planning versus execution inside one session
+
+Claude Code already has a mechanism for the planning-versus-execution split. The model configuration page describes an `opusplan` alias as a special mode that uses `opus` during plan mode and then switches to `sonnet` for execution. With the v2.1.354 alias change, that now means Opus 5.6 plans and Sonnet 5.6 executes on the Anthropic API.
+
+Start a session that plans on Opus and executes on Sonnet:
+
+```bash
+claude --model opusplan
+```
+
+For skills that spawn subagents, two documented behaviors matter. The docs say that if you switch models with `/model`, the switch also reaches subagents that inherit the main conversation's model, so a session you raised to Opus before delegating will run its subagents on Opus too. And to keep a custom subagent on a smaller model, you set `model` in its definition. Skills and commands also accept a `model` frontmatter field, and the docs list that field among the selections an `availableModels` allowlist applies to.
+
+A minimal subagent that pins the cheaper model for bounded work looks like this:
+
+```markdown
+---
+name: changelog-writer
+description: Drafts a changelog entry from a merged pull request. Use after a PR merges.
+model: sonnet
+---
+
+Read the diff and the PR description. Write one changelog entry in the
+format used by CHANGELOG.md. Do not edit any other file.
+```
+
+The `sonnet` alias resolves to Sonnet 5.6 from Claude Code v2.1.354 on the Anthropic API. If you need the subagent to stay on a specific version, use the full model ID instead of the alias, because the docs state that aliases update over time.
+
+## Cost per task, not cost per token
+
+Since list prices did not change, the only way 5.6 changes your bill is by changing how many tokens a task consumes and how often it has to be retried. Two sources speak to this, and they do not say identical things.
+
+Anthropic says that "at default effort, Opus 5.6 outperforms Opus 5.5 at a similar or lower cost per task," and that for Sonnet 5.6 "setting effort to Low reduces costs while still producing stronger results than Sonnet 5.5." Its charts give examples: on FrontierCode 2.0 at Medium effort, Opus 5.6 scores 56% against Opus 5.5's 31% at a lower cost per rollout, while Sonnet 5.6 scores 47% against 15% but at a higher cost ($0.59 versus $0.37). At Low effort Sonnet 5.6 scores 42% for $0.48. Anthropic notes that its costs for the Artificial Analysis chart are its own estimates from Artificial Analysis token counts.
+
+{% x id="2135097188522901882" /%}
+
+Artificial Analysis, which is independent of Anthropic, reported on its X account that list prices are unchanged and that "the savings come from using fewer tokens per task." Its figures, at the effort levels it names, were:
+
+- Opus 5.6 at xhigh scores level with Fable 5.2 at max, at about $3.35 per task against $32.63.
+- Opus 5.6 at low scores 4 points above Opus 5.5 at max, at $1.42 per task against $12.22.
+- Sonnet 5.6 at xhigh scores 2 points above Opus 5.5 at max, at $2.80 per task against $12.22.
+
+{% x id="2135099265554997386" /%}
+
+The takeaway for a builder is that the effort setting moves your cost more than the model choice does, so an eval that holds effort fixed at one value will mislead you. Test each model at two or three effort levels and compare cost per passing task.
+
+### A simple model for whether Sonnet-first pays off
+
+Here is an illustration with made-up token counts, to show the shape of the decision. Suppose a skill run reads 60,000 uncached input tokens and writes 8,000 output tokens.
+
+| Model | Input cost | Output cost | Cost per attempt |
+|---|---|---|---|
+| Opus 5.6 ($4 / $20 per million) | $0.24 | $0.16 | $0.40 |
+| Sonnet 5.6 ($2 / $10 per million) | $0.12 | $0.08 | $0.20 |
+
+If Sonnet 5.6 uses the same number of tokens, a Sonnet-first policy with escalation to Opus costs 0.20 + (1 - p) x 0.40 per task, where p is the share of runs Sonnet passes on its own. That is cheaper than running Opus every time whenever p is above 0.5. If Sonnet needs 10% more tokens, as Anthropic says it does at default levels in Claude Code, the attempt costs about $0.22 and the break-even moves up a little, to roughly 0.55 (0.22 + (1 - p) x 0.40 = 0.40). This ignores review cost and latency, and your real token counts will differ, but it tells you what pass rate your Sonnet evals need to clear.
+
+Two other discounts stack with this. The pricing page lists cache hits at 0.05 times the base input price for both models ($0.20 per million on Opus 5.6, $0.10 on Sonnet 5.6), and the Batch API at half the base price. Skills that re-read the same long SKILL.md, reference files or system prompt on every run benefit from caching, and non-urgent bulk runs can go through the Batch API.
+
+## Skills that drive a UI: what better vision changes
+
+Anthropic's headline claim for Opus 5.6 is "vision and spatial awareness," and it says explicitly that these improvements "also apply to computer use." Its demonstration is a jigsaw puzzle solved by pointing, clicking and dragging pieces with no guide image: Opus 5.6 finished in all five runs in 13 to 17 minutes, and Opus 5.5 finished none. A second demonstration has both models build a Golden Gate Bridge dawn-to-night scene in Blender using only mouse and keyboard.
+
+{% x id="2135097195284324682" /%}
+
+What this means for skills that operate interfaces, as inference from those claims:
+
+- **Fewer abandoned runs on visual tasks.** A skill that fills a form in a web app, navigates a design tool or checks a rendered page depends on reading the screen correctly. The jigsaw result suggests the failure mode of "never finishing" is where the gain shows up, so measure completion rate, not just final quality.
+- **Dense charts and documents.** Anthropic lists "reading dense charts and documents" among the improvements. Skills that ingest screenshots of dashboards or scanned reports are candidates to retest.
+- **Design-versus-implementation checks.** Anthropic's Sonnet 5.6 demo had it compare an app to its intended design and fix 10 of 11 sampled mismatches, some as small as two pixels, and it reports Sonnet 5.6 fixing 34% more design bugs than Sonnet 5.5. A front-end QA skill is a natural Sonnet 5.6 workload.
+- **Fixed overhead per request.** The pricing page says computer use follows standard tool-use pricing and that declaring the computer-use toolset adds about 4,500 input tokens to a request. A UI task is many requests in a row, so measure cost per completed task, not cost per call.
+
+There are limits worth stating. The announcement's footnote says computer use is available on Pro, Max and Ultra plans in the Claude desktop app and in Claude Code, and in beta on Team and Enterprise plans, where the organization owner needs to turn it on. The jigsaw run was a controlled demo with a time limit, and Anthropic says the videos show each model's middle run. A single demo does not tell you how your UI, with its own quirks and login flows, will behave. Keep a deterministic path for anything that must not fail, and use computer use for the part that cannot be scripted.
+
+## Switching Claude Code to the new models
+
+Everything in this section comes from the Claude Code model configuration documentation as of December 21, 2026.
+
+**Update first.** The docs say to use Claude Code v2.1.354 or later with Opus 5.6 and Sonnet 5.6, and to run `claude update` to upgrade.
+
+```bash
+claude update
+claude --version
+```
+
+**What the aliases resolve to.** From v2.1.354, `opus` resolves to Opus 5.6 and `sonnet` to Sonnet 5.6 on the Anthropic API, Claude Platform on AWS, Amazon Bedrock and the other listed providers. `haiku` resolves to Haiku 5.5 on the Anthropic API but to Haiku 4.5 on the third-party providers in the docs table. `best` uses the same model as `opus`. `default` resolves to Sonnet 5.6 where it was Sonnet 5.5, such as on Microsoft Foundry.
+
+**Ways to set the model**, in the priority order the docs give:
+
+1. In a session: `/model <alias|name>` to switch immediately, or `/model` with no argument for the picker.
+2. At startup: `claude --model <alias|name>`.
+3. Environment variable: `ANTHROPIC_MODEL=<alias|name>`.
+4. Settings file: the `model` field.
+5. Default for new sessions: `ANTHROPIC_DEFAULT_MODEL=<alias|name>`.
+
+Start a session on Opus 5.6, then run `/model sonnet` inside it to drop to Sonnet 5.6 for execution:
+
+```bash
+claude --model opus
+```
+
+```json
+{
+  "model": "opus"
+}
+```
+
+One documented subtlety: `/model` saves your choice as the default for new sessions by writing the `model` field in your user settings. In the picker, pressing `s` switches for this session only. Typing `/model <name>` directly behaves like pressing Enter, which saves the default.
+
+**Pinning for reproducibility.** Aliases update over time. The docs say to pin a version by using its full name, such as `claude-opus-5-5`, or by setting the alias's environment variable, such as `ANTHROPIC_DEFAULT_OPUS_MODEL`. If your CI runs a skill suite and you want a controlled comparison between old and new, pin both sides explicitly.
+
+The first line below is the baseline on the previous Opus and the second is the new run on 5.6:
+
+```bash
+ANTHROPIC_MODEL=claude-opus-5-5 claude -p "run the release-notes skill on the last 20 commits"
+ANTHROPIC_MODEL=claude-opus-5-6 claude -p "run the release-notes skill on the last 20 commits"
+```
+
+**Defaults differ by account type.** The docs list the default model for new sessions: Opus 5.6 on Pro, Max, Ultra, Team and the Anthropic API; Opus 5.5 on Enterprise unless your organization allows Opus 5.6; Sonnet 5.6 on Microsoft Foundry; and Sonnet 5.6 for a token from `claude setup-token` on a machine with no saved login, such as a CI runner. That last one matters for skill automation. A headless CI job can land on Sonnet 5.6 even if your laptop sessions run Opus, so set the model explicitly in the job.
+
+**Organization controls.** Admins can restrict models with `availableModels`. The docs say that if `availableModels` excludes the default for an account type, an excluded Opus or Sonnet 5.6 default switches to version 5.5 instead, if the list permits it. They also list organization restrictions among the cases where an alias gives you an earlier version than the table says. So a teammate's session can quietly differ from yours. Run `/status` to see which model you are actually on.
+
+**Effort.** Effort levels in Claude Code are `low`, `medium`, `high`, `xhigh` and `max` for Opus 4.7 and later and Sonnet 5 and later. Claude Code resolves the effort level in a documented order: the `CLAUDE_CODE_EFFORT_LEVEL` environment variable, then a level you pick in the session (with `/effort` or the `/model` picker), then `--effort` at launch, then your settings, then the model's default, which is `medium` for Opus 5.5 and later and Sonnet 5.5 and later. The docs also mention that a skill's `effort` frontmatter can set the level for a turn, so a specific skill can ask for more thinking than the session default.
+
+```bash
+claude --model sonnet --effort low -p "classify the attached tickets with the triage skill"
+```
+
+## Switching an API-based skill setup
+
+If your skills run through the Claude API, an Agent SDK app or a cloud provider, the change is mostly the model ID. The models overview lists `claude-opus-5-6` and `claude-sonnet-5-6` as the Claude API IDs, and the same IDs on Microsoft Foundry, Claude Platform on AWS and Claude Models on Google Cloud (Anthropic managed). The same table shows a dash for Amazon Bedrock and for Google-managed Claude Models on Google Cloud for the two new models, while Anthropic's launch post says both are available on all platforms including Amazon Web Services, Google Cloud and Microsoft Foundry. We could not reconcile that on the day, so look up your provider's current ID before you change production.
+
+A request body for a cost-sensitive Sonnet 5.6 skill step might look like this. The effort field name is not defined on the pages we fetched, only referenced in the Claude Code docs as `output_config.effort`, so confirm the exact shape in the API reference before you copy it.
+
+```json
+{
+  "model": "claude-sonnet-5-6",
+  "max_tokens": 16000,
+  "output_config": { "effort": "low" },
+  "messages": [
+    { "role": "user", "content": "Extract the invoice number and total from the attached text." }
+  ]
+}
+```
+
+Three practical points from the launch post and docs:
+
+- **Do not send thinking disabled.** It returns an error on both models.
+- **Raise `max_tokens` when you move to Low effort without thinking.** That is Anthropic's instruction for Sonnet 5.5 users who ran without thinking.
+- **Check data retention before choosing Opus 5.6.** The models overview says that if your organization uses zero data retention, you should check the data retention requirements before choosing Opus 5.6 or Fable 5.2. Anthropic's post says Opus 5.6 is available with ZDR for enterprise customers on the Claude Platform or through cloud platforms that have a relationship with Anthropic or its partners, that Enterprise Frontier Safeguards (EFS) let customers keep their own data, and that self-serve Claude Platform customers get it with 30-day data retention.
+
+## Safeguards and what they mean for security and research skills
+
+This is the section most likely to affect a skill that worked yesterday. Anthropic says the two models ship with safeguards that "cover biology, cybersecurity, a narrow slice of AI research (LLM pretraining, not everyday coding or machine learning), and cryptography; in most cases, the safeguards will redirect certain requests to an earlier model." It adds: "At present, the safeguards are conservative, and we know they might prevent some users from doing valuable work. We would rather start too strict, and narrow the safeguards as we reduce false positives over time, than risk harm from our models being misused."
+
+The mechanism matters as much as the policy. Anthropic's description is that "a classifier (an automated screening system) will redirect a potentially harmful query to a less capable model and notify the user (this happens automatically in our apps and can be enabled by developers using our API)." So for an API integration, rerouting is something you opt into, and you need to handle the case where it does not happen.
+
+### Where each safeguard lands
+
+The Claude Code documentation publishes the fallback model for each flagged category on the Anthropic API. For the two new models:
+
+| Your model | Cybersecurity | Biology | Cryptanalysis | LLM research |
+|---|---|---|---|---|
+| Opus 5.6 | Opus 4.8 | Opus 5 | Opus 5.5 | Opus 5.5 |
+| Sonnet 5.6 | Sonnet 5 | Sonnet 5.5 | Sonnet 5.5 | Sonnet 5 |
+
+Anthropic's announcement adds details for each area, quoted here and attributed to it:
+
+- **Cryptography.** The classifiers "will trigger for most research on cryptography, number theory, complexity theory, and quantum algorithms, and some research in adjacent fields like algebraic geometry and combinatorics." Claude Code's docs say the `[cryptanalysis]` detail line identifies this category and that "the Cyber Verification Program doesn't lift flags for this research."
+- **Biology.** "Blocks for both models will include some seemingly unrelated work while we work to reduce false positives." Researchers who need broader access can ask their organizations to apply to the Life Sciences Verification Program.
+- **Cybersecurity.** Anthropic applied "the same classifiers as we did to previous models (including Opus 5.5 and Sonnet 5.5), designed to prevent them from engaging in tasks like writing software exploits." Professionals can apply to the Cyber Verification Program, and Anthropic says it has simplified the Defense Access tier application and improved the classifiers for that tier to reduce false positives "by at least 60%."
+- **LLM pretraining research.** Opus 5.6 has a classifier that triggers "on work involving pretraining data, tokenizers, architectures, optimizers, and scaling," which Anthropic estimates at "fewer than 0.1% of sessions." It says the classifier is not intended to block general coding work, traditional machine learning research, fine-tuning or reinforcement learning. Sonnet 5.6 is described as not having this classifier.
+- **Harmful images.** A classifier in Anthropic's apps blocks certain image categories and, unlike the others, "does not redirect to a different model."
+
+### What this means for specific kinds of skills
+
+The Claude Code docs are direct about who will notice: "Workloads in offensive security or biology, including penetration testing, Capture the Flag (CTF) exercises, and biology-adjacent codebases, trigger fallback frequently, often on the first request." They also explain a subtle trigger: fallback "can trigger on the first request of a session, before you send anything unusual, because the first request carries workspace context such as your CLAUDE.md content and git status. A repository that contains security or biology material can trip the classifier on that context alone."
+
+That has practical consequences for skill authors:
+
+- **Security-review and vulnerability skills.** Anthropic says Opus 5.6 is on par with or stronger than Claude Mythos 5.2 at finding vulnerabilities, but that was for customers in the Cyber Verification Program. An early tester quoted in the announcement reported finding 75.4% of known vulnerabilities against 46% for Opus 5.5, with more false positives. Anthropic's own CVE Rediscovery figure is footnoted as an internal evaluation run with cyber and bio safeguards off. If your users are not verified, your skill may be quietly running on Opus 4.8 for flagged requests. Say so in the skill's documentation.
+- **Skills in repositories that mention sensitive topics.** A bioinformatics repo or a security tooling repo can trigger fallback from CLAUDE.md or git status alone. The docs suggest `claude --safe-mode`, which disables your customizations, such as CLAUDE.md, skills, MCP servers and hooks, to check whether those are the trigger, while noting that git status and directory names are still included.
+- **Math and cryptography skills.** A skill that helps with number theory, complexity theory or algebraic geometry homework or research, not only cryptanalysis, may reroute to Opus 5.5 or Sonnet 5.5. That is a capability change for the same skill.
+- **Pretraining and ML-systems skills.** If your skill works on tokenizers, optimizers or scaling on Opus 5.6, expect rerouting. Fine-tuning and general ML work are described as not targeted.
+- **Subagents.** The docs say a subagent started with the Agent tool does not pause to ask when a request is flagged. If a fallback model exists, the request re-runs on it or the subagent fails, depending on your Switch models when a message is flagged choice in `/config`.
+
+Claude Code lets you control the behavior. In `/config`, "Switch models when a message is flagged" can be set to Ask each time, or you can set `switchModelsOnFlag` to `false` in settings, which makes Claude Code pause at a flagged request and offer to switch to the fallback model or edit the prompt and retry. When a category has no fallback, such as a biology flag on Opus 5 or Sonnet 5.5, the request ends with a refusal.
+
+```json
+{
+  "model": "opus",
+  "switchModelsOnFlag": false
+}
+```
+
+Two design habits follow. First, make a skill's output record which model actually answered, so a silent fallback shows up in your logs and evals. In non-interactive mode the docs say to read the actual model from the `modelUsage` field of the result message when using JSON output. Second, if a skill legitimately needs unrestricted behavior, the supported route is the verification programs or your Anthropic account team, not prompt wording.
+
+## Migration and re-eval checklist for existing skills
+
+Treat 5.6 as a change to your test environment, not only an upgrade. This checklist assumes you have, or are willing to build, a small eval set per skill. The registry skills listed later can help.
+
+### 1. Pin the baseline
+
+Before you change anything, record a baseline on the model you run today. Pin it by full name, for example `claude-opus-5-5` or `claude-sonnet-5-5`, because aliases move. Keep the results. The comparison is meaningless without a pinned control.
+
+### 2. Run each skill at two effort levels on each model
+
+For every skill, run the same eval set on Opus 5.6 and Sonnet 5.6 at the default medium effort and at one level on either side, such as low and high. Record pass rate, tokens and cost per passing run. Anthropic's own charts are drawn along the effort dial, so yours should be too.
+
+### 3. Regression-test the SKILL.md triggers
+
+A skill's `description` decides when it fires. A more capable model may trigger a skill in situations an older one ignored, or skip one it used to load. Keep a list of prompts that should and should not trigger each skill, and run it on both models.
+
+An example format for a `trigger-regression.yaml` file, to adapt to your harness:
+
+```yaml
+skill: release-notes
+should_trigger:
+  - "write release notes for v2.4 from the merged PRs"
+  - "summarize what shipped this sprint for customers"
+should_not_trigger:
+  - "explain what this function does"
+  - "draft an email to the team about the outage"
+```
+
+Anthropic notes Sonnet 5.6 "pulls more tools into its context." If your skills compete with a large MCP tool set, that is a reason to rerun trigger tests rather than assume they carry over.
+
+### 4. Move work into deterministic scripts where you can
+
+The more capable the model, the more tempting it is to let it improvise a parser or a version bump. Resist that for anything with a right answer. A script that validates frontmatter, a linter, a schema check or a test command gives the model something to call and gives you a pass/fail that does not depend on the model. A more capable model should call your script more reliably, not replace it.
+
+### 5. Check for thinking and effort assumptions in harnesses
+
+Search your harness for any place that disables thinking, sets a fixed `max_tokens` tuned to an old model, or assumes a particular default effort. Thinking-off requests now error. Low-effort Sonnet 5.6 runs may need a larger `max_tokens`.
+
+### 6. Run a fallback audit on sensitive skills
+
+For skills near security, biology, cryptography or LLM research, run them with the fallback visible. Start one session with `claude --safe-mode` and one normally, and compare. Log the actual model. Decide, per skill, whether a fallback is acceptable, and document it.
+
+### 7. Check the permission and gating surface
+
+Claude Code supports `PreModelSwitch` hooks that run before a requested switch applies and can block it or ask you to confirm. If your team uses hooks to gate expensive models, see our [Claude Code hooks examples](https://agentskills.codes/blog/claude-code-hooks-examples) and review whether Opus 5.6 as a new default changes what your gates allow.
+
+### 8. Budget the evaluation itself
+
+Anthropic says it is raising usage limits up to 2x for eligible paid plans from December 21 to January 3 at 4 p.m. PT, with a free banked reset to be used by December 24 at 11:59 p.m. PT, terms apply. That window is a cheap time to run the large comparison, if you are on an eligible plan. It is plan-level, not API pricing.
+
+### 9. Decide the escalation rule and write it down
+
+Define the condition that moves a skill from Sonnet 5.6 to Opus 5.6 (a failed validation, a low-confidence flag, a retry) and from Opus 5.6 to Fable 5.2. Keeping that rule in the skill's own documentation makes the cost behavior reviewable.
+
+### Checklist at a glance
+
+| Step | Done when |
+|---|---|
+| Pin baseline | Old model run saved under a full model ID |
+| Two-effort comparison | Pass rate and cost per passing run recorded for both new models |
+| Trigger regression | Positive and negative prompts pass on both models |
+| Deterministic scripts | Every checkable output has a script, not a model judgment |
+| Harness audit | No thinking-off requests, token limits reviewed |
+| Fallback audit | Sensitive skills log the model that answered |
+| Hooks and gates | Model-switch gates reviewed for the new defaults |
+| Escalation rule | Documented per skill |
+
+## Evidence: official claims versus third-party
+
+The table below keeps vendor claims and independent claims apart, as of December 21, 2026. "Official" means Anthropic's own announcement, documentation or account. "Third-party" here means only Artificial Analysis, reporting through its own X account.
+
+| Claim | Who says it | Type | Reading for a builder |
+|---|---|---|---|
+| Opus 5.6 and Sonnet 5.6 are priced the same per token as 5.5 | Anthropic announcement, models overview, pricing page | Official | Confirmed across three Anthropic pages |
+| At default effort Opus 5.6 beats Opus 5.5 at similar or lower cost per task | @claudeai thread, announcement | Official, vendor-reported | Anthropic's own charts, with its own cost estimates for one of them |
+| Sonnet 5.6 at Low effort beats Sonnet 5.5 and costs less | @claudeai thread | Official, vendor-reported | Test at Low on your own tasks |
+| Sonnet 5.6 costs around 10% more at default in Claude Code | Anthropic announcement | Official | Applies to default effort; check your tool load |
+| Opus 5.6 finished a jigsaw puzzle via computer use in 5 of 5 runs, Opus 5.5 in 0 | @claudeai thread, announcement | Official, vendor demo | A controlled demo, not your UI |
+| Opus 5.6 scores 65 on the AA Intelligence Index at max effort, up 10 from Opus 5.5 | Artificial Analysis on X | Third-party | Independent composite, not skill-specific |
+| Opus 5.6 low scores higher than Opus 5.5 max (59 vs 55) | Artificial Analysis on X | Third-party | Suggests effort headroom |
+| Opus 5.6 xhigh matches Fable 5.2 max at about $3.35 vs $32.63 per task | Artificial Analysis on X | Third-party | Cost per task is Artificial Analysis's own measure |
+| Both new models score below their 5.5 predecessors on AA-Briefcase (1758 vs 1789, 1732 vs 1804 Elo) | Artificial Analysis on X | Third-party | A counterpoint on agentic knowledge work; Anthropic's post does not highlight it |
+| Opus 5.6 AutomationBench-AA 92% (Artificial Analysis) versus AutomationBench 1.5 at 63% (Anthropic's table) | Artificial Analysis on X; Anthropic announcement | Mixed | Different benchmark variants, so do not compare the numbers |
+| Opus 5.6 found 75.4% of known vulnerabilities against 46% for Opus 5.5 | Anthropic announcement, quoting an early tester | Official, tester-reported | The tester also reports more false positives; the quote does not say whether safeguards were on |
+| Opus 5.6 LLM-pretraining classifier triggers in fewer than 0.1% of sessions | Anthropic announcement | Official estimate | Your workload may differ; the announcement says it is still reducing false positives |
+
+Note what Artificial Analysis said about knowledge work. It reported "less progress in agentic knowledge work," with both models below their predecessors on AA-Briefcase and mixed results on GDP.pdf. If your skills are document-heavy knowledge work, that is a reason to run your own comparison rather than assume the headline improvement carries over.
+
+## Registry skills that help with this work
+
+These pages from the Agent Skills registry map to the checklist above. We confirmed that each page loads on December 21, 2026. We have not run them against the new models and make no claim that they do.
+
+- [agent-evaluation](https://agentskills.codes/skills/agent-evaluation): tests and benchmarks LLM agents, with behavioral contract and regression testing. Fits steps 1 to 3.
+- [agentic-eval](https://agentskills.codes/skills/agentic-eval): patterns for evaluating and improving agent outputs. Useful for scoring plan and review quality.
+- [create-eval](https://agentskills.codes/skills/create-eval): creates and manages LLM evaluation tests (built for HolmesGPT, so adapt the pattern). Fits building the case set for each skill.
+- [eval-harness](https://agentskills.codes/skills/eval-harness): eval-driven development for AI agents, with pass/fail metrics, regression tests and benchmark suites. Fits steps 1 and 2.
+- [claude-opus-4-5-migration](https://agentskills.codes/skills/claude-opus-4-5-migration): Anthropic's skill for migrating a codebase and API calls to Opus 4.5. It targets an older model, so use it as a template for what a migration skill covers (model IDs, parameters, prompts), not as a 5.6 tool.
+- [mcp-builder](https://agentskills.codes/skills/mcp-builder): a guide to building MCP servers, relevant to keeping tool sets small now that Sonnet 5.6 pulls more tools into context.
+- [claude-code-guide](https://agentskills.codes/skills/claude-code-guide): a guide to configuring and using Claude Code, handy for the settings and prompting side of the switch.
+- [agent-skill-creator](https://agentskills.codes/skills/agent-skill-creator): generates cross-platform agent skills from natural language descriptions, a starting point for new skills you want to test on both models.
+
+For adjacent reading, see our [best Claude Code skills for developers](https://agentskills.codes/blog/best-claude-code-skills-for-developers-2026) and the companion guide on [what OpenAI Voyager and GPT-Ada mean for skill builders](https://agentskills.codes/blog/openai-voyager-gpt-ada-for-skill-builders), which covers the same preparation questions from the Codex side.
+
+## What is unknown
+
+These are the open questions as of December 21, 2026, and we would rather list them than guess.
+
+- **Your skills' pass rates.** Nothing public measures SKILL.md trigger behavior or skill-following on 5.6. Every number in this post is general coding, composite or demo-based.
+- **How often safeguards will fire on your workload.** Anthropic's session percentages are averages. A security or biology repository could see far more fallbacks than 0.5%.
+- **Whether the safeguards will narrow, and when.** Anthropic says it expects to "narrow the safeguards as we reduce false positives over time," and says it is working on a long-term framework for staged disclosure of cryptographic findings, but gives no dates.
+- **A discrepancy on Sonnet 5.6 and LLM research.** Anthropic's announcement says Sonnet 5.6 does not have the pretraining classifier, while Claude Code's fallback table lists Sonnet 5 as a fallback in the LLM research column for Sonnet 5.6. We cannot tell from the pages which is operative.
+- **Bedrock and Google-managed IDs.** The models overview shows no IDs for the two new models on Amazon Bedrock or Google-managed Claude Models on Google Cloud, while the launch post says they are available on all platforms. Check your provider.
+- **Fable 5.2's default effort.** The models overview lists `high` for Fable 5.2, while Claude Code's model configuration page lists `medium` for Fable 5.2 among defaults. This does not affect Opus 5.6 or Sonnet 5.6 but matters if you escalate.
+- **What the fallback setting did to Artificial Analysis's runs.** Artificial Analysis said its Intelligence Index evaluations ran at all five effort levels with Anthropic's default fallback enabled. How often a fallback changed a score is not stated.
+- **Fast mode on the native Claude Platform.** Anthropic says it is available for Opus 5.6 on Google Cloud and coming soon to the native platform, at $8 and $40 per million tokens.
+- **Independent skill-level benchmarks.** We found none on day one. Expect them to appear later, and discount anything that cites a number without a method.
+
+## Verdict
+
+Run skills on Opus 5.6 first, then earn your way down. That is the documented recommendation and it is the safest order, because it separates "the skill is wrong" from "the model was too small." Once a skill passes on Opus 5.6, test Sonnet 5.6 at medium and at low effort on the same eval set, and move the skill down only if the pass rate holds and the cost per passing run is lower. Anthropic's examples for Sonnet 5.6, repetitive checks and edits, are the right place to look first.
+
+For Claude Code, update to v2.1.354, set the model explicitly in CI, and pin full IDs for any comparison you want to trust. For API setups, change the model ID, stop sending thinking-disabled requests, and look up your provider's ID. For anything near security, biology, cryptography or LLM research, treat the safeguards as a design constraint: log which model answered, and read Anthropic's quoted wording above before you promise users the skill works for them.
+
+The honest limit of all this is that the evidence is new, mostly vendor-reported, and about general work. The model that is best on a composite index is not guaranteed to be best at following your SKILL.md. Your eval set is the only evidence that counts for your skills.
+
+## FAQ
+
+### What are the model IDs for Claude Opus 5.6 and Sonnet 5.6?
+
+On the Claude API they are `claude-opus-5-6` and `claude-sonnet-5-6`, per Anthropic's models overview as of December 21, 2026. Microsoft Foundry, Claude Platform on AWS and Claude Models on Google Cloud (Anthropic managed) use the same IDs. The overview shows no IDs for Amazon Bedrock or Google-managed Claude Models on Google Cloud for these two models, so check your provider's current list.
+
+### Do Opus 5.6 and Sonnet 5.6 cost more than the 5.5 models?
+
+Per token, no. Anthropic's announcement and pricing page list Opus 5.6 at $4 input and $20 output per million tokens and Sonnet 5.6 at $2 and $10, the same as Opus 5.5 and Sonnet 5.5. Your cost per task can still change. Anthropic says Sonnet 5.6 costs around 10% more at default levels in Claude Code because it pulls more tools into context, and it reports lower cost per task for Opus 5.6 at default effort. Artificial Analysis attributes savings to fewer tokens per task.
+
+### Which Claude Code version do I need?
+
+The docs say Claude Code v2.1.354 or later for Opus 5.6 and Sonnet 5.6. Run `claude update`. From v2.1.354 the `opus` alias resolves to Opus 5.6 and `sonnet` to Sonnet 5.6, with exceptions for some providers, organization restrictions and fast mode.
+
+### Should I use Opus 5.6 or Sonnet 5.6 for my skills?
+
+Start on Opus 5.6, as Anthropic's docs recommend, then test Sonnet 5.6 on bounded, high-volume skills at medium and low effort. Keep Sonnet 5.6 only where the pass rate holds and the cost per passing run is lower. Use Haiku 5.5 for classification and routing steps, and Fable 5.2 only when your evals on Opus 5.6 at higher effort still fall short.
+
+### Will the new safeguards block my security or research skill?
+
+They might, and Anthropic says some harmless requests can be blocked. The safeguards cover biology, cybersecurity, cryptography and, on Opus 5.6, LLM pretraining research. In Claude Code a flagged request can be re-run on an earlier model, such as Opus 4.8 for cybersecurity on Opus 5.6, rather than refused. The Cyber Verification Program and Life Sciences Verification Program exist for professionals who need broader access, but the docs say the Cyber Verification Program does not lift cryptanalysis flags. Test your skill with the model logged.
+
+### Why did my session start on a different model than I picked?
+
+The docs list several causes. Model choices follow a priority order (`/model`, then `--model`, then `ANTHROPIC_MODEL`, then the `model` setting, then `ANTHROPIC_DEFAULT_MODEL`). A resumed session keeps the model it was saved on. An organization default or restriction can apply, and fast mode can make the `opus` alias resolve to an earlier version. Run `/status` to see the model in use, and set the model explicitly in CI.
+
+### Does better computer use mean I can drop my scripted UI automation?
+
+No. Anthropic's evidence is a controlled jigsaw demo, where Opus 5.6 finished all five runs and Opus 5.5 finished none, plus a Blender task. That suggests fewer abandoned visual tasks, not reliability on your particular interface. Keep deterministic scripts for steps that must not fail and use computer use where scripting is impractical, measuring completion rate over repeated runs.
+
+### Can I still use Opus 5.5 and Sonnet 5.5?
+
+Yes. Anthropic says they remain available with their existing classifiers, and you can pin them by full ID, such as `claude-opus-5-5`, for a baseline. They also appear as fallback targets for some flagged requests on the new models.
+
+## Sources
+
+All pages opened and all posts checked on December 21, 2026.
+
+- Anthropic, [Claude Opus 5.6 and Claude Sonnet 5.6](https://www.anthropic.com/news/claude-opus-5-6-and-sonnet-5-6) (December 21, 2026): announcement, safeguards, pricing, availability, tester quotes.
+- Anthropic, [system cards](https://www.anthropic.com/system-cards): the announcement points to the Claude Opus 5.6 and Claude Sonnet 5.6 system card for full safety and alignment results. We relied on the announcement's summaries, not the full card.
+- Claude Platform Docs, [Models overview](https://docs.claude.com/en/docs/about-claude/models/overview): model IDs, prices, effort defaults, retirement dates.
+- Claude Platform Docs, [Pricing](https://docs.claude.com/en/docs/about-claude/pricing): cache, batch, fast mode, tool-use and computer-use pricing.
+- Claude Code Docs, [Model configuration](https://docs.claude.com/en/docs/claude-code/model-config): aliases, version history, effort levels, fallback table, `switchModelsOnFlag`, `--safe-mode`.
+- [@claudeai](https://x.com/claudeai/status/2135097185549070631), launch post, December 21, 2026.
+- [@claudeai](https://x.com/claudeai/status/2135097188522901882), cost per task at default effort, December 21, 2026.
+- [@claudeai](https://x.com/claudeai/status/2135097195284324682), computer use and the jigsaw test, December 21, 2026.
+- [@claudeai](https://x.com/claudeai/status/2135097200468177302), availability and same per-token price, December 21, 2026.
+- [@ArtificialAnlys](https://x.com/ArtificialAnlys/status/2135099265554997386), Artificial Analysis results for Opus 5.6 and Sonnet 5.6, December 21, 2026.
+- Artificial Analysis, [Intelligence Index](https://artificialanalysis.ai/evaluations/artificial-analysis-intelligence-index): methodology page. The figures in this post come from the @ArtificialAnlys post above.
+- AI Simplified, [Opus 5.6 vs GPT-6.3 Astra: Who wins?](https://www.youtube.com/watch?v=vZw3C1OoQpk), YouTube comparison by the channel (creator's own tests).
+- Agent Skills, [Opus 5.5 vs Sonnet 5.5 for agent skills](https://agentskills.codes/blog/opus-5-5-vs-sonnet-5-5-for-agent-skills), the previous-generation routing guide.
